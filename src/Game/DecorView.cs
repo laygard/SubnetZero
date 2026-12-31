@@ -226,9 +226,9 @@ public sealed partial class DecorView : Node3D
     /// Whatever moves in the light of a lamp makes the engine draw the shadows of that lamp again in every picture. So things
     /// throw no shadow there as long as they float, only in the sun.
     /// </summary>
-    private static void HoldBackLamps(Node3D node, bool on)
+    internal static void HoldBackLamps(Node3D node, bool on)
     {
-        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node))
+        foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(node).Concat(node is MeshInstance3D self ? [self] : []).ToList())
         {
             if (on && mesh.HasMeta(m_LayersName))
             {

@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using SubnetZero.Core;
+
+namespace SubnetZero.Game;
+
+/// <summary>
+/// Shows where the large things of a map are: crates and parasols that were cut out of its model, vehicles and fences.
+/// At home all of them look exactly as if they were a part of the map.
+/// </summary>
+public sealed partial class ThingView : Node3D
+{
+    private sealed class Shown
+    {
+        /// <summary>Everything that moves, with its place while the thing is at home.</summary>
+        public List<(Node3D Node, Transform3D Home)> Nodes { get; } = [];
+        public ThingPose Pose { get; set; }
+        public bool Moves { get; set; }
+        public double HeardFrom { get; set; } = -1;
+        public int Heard { get; set; }
+        public int Wear { get; set; }
+    }
+
+    private readonly Shown[] m_Shown;
+    private readonly MapFixtures m_Fixtures;
+    private readonly SwingingThings m_Swinging;
+    private readonly GameMap m_Map;
+
+    /// <summary>It leaves the place where it was. What stuck to it there has to go. The space is where it was before.</summary>
+    public event Action<MapThing, Core.Aabb>? Left;
+
+    /// <summary>It hits the ground or a wall.</summary>
+    public event Action<MapThing, TumbleImpact>? Landed;
+
+    /// <param name="map">As the map was built, with everything at home.</param>
+    /// <param name="shapes">See <see cref="ModAssets.MapModel.Things"/>.</param>
+    public ThingView(GameMap map, IReadOnlyDictionary<int, ArrayMesh> shapes, MapFixtures fixtures, SwingingThings swinging)
+    {
+        (m_Map, m_Fixtures, m_Swinging) = (map, fixtures, swinging);
+        m_Shown = [.. map.Things.Select(thing => new Shown { Pose = thing.Home })];
+        for (int i = 0; i < m_Shown.Length; i++)
+        {
+            if (shapes.TryGetValue(i, out ArrayMesh? shape))
+            {
+                var node = new MeshInstance3D { Mesh = shape };
+                AddChild(node);
+                m_Shown[i].Nodes.Add((node, Transform3D.Identity));
+                fixtures.AddThing(i, map.Things[i], shape);
+            }
+
+            if (map.Things[i].Fixture >= 0 && fixtures.ModelOf(map.Things[i].Fixture) is Node3D vehicle)
+            {
+                LetMove(vehicle);
+                m_Shown[i].Nodes.Add((vehicle, vehicle.Transform));
+            }
+        }
+    }
+
+    /// <summary>After the materials are there.</summary>
+    public void Prepare()
+    {
+        LetMove(this);
+        LampCasters.PrepareWalls(this);
+    }
+
+    /// <summary>A part of a fence is a detail of the map like a plant, somebody else has made it.</summary>
+    /// <param name="detail">Its number in the map.</param>
+    public void Take(int detail, Node3D node)
+    {
+        for (int i = 0; i < m_Shown.Length; i++)
+        {
+            if (m_Map.Things[i].Details?.Contains(detail) == true)
+            {
+                LetMove(node);
+                m_Shown[i].Nodes.Add((node, node.Transform));
+            }
+        }
+    }
+
+    /// <summary>Otherwise the light of the surroundings would keep it at its first place, and whatever comes there later would be black.</summary>
+    private static void LetMove(Node3D node)
+    {
+        foreach (GeometryInstance3D mesh in ModAssets.FindAll<GeometryInstance3D>(node))
+        {
+            mesh.GIMode = GeometryInstance3D.GIModeEnum.Dynamic;
+        }
+
+        if (node is GeometryInstance3D self)
+        {
+            self.GIMode = GeometryInstance3D.GIModeEnum.Dynamic;
+        }
+    }
+
+    /// <summary>From the place at home to the one in a pose.</summary>
+    public static Transform3D MotionOf(MapThing thing, in ThingPose pose)
+    {
+        var turn = new Basis(new Quaternion(pose.Turn.X, pose.Turn.Y, pose.Turn.Z, pose.Turn.W));
+        return pose == thing.Home ? Transform3D.Identity : new Transform3D(turn, WorldView.ToGodot(pose.Center) - (turn * WorldView.ToGodot(thing.Pivot)));
+    }
+
+    /// <summary>Once for every picture.</summary>
+    /// <param name="seconds">On the clock of the server.</param>
+    public void Show(ThingField field, double seconds)
+    {
+        for (int i = 0; i < Math.Min(field.Count, m_Shown.Length); i++)
+        {
+            Shown shown = m_Shown[i];
+            ThingPiece piece = field[i];
+            if (shown.Pose != piece.Pose || shown.Moves != piece.IsMoving)
+            {
+                Move(i, shown, piece);
+            }
+
+            if (shown.Wear != piece.Wear)
+            {
+                shown.Wear = piece.Wear;
+                m_Fixtures.ShowWear(piece);
+            }
+
+            if (piece.IsMoving)
+            {
+                Listen(shown, piece, seconds);
+            }
+        }
+    }
+
+    private void Move(int index, Shown shown, ThingPiece piece)
+    {
+        MapThing thing = piece.Thing;
+        if (shown.Moves != piece.IsMoving)
+        {
+            foreach ((Node3D node, _) in shown.Nodes)
+            {
+                DecorView.HoldBackLamps(node, !piece.IsMoving);
+            }
+        }
+
+        if (!shown.Moves && shown.Pose != piece.Pose)
+        {
+            Left?.Invoke(thing, ThingField.SpaceAt(thing, new ThingPlace(shown.Pose == thing.Home ? ThingWhere.Home : ThingWhere.Moved, shown.Pose)));
+        }
+
+        (shown.Pose, shown.Moves) = (piece.Pose, piece.IsMoving);
+        Transform3D motion = MotionOf(thing, piece.Pose);
+        foreach ((Node3D node, Transform3D home) in shown.Nodes)
+        {
+            if (thing.Kind == ThingKind.Fence)
+            {
+                m_Swinging.Hold(node, piece.WasPushed);
+            }
+
+            node.Transform = motion * home;
+        }
+
+        m_Fixtures.Move(index, motion, piece.WasPushed);
+    }
+
+    private void Listen(Shown shown, ThingPiece piece, double seconds)
+    {
+        if (shown.HeardFrom != piece.PushedAt)
+        {
+            (shown.HeardFrom, shown.Heard) = (piece.PushedAt, 0);
+        }
+
+        for (; shown.Heard < piece.Impacts.Count && piece.PushedAt + piece.Impacts[shown.Heard].Seconds <= seconds; shown.Heard++)
+        {
+            if (seconds - piece.PushedAt - piece.Impacts[shown.Heard].Seconds < 0.25)
+            {
+                Landed?.Invoke(piece.Thing, piece.Impacts[shown.Heard]);
+            }
+        }
+    }
+}

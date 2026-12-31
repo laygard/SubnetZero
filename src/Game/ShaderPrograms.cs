@@ -79,6 +79,17 @@ public static class ShaderPrograms
         }
     }
 
+    /// <summary>Another form of a program. Every change has to fit, so nobody can edit the first one and forget the second.</summary>
+    public static string Change(string code, params (string Before, string After)[] changes)
+    {
+        foreach ((string before, string after) in changes)
+        {
+            code = code.Contains(before, StringComparison.Ordinal) ? code.Replace(before, after, StringComparison.Ordinal) : throw new InvalidOperationException($"This is not in the program: {before}");
+        }
+
+        return code;
+    }
+
     /// <summary>The same code always gives the same shader, from any thread.</summary>
     public static Shader Get(string code)
     {

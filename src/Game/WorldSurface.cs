@@ -323,7 +323,36 @@ public static class WorldSurface
         """;
 
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
-    public static IEnumerable<string> Programs => [Code];
+    public static IEnumerable<string> Programs => [Code, m_LooseCode];
+
+    /// <summary>
+    /// For something that was cut out of the map and moves. Its shape is still in the space of the map, so the pictures stay where they were
+    /// on it. Only light and rain ask where it is now.
+    /// </summary>
+    private static readonly string m_LooseCode = ShaderPrograms.Change(Code,
+        ("place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;", "place = VERTEX;"),
+        ("facing = normalize(mat3(MODEL_MATRIX) * NORMAL);", "facing = NORMAL;"),
+        ("vec3 view = normalize(place - CAMERA_POSITION_WORLD);", """
+            vec3 here = (MODEL_MATRIX * vec4(place, 1.0)).xyz;
+            vec3 upright = normalize(mat3(MODEL_MATRIX) * base);
+            vec3 view = normalize((here - CAMERA_POSITION_WORLD) * mat3(MODEL_MATRIX));
+            """),
+        ("smoothstep(0.86, 0.985, base.y)", "smoothstep(0.86, 0.985, upright.y)"),
+        ("vec3 spot = place + base * 0.3;", "vec3 spot = here + upright * 0.3;"),
+        ("ring_light(lean, place, CAMERA_POSITION_WORLD)", "ring_light(lean, here, CAMERA_POSITION_WORLD)"),
+        ("cloud_mirror(place - CAMERA_POSITION_WORLD, lean.xy)", "cloud_mirror(here - CAMERA_POSITION_WORLD, lean.xy)"),
+        ("NORMAL = normalize((VIEW_MATRIX * vec4(normalize(normal), 0.0)).xyz);", "NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(normal), 0.0)).xyz);"));
+
+    /// <summary>The same surface on something that moves.</summary>
+    public static ShaderMaterial Loosen(ShaderMaterial material)
+    {
+        var copy = (ShaderMaterial)material.Duplicate();
+        copy.Shader = ShaderPrograms.Get(m_LooseCode);
+        m_All.Add(new System.WeakReference<ShaderMaterial>(copy));
+        return copy;
+    }
+
+    public static bool Is(ShaderMaterial material) => m_Shader is not null && material.Shader == m_Shader;
 
     private static readonly List<System.WeakReference<ShaderMaterial>> m_All = [];
     private static Shader? m_Shader;

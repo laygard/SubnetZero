@@ -155,7 +155,7 @@ public static class ThingTests
     public static void BulletsTakeTheAirOutOfATire()
     {
         using TestMatch match = Yard();
-        TestPlayer player = DecorTests.Shooter(match, "base:pistol", 0);
+        TestPlayer player = DecorTests.Shooter(match, "base:pistol_standard", 0);
         IScriptPlayer own = ((IScriptWorld)match.Server).Players[0];
         // To the side of the car. The front wheel is 1.21 m before its middle.
         own.Position = new Vector3(0, 0.01f, -1.21f);

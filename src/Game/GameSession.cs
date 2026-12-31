@@ -639,6 +639,7 @@ public sealed partial class GameSession : Node3D
     private void ShowDecor()
     {
         m_Client.FloatDecor();
+        m_World.ShowThings(m_Client.Things, m_Client.DecorSeconds);
         m_Decor.ShowField(m_Client.Decor, m_Assets!);
         m_Decor.ShowChanges(m_Client.DecorSeconds);
         m_Shards.Stays = m_Settings.DebrisStays;
