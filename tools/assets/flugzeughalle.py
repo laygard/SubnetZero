@@ -11,6 +11,7 @@ import numpy as np
 
 import map_kit as kit
 import scars
+from flugzeughalle_cabin import seat_row
 from flugzeughalle_parts import (closed_door, leg, stencil, wheel, FILM, JIG, PLATFORM, STEEL_WHITE, bay_lamp, cabin_floor, cart_of_tools, crane, end_wall, engine, guard, hangar_door, hull, jig, nose, outer_wall, partition, pane,
                                  platform, roof, stair_side, tail, wing, workbench)
 import map_edges as edges
@@ -151,14 +152,16 @@ def aircraft():
     plan.hidden((-15.3, UP + 2.9, -1.3), (15.3, UP + 3.4, 1.3), "canopy")
     # Lockers above the seats
     for side in (-1, 1):
-        plan.hidden((3.6, 5.05, side * 0.95), (9.2, 5.4, side * 1.9), "round")
+        plan.hidden((3.56, 5.03, side * 0.9), (8.85, 5.4, side * 1.9), "round")
     nose(plan, 15.3, 19.9)
     tail(plan, -20.1, -15.3)
     # In the cabin: a galley that waits for its place, and seats still in their foil
     load(plan, -9, -1.8, -8, -0.3, UP, 1.1, "wood")
-    galley(8.6, 0.3, 9.6, 1.8)
-    for x in (4.5, 5.4, 7.5, 8.4):
-        seats(x, -1.86, -0.38)
+    galley(8.95, 0.3, 9.85, 1.8)
+    for x in (4.3, 5.2, 7.2, 8.1):
+        seat_row(plan, x, -1.84, -0.6)
+    for x in (5.7, 6.75, 7.8):
+        seat_row(plan, x, 0.6, 1.84)
     # Stands below the body
     for low, high in (((-11.6, -1.4), (-9.4, 1.4)), ((9.6, -1.4), (11.8, 1.4)), ((-5.4, -1.2), (-3.6, 1.2)), ((5, -1.2), (6.8, 1.2))):
         jig(plan, low[0], low[1], high[0], high[1], 2.4)
@@ -175,32 +178,6 @@ def galley(x0, z0, x1, z1):
             a = z0 + 0.04 + (z1 - z0 - 0.08) * i / 3
             face.box(a + 0.015, UP + 0.06, a + (z1 - z0 - 0.08) / 3 - 0.015, UP + 1.0, 0, 0.014, METAL, (186, 192, 196), 0.006)
             face.box(a + 0.15, UP + 0.86, a + 0.34, UP + 0.9, 0.014, 0.035, METAL, (172, 74, 58), 0.004)
-
-
-def seats(x, z0, z1, wide=3):
-    """Row of seats for passengers, facing the nose: bent cushions on two legs, arm rests, belts and folded tables behind."""
-    plan.hidden((x - 0.12, UP, z0), (x + 0.5, UP + 0.5, z1), "bench")
-    plan.hidden((x - 0.3, UP, z0), (x - 0.04, UP + 1.16, z1), "bench")
-    cloth, hard = (58, 84, 128), (176, 180, 184)
-    place = (z1 - z0) / wide
-    for i in range(wide):
-        a, b = z0 + place * i + 0.035, z0 + place * (i + 1) - 0.035
-        mesh.box((x - 0.06, UP + 0.33, a), (x + 0.46, UP + 0.47, b), "cloth", cloth, 0.04, 0.3)
-        mesh.beam((x - 0.08, UP + 0.42, (a + b) / 2), (x - 0.18, UP + 0.92, (a + b) / 2), b - a, 0.11, "cloth", cloth)
-        mesh.box((x - 0.255, UP + 0.88, a + 0.02), (x - 0.13, UP + 1.15, b - 0.02), "cloth", (214, 216, 218), 0.035)
-        mesh.box((x - 0.215, UP + 0.62, a + 0.05), (x - 0.19, UP + 0.86, b - 0.05), METAL, hard, 0.006)
-        mesh.box((x - 0.2, UP + 0.46, a + 0.04), (x - 0.165, UP + 0.6, b - 0.04), "cloth", (40, 46, 58), 0.01)
-        for z in (a + 0.09, b - 0.09):
-            mesh.beam((x + 0.0, UP + 0.482, z), (x + 0.26, UP + 0.482, (a + b) / 2), 0.045, 0.008, "cloth", (150, 154, 160))
-        mesh.box((x + 0.22, UP + 0.478, (a + b) / 2 - 0.035), (x + 0.3, UP + 0.495, (a + b) / 2 + 0.035), METAL, (206, 210, 214), 0.004)
-    for i in range(wide + 1):
-        z = min(max(z0 + place * i, z0 + 0.025), z1 - 0.025)
-        mesh.box((x - 0.12, UP + 0.6, z - 0.025), (x + 0.3, UP + 0.65, z + 0.025), METAL, (52, 56, 62), 0.012)
-        mesh.box((x - 0.08, UP + 0.32, z - 0.012), (x - 0.02, UP + 0.61, z + 0.012), METAL, hard, 0)
-    for z in (z0 + place * 0.6, z1 - place * 0.6):
-        for p in (x - 0.04, x + 0.36):
-            mesh.beam((p, UP, z), (p + (0.05 if p > x else -0.03), UP + 0.33, z), 0.03, 0.04, METAL, hard)
-        mesh.box((x - 0.14, UP + 0.008, z - 0.025), (x + 0.44, UP + 0.03, z + 0.025), METAL, hard, 0)
 
 
 def undercarriage(x0, z0, x1, z1):

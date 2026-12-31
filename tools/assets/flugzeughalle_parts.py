@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+import flugzeughalle_cabin as cabin
 import map_kit as kit
 from freight_yard_parts import cuts, glazing
 from geometry import quads, unit
@@ -18,6 +19,8 @@ JIG, PLATFORM = (52, 96, 150), (226, 172, 36)
 STEEL_WHITE = (212, 216, 214)
 MIDDLE_Y, RADIUS, INNER = 3.9, 2.42, 2.28
 LOWEST = 2.4
+# From here to there the cabin is finished: ten windows
+FINISHED = (3.555, 8.855)
 
 
 # ---------- The body of the aircraft ----------
@@ -65,13 +68,17 @@ def hull(x0, x1, openings, bay=1.0, doors=()):
     foot = turn_of(LOWEST)
     top = math.pi / 2
     # Heights at which the sheets meet
+    sides = {}
     joints = [foot, turn_of(3.3), turn_of(4.62), math.radians(48), top]
     for side in (-1, 1):
         holes = [(a, b, turn_of(c), turn_of(d)) for s, a, b, c, d in openings if s == side]
         stations = sorted({x0, x1, *np.round(np.arange(x0, x1, bay * 2), 3), *(v for h in holes for v in h[:2])})
+        closed = [(a, b, turn_of(c), turn_of(d)) for s, a, b, c, d in doors if s == side]
+        windows = cabin.windows_between(x0, x1, holes + closed)
+        pierced = holes + [(x - cabin.AROUND[0], x + cabin.AROUND[0], cabin.EYE - cabin.AROUND[1], cabin.EYE + cabin.AROUND[1]) for x in windows]
         for k, (low, high) in enumerate(zip(joints, joints[1:])):
-            for a, b in zip(stations, stations[1:]):
-                if b - a < 0.02:
+            for start, end in zip(stations, stations[1:]):
+                if end - start < 0.02:
                     continue
                 luck = random.random()
                 tint = shade(PRIMER[int(random.integers(0, 4))], random.uniform(0.97, 1.03))
@@ -79,19 +86,24 @@ def hull(x0, x1, openings, bay=1.0, doors=()):
                     tint = shade(BARE_METAL, random.uniform(0.9, 1.0))
                 elif luck > 0.92 and k in (1, 2):
                     tint = FILM
-                inside = [h for h in holes if h[0] < (a + b) / 2 < h[1]]
-                level = low
-                for _, _, c, d in sorted(inside, key=lambda h: h[2]):
-                    if min(c, high) - level > 0.01:
-                        patch(a, b, level, min(c, high), side, RADIUS, METAL, tint)
-                    level = max(level, d)
-                if high - level > 0.01:
-                    patch(a, b, level, high, side, RADIUS, METAL, tint)
+                cut = pierced if k == 1 else holes
+                marks = sorted({start, end, *(v for h in cut for v in h[:2] if start < v < end)})
+                for a, b in zip(marks, marks[1:]):
+                    level = low
+                    for _, _, c, d in sorted((h for h in cut if h[0] < (a + b) / 2 < h[1]), key=lambda h: h[2]):
+                        if min(c, high) - level > 0.01:
+                            patch(a, b, level, min(c, high), side, RADIUS, METAL, tint)
+                        level = max(level, d)
+                    if high - level > 0.01:
+                        patch(a, b, level, high, side, RADIUS, METAL, tint)
+                if k == 1:
+                    for x in (x for x in windows if start <= x < end):
+                        cabin.around_window(x, cabin.AROUND[0], cabin.EYE - cabin.AROUND[1], cabin.EYE + cabin.AROUND[1], side, RADIUS, cabin.GLASS, METAL, tint, True)
         # Rivets along the joints of the sheets and along every second frame
         places, ways = [], []
 
         def add(x, angle):
-            if not any(h[0] - 0.02 < x < h[1] + 0.02 and h[2] - 0.01 < angle < h[3] + 0.01 for h in holes):
+            if not any(h[0] - 0.02 < x < h[1] + 0.02 and h[2] - 0.01 < angle < h[3] + 0.01 for h in pierced):
                 places.append(on_hull(x, angle, RADIUS, side))
                 ways.append((0, math.sin(angle), side * math.cos(angle)))
 
@@ -111,34 +123,26 @@ def hull(x0, x1, openings, bay=1.0, doors=()):
                     patch(a, b, angle - 0.0025, angle + 0.0025, side, RADIUS + 0.002, METAL, (34, 74, 64))
         for x in np.arange(x0 + bay * 2, x1 - 0.1, bay * 2):
             spans = [(foot, top)]
-            for h in holes:
+            for h in pierced:
                 if h[0] - 0.01 < x < h[1] + 0.01:
                     spans = [s for p, q in spans for s in ((p, min(q, h[2])), (max(p, h[3]), q)) if s[1] - s[0] > 0.02]
             for p, q in spans:
                 patch(x - 0.006, x + 0.006, p, q, side, RADIUS + 0.002, METAL, (34, 74, 64))
-        portholes(x0, x1, holes + [(a, b, turn_of(c), turn_of(d)) for s, a, b, c, d in doors if s == side], side)
-        lining(x0, x1, holes, side, bay)
+        for x in windows:
+            done = FINISHED[0] < x < FINISHED[1]
+            paper = None if done or random.random() > 0.3 else shade(PAPER, random.uniform(0.9, 1.0))
+            cabin.window(x, side, done, shade(TAPE, random.uniform(0.92, 1.04)), paper)
+        lining(x0, x1, holes, windows, side)
         tape_marks(x0, x1, holes, side)
         for a, b, c, d in holes:
             collar(a, b, c, d, side)
+            cabin.frame_of_opening(a, b, c, d, side, FINISHED[0] < (a + b) / 2 < FINISHED[1])
+        sides[side] = windows
+    cabin.finish(*FINISHED, sides, [(s, a, b, turn_of(c), turn_of(d)) for s, a, b, c, d in openings], doors)
     # Thin edge below the skin, where the lower half will be joined
     for side in (-1, 1):
         for low, high in ((1.70, 1.90),):
             mesh.box((x0, LOWEST - 0.02, side * low), (x1, LOWEST + 0.08, side * high), METAL, shade(PRIMER[0], 0.7), 0)
-
-
-def portholes(x0, x1, holes, side):
-    """Windows of the cabin: taped off outside, and with clear glass between the mats inside."""
-    angle = turn_of(4.12)
-    for x in np.arange(x0 + 0.8, x1 - 0.5, 0.53):
-        if any(h[0] - 0.3 < x < h[1] + 0.3 and h[2] < turn_of(4.4) and h[3] > turn_of(3.8) for h in holes):
-            continue
-        middle, out = on_hull(x, angle, RADIUS, side), np.array((0, math.sin(angle), side * math.cos(angle)))
-        up = np.array((0, math.cos(angle), -side * math.sin(angle)))
-        ring = [(math.copysign(abs(math.cos(t)) ** 0.7, math.cos(t)) * 0.125, math.copysign(abs(math.sin(t)) ** 0.7, math.sin(t)) * 0.18) for t in np.linspace(0, 2 * math.pi, 16, False)]
-        for scale, lift, tint in ((1.5, 0.004, shade(TAPE, random.uniform(0.92, 1.04))), (1.12, 0.007, shade(PAPER if random.random() < 0.7 else FILM, random.uniform(0.9, 1.0)))):
-            points = [middle + out * lift] + [middle + out * (lift - 0.002) + np.array((p * scale, 0, 0)) + up * q * scale for p, q in ring]
-            mesh.add(METAL, points, [out] * len(points), [[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))], tint)
 
 
 def stencil(text, x, y, high, side, tint=STENCIL):
@@ -178,78 +182,58 @@ def tape_marks(x0, x1, holes, side):
         patch(x, x + long, angle, turn_of(y + high), side, RADIUS + 0.0035, METAL, shade(tint, random.uniform(0.9, 1.03)))
 
 
-def lining(x0, x1, holes, side, bay):
-    """The inside: mats of insulation between frames and stringers. In parts the panels of the cabin already hang in front."""
+def lining(x0, x1, holes, windows, side):
+    """The inside where it is still raw: mats of insulation between frames and stringers, foil ducts and bundles of cables."""
     foot, top = turn_of(2.8, INNER), math.pi / 2
-    finished = [(3.6, 9.2)]
-    marks = sorted({x0, x1, *np.round(np.arange(x0, x1, bay), 3), *(v for h in holes for v in h[:2])})
+    start, end = FINISHED
+    frames = cabin.frames_between(x0, x1)
+    marks = sorted({x0, x1, start, end, *np.round(frames, 4), *(v for h in holes for v in h[:2])})
+    low, high = cabin.EYE - 0.12, cabin.EYE + 0.12
     for a, b in zip(marks, marks[1:]):
-        if b - a < 0.02:
+        if b - a < 0.01 or start <= (a + b) / 2 <= end:
             continue
-        smooth = any(p <= (a + b) / 2 <= q for p, q in finished)
-        inside = [h for h in holes if h[0] < (a + b) / 2 < h[1]]
-        spans, level = [], foot
-        for _, _, c, d in sorted(inside, key=lambda h: h[2]):
+        here = [x for x in windows if a < x < b]
+        inside = [h for h in holes if h[0] < (a + b) / 2 < h[1]] + ([(a, b, low, high)] if here else [])
+        tint = shade((184, 188, 192) if random.random() < 0.75 else (206, 186, 120), random.uniform(0.86, 1.0))
+        level = foot
+        for _, _, c, d in [*sorted(inside, key=lambda h: h[2]), (0, 0, top, top)]:
             if c - level > 0.01:
-                spans.append((level, c))
+                patch(a, b, level, c, side, INNER, "cloth", shade(tint, random.uniform(0.95, 1.03)), False)
             level = max(level, d)
-        spans.append((level, top))
-        for p, q in spans:
-            if smooth:
-                patch(a, b, p, q, side, INNER - 0.09, PLASTER, (226, 224, 216), False)
-            else:
-                # Every mat swells a little between two frames
-                patch(a, b, p, q, side, INNER, "cloth", shade((178, 182, 186) if random.random() < 0.75 else (206, 186, 120), random.uniform(0.8, 1.0)), False)
-    for x in np.arange(x0 + bay, x1 - 0.1, bay):
-        if any(p <= x <= q for p, q in finished):
+        if here:
+            cabin.around_window(here[0], (b - a) / 2, low, high, side, INNER, (0.178, 0.234), "cloth", tint, False)
+        # Seams of the mat and the buttons that hold it
+        for angle in (0.42, 0.8, 1.15):
+            if not any(h[2] - 0.03 < angle < h[3] + 0.03 for h in inside):
+                patch(a, b, angle - 0.004, angle + 0.004, side, INNER - 0.003, "cloth", shade(tint, 0.6), False)
+    for x in frames:
+        if start - 0.1 < x < end + 0.1:
             continue
         spans = [(foot, top)]
         for h in holes:
             if h[0] - 0.05 < x < h[1] + 0.05:
                 spans = [s for p, q in spans for s in ((p, min(q, h[2])), (max(p, h[3]), q)) if s[1] - s[0] > 0.05]
         for p, q in spans:
-            arc(x, p, q, side, INNER - 0.09, INNER + 0.02, 0.05, METAL, shade(PRIMER[0], 0.92))
-    angle = turn_of(4.12)
-    for x in np.arange(x0 + 0.8, x1 - 0.5, 0.53):
-        if any(h[0] - 0.3 < x < h[1] + 0.3 and h[2] < turn_of(4.4) and h[3] > turn_of(3.8) for h in holes):
-            continue
-        behind = INNER - (0.09 if any(p <= x <= q for p, q in finished) else 0.0)
-        middle, into, up = on_hull(x, angle, behind, side), np.array((0, -math.sin(angle), -side * math.cos(angle))), np.array((0, math.cos(angle), -side * math.sin(angle)))
-        ring = [(math.copysign(abs(math.cos(t)) ** 0.7, math.cos(t)) * 0.125, math.copysign(abs(math.sin(t)) ** 0.7, math.sin(t)) * 0.18) for t in np.linspace(0, 2 * math.pi, 16, False)]
-        for scale, lift, tint in ((1.4, 0.012, shade(PRIMER[1], 0.95) if behind == INNER else WHITE), (1.0, 0.018, (122, 168, 214))):
-            points = [middle + into * lift] + [middle + into * lift + np.array((p * scale, 0, 0)) + up * q * scale for p, q in ring]
-            mesh.add(METAL, points, [into] * len(points), [[0, 1 + i, 1 + (i + 1) % len(ring)] for i in range(len(ring))], tint)
-    # Lockers above the seats, where the cabin is further on
-    for a, b in finished:
-        for x in np.arange(a, b - 0.5, 1.12):
-            points = [(5.18, 1.62), (5.02, 1.1), (5.12, 0.94), (5.42, 0.9), (5.6, 1.1)]
-            outline = [np.array((0, y, side * z)) for y, z in points]
-            for p, q in zip(outline, outline[1:]):
-                normal = unit(np.cross((1.0, 0, 0), q - p))
-                normal = -normal if normal @ (np.array((0, 5.4, side * 1.35)) - (p + q) / 2) > 0 else normal
-                mesh.add(PLASTER, [p + (x + 0.01, 0, 0), q + (x + 0.01, 0, 0), q + (x + 1.11, 0, 0), p + (x + 1.11, 0, 0)], [normal] * 4, [[0, 1, 2], [0, 2, 3]], (236, 236, 232))
-            for end, way in ((x + 0.01, -1.0), (x + 1.11, 1.0)):
-                mesh.add(PLASTER, [o + (end, 0, 0) for o in outline], [(way, 0, 0)] * 5, [[0, 1, 2], [0, 2, 3], [0, 3, 4]], (214, 214, 210))
-            mesh.box((x + 0.46, 5.1, side * 0.93 - 0.012), (x + 0.66, 5.14, side * 0.93 + 0.012), METAL, (150, 154, 158), 0)
+            arc(x, p, q, side, INNER - 0.09, INNER + 0.02, 0.035, METAL, shade(PRIMER[0], 0.92))
     # Duct of the air conditioning, wrapped in silver foil
-    ends = [on_hull(x, math.radians(56), INNER - 0.2, side) for x in np.arange(x0 + 0.2, finished[0][0], 0.9)]
+    ends = [on_hull(x, math.radians(54), INNER - 0.2, side) for x in np.arange(x0 + 0.2, start - 0.1, 0.9)]
     mesh.tube(ends, 0.085, METAL, (206, 210, 214), sides=9, bend=0.03)
-    for angle in np.radians((8, 26, 44, 62, 80)):
+    for angle in np.radians((-8, 14, 30, 46, 62, 80)):
         for a, b in zip(marks, marks[1:]):
             m = (a + b) / 2
-            if b - a > 0.02 and not any(p <= m <= q for p, q in finished) and not any(h[0] < m < h[1] and h[2] - 0.03 < angle < h[3] + 0.03 for h in holes):
+            if b - a > 0.02 and not start <= m <= end and not any(h[0] < m < h[1] and h[2] - 0.03 < angle < h[3] + 0.03 for h in holes):
                 p, q = on_hull(a, angle, INNER - 0.03, side), on_hull(b, angle, INNER - 0.03, side)
                 mesh.beam(p, q, 0.03, 0.04, METAL, shade(PRIMER[2], 0.85))
-    # Bundles of cables under the roof
-    for k, angle in enumerate(np.radians((68, 72, 75))):
-        ends = [on_hull(x, angle, INNER - 0.12, side) for x in np.arange(x0 + 0.3, x1 - 0.2, 1.4)]
+    # Bundles of cables under the roof, and one along the floor
+    for k, angle in enumerate(np.radians((68, 71, 74, 76))):
+        ends = [on_hull(x, angle, INNER - 0.12, side) for x in np.arange(x0 + 0.3, x1 - 0.2, 2.12)]
         ends = [p + (0, 0.02 * math.sin(i * 2.1 + k), 0) for i, p in enumerate(ends)]
-        mesh.tube(ends, 0.014 + 0.004 * k, METAL, ((172, 74, 58), (60, 62, 66), (214, 214, 206))[k], sides=5, bend=0.02)
+        mesh.tube(ends, 0.012 + 0.003 * k, METAL, ((172, 74, 58), (60, 62, 66), (214, 214, 206), (206, 176, 84))[k], sides=5, bend=0.3)
 
 
 def collar(a, b, c, d, side):
     """Frame of a door or of an opening, as deep as the hull."""
-    tint = shade(PRIMER[1], 0.8)
+    tint = (206, 208, 206) if FINISHED[0] < (a + b) / 2 < FINISHED[1] else shade(PRIMER[1], 0.8)
     rows = np.linspace(c, d, 7)
     for x, way in ((a, 1.0), (b, -1.0)):
         points = np.array([[on_hull(x, angle, r, side) for angle in rows] for r in (INNER - 0.1, RADIUS + 0.03)])
@@ -625,7 +609,7 @@ def engine(low, high, axis=0, bare=False):
         mesh.tube(path, random.uniform(0.01, 0.028), METAL, tints[k % 6], sides=7, bend=0.03)
     for k in range(5):
         share, first = behind + 0.12 + 0.065 * k, random.uniform(0, 3)
-        mesh.tube([around_core(share + 0.012 * math.sin(3 * t), t, 0.475 + 0.012 * k) for t in np.linspace(first, first + random.uniform(2.6, 5.4), 18)], 0.014 + 0.004 * (k % 3), METAL, tints[(k + 2) % 6], sides=7, bend=0.03)
+        mesh.tube([around_core(share + 0.012 * math.sin(3 * t), t, 0.475 + 0.012 * k) for t in np.linspace(first, first + random.uniform(2.6, 5.4), 10)], 0.014 + 0.004 * (k % 3), METAL, tints[(k + 2) % 6], sides=6, bend=0.1)
     for share, turn, size in ((behind + 0.1, -1.57, (0.16, 0.17, 0.24)), (behind + 0.2, -1.75, (0.12, 0.14, 0.17)), (behind + 0.16, -0.7, (0.1, 0.1, 0.1)), (behind + 0.13, 3.4, (0.13, 0.09, 0.12)), (behind + 0.24, 0.5, (0.11, 0.08, 0.1))):
         p, half = around_core(share, turn, 0.54), np.array((size[0] * long * 0.4, size[1] * r, size[2] * r) if axis == 0 else (size[2] * r, size[1] * r, size[0] * long * 0.4))
         mesh.box(p - half, p + half, METAL, (156, 162, 156), 0.015, 0.8)
@@ -664,7 +648,7 @@ def low_turbine(start, way, long, r, around_core, tints):
             mesh.lathe(around_core(share, 2 * math.pi * k / count, far), way, [(0.0, 0.012), (0.022, 0.012), (0.022, 0.002)], METAL, (206, 208, 208), 6)
     for k in range(6):
         share = 0.752 + 0.021 * k
-        mesh.tube([around_core(share, t, 0.655 + 0.0145 * k) for t in np.linspace(-1.25, 4.4, 34)], 0.017, METAL, (126, 122, 118), sides=7, bend=0.02)
+        mesh.tube([around_core(share, t, 0.655 + 0.0145 * k) for t in np.linspace(-1.25, 4.4, 13)], 0.017, METAL, (126, 122, 118), sides=6, bend=0.12)
     for t in (-0.5, 1.0, 2.5, 3.9):
         mesh.beam(around_core(0.735, t, 0.68), around_core(0.89, t, 0.775), r * 0.1, r * 0.03, METAL, (188, 190, 188))
     # Frame at the end: vanes that lean, and the dome with its bolts
@@ -683,7 +667,7 @@ def low_turbine(start, way, long, r, around_core, tints):
         for p in path[1:4]:
             mesh.lathe(p - way * 0.0, way, [(-0.012, 0.056), (0.012, 0.056)], METAL, (168, 170, 168), 12)
     # Thin pipes with their clamps cross the whole core
-    for k in range(26):
+    for k in range(20):
         t, a = random.uniform(0, 2 * math.pi), random.uniform(0.4, 0.5)
         b, far, bent = a + random.uniform(0.12, 0.22), random.uniform(0.5, 0.57), random.choice((-0.6, -0.35, 0.35, 0.6))
         mesh.tube([around_core(a, t, 0.44), around_core(a + 0.02, t, far), around_core((a + b) / 2, t, far), around_core((a + b) / 2, t + bent, far), around_core(b, t + bent, far), around_core(b + 0.01, t + bent, 0.44)], random.choice((0.007, 0.009, 0.013)), METAL, tints[k % 6], sides=6, bend=0.025)

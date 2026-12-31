@@ -1144,14 +1144,14 @@ def hangar_cabin():
     room.put("carton", (-5.2, y, 1.5), 8)
     room.put("ladder", (1.6, y, 1.4), NORTH)
     room.put("bucket", (2.3, y, 1.6), 0)
-    room.put("crate_army", (6.9, y, 1.5), NORTH)
-    room.put("crate_army", (6.95, y + 0.3, 1.5), NORTH + 6)
-    room.put("oil_can", (7.6, y, 1.65), 40)
+    room.put("crate_army", (0.2, y, 1.5), NORTH)
+    room.put("crate_army", (0.25, y + 0.3, 1.5), NORTH + 6)
     room.put("toolbox", (11.0, y, -1.6), SOUTH)
     room.put("broom", (14.6, y, -0.6), WEST)
     room.put("extinguisher", (14.6, y, 1.0), WEST)
-    for x in (-12.6, -7.0, -1.2, 4.4, 9.4, 13.4):
-        room.fix("lamp_caged", (x, 5.66, 0), 90, 0.8)
+    for x in (-12.6, -7.0, -1.2, 4.9, 7.6, 10.6, 13.4):
+        if not 3.5 < x < 9:
+            room.fix("lamp_caged", (x, 5.66, 0), 90, 0.8)
         room.light((x, 5.0, 0), 6, 1.7, "#f4f1e6")
     return room
 
