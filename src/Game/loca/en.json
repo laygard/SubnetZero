@@ -820,7 +820,7 @@
   "graphics.bounced_light": "Bounced light: {0}",
   "graphics.bounced_light_help": "Sunlight is thrown back by walls and grounds (SDFGI). Makes a big difference. Always off at night. One of the most expensive settings.",
   "graphics.rays": "Ray tracing: {0}",
-  "graphics.rays_help": "Real rays of light on the graphics card: sunlight is thrown back by walls and grounds, corners and undersides get as dark as they should. Replaces bounced light, near light and dark corners. Only outside by day, and only with graphics cards that can trace rays.",
+  "graphics.rays_help": "Real rays of light on the graphics card: walls and grounds throw back the light of the sun and of lamps, corners and undersides get as dark as they should. Replaces bounced light, near light and dark corners. Only with graphics cards that can trace rays.",
   "graphics.ray_mirrors": "Ray traced reflections: {0}",
   "graphics.ray_mirrors_help": "Smooth surfaces also mirror what is not in the picture. Only works with ray tracing.",
   "graphics.reflections": "Reflections: {0}",

@@ -14,6 +14,8 @@ public static class FigureSurface
 {
     private const string Code = """
         shader_type spatial;
+        // See RayLight
+        #define WORN
         render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
         // 0 shows the pictures of the model and nothing else.

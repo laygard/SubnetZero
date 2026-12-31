@@ -38,6 +38,7 @@ public sealed partial class WorldView
     /// <summary>The model of the map, for its lamps and windows.</summary>
     private ModAssets.MapModel? m_MapModel;
     private Node3D? m_NightThings;
+    private readonly List<OmniLight3D> m_NightLamps = [];
 
     /// <summary>Weak light of the sky against the direction of the sun, which goes everywhere and throws no shadow.</summary>
     private readonly DirectionalLight3D m_Fill = new()
@@ -210,9 +211,12 @@ public sealed partial class WorldView
             m_NightThings = new Node3D();
             m_Map.AddChild(m_NightThings);
             IReadOnlyList<NightLamp> lamps = NightLamps.Create(m_GameMap, m_MapModel?.Lamps ?? []);
+            m_NightLamps.Clear();
             foreach (NightLamp lamp in lamps)
             {
-                m_NightThings.AddChild(CreateLamp(ToGodot(lamp.Position), lamp.Color, lamp.Energy, lamp.Range));
+                OmniLight3D light = CreateLamp(ToGodot(lamp.Position), lamp.Color, lamp.Energy, lamp.Range);
+                m_NightThings.AddChild(light);
+                m_NightLamps.Add(light);
             }
 
             AddLanterns(m_NightThings, lamps.Where(lamp => lamp.Wall is not null).ToList());
