@@ -2,7 +2,8 @@
 
 Usage: python weapon_split.py <model.glb> ...
 weapons.py calls it after every export. It only sorts triangles into other meshes, so textures and shapes stay as they are.
-Also adds the empty object "sight" where the eye looks through while aiming. A second run changes nothing.
+Also adds the empty object "sight" where the eye looks through while aiming. A second run changes nothing, except with --again: then
+pieces that were forgotten in the first run go to their parts, for example after a box has become larger.
 
 The parts are found by their place: a piece belongs to one if it lies completely inside of the box.
 Boxes are (x0, x1, y0, y1, z0, z1) as in the builders: +Y to the muzzle, +Z up, in meters.
@@ -63,8 +64,8 @@ MODELS = {
     "rifle_burst": ({"magazine": _magazine(0.075, 0.16, -0.17, 0.012, -0.021)}, (0.022, 0.1173)),
     "rifle_silenced": ({"magazine": _magazine(0.075, 0.18, -0.2, 0.012, -0.024)}, (-0.0745, 0.122)),
     "rifle_scoped": ({"bolt": {"box": _knob(0.075, 0.0665, 0.0135, -1)}, "magazine": _magazine(0.075, 0.17, -0.15, 0.016, -0.001)}, (-0.115, 0.1165)),
-    "sniper_light": ({"bolt": {"box": (-0.012, 0.07, -0.11, -0.045, 0.012, 0.07), "without": [(0.0, 0.03, -0.09, -0.06, 0.058, 0.07)]}, "magazine": {"box": (-0.0135, 0.0135, 0.03, 0.102, -0.035, 0.011), "below": -0.0045}}, (-0.128, 0.1055)),
-    "sniper_heavy": ({"bolt": {"box": (-0.014, 0.08, -0.14, -0.08, 0.008, 0.0705)}, "magazine": _magazine(0.058, 0.142, -0.11, -0.006, -0.019)}, (-0.142, 0.1225)),
+    "sniper_light": ({"bolt": {"box": (-0.012, 0.07, -0.11, 0.002, 0.005, 0.07), "without": [(0.0, 0.03, -0.09, -0.06, 0.058, 0.07)]}, "magazine": {"box": (-0.0135, 0.0135, 0.03, 0.102, -0.035, 0.011), "below": -0.0045}}, (-0.128, 0.1055)),
+    "sniper_heavy": ({"bolt": {"box": (-0.014, 0.08, -0.14, -0.004, -0.003, 0.0705), "without": [(0.015, 0.03, -0.05, -0.04, 0.03, 0.045)]}, "magazine": _magazine(0.058, 0.142, -0.11, -0.006, -0.019)}, (-0.142, 0.1225)),
     "sniper_auto": ({"bolt": {"box": _knob(0.092, 0.0685, 0.0145, -1)}, "magazine": _magazine(0.07, 0.18, -0.17, 0.008, -0.018)}, (-0.138, 0.127)),
     "sniper_auto_b": ({"bolt": {"box": _knob(0.092, 0.0685, 0.0145, -1)}, "magazine": _magazine(0.07, 0.18, -0.16, 0.008, -0.018)}, (-0.132, 0.1295)),
     "sniper_lever": ({"lever": {"box": (-0.0062, 0.0062, -0.125, 0.07, -0.09, 0.0125), "without": [(-0.005, 0.005, 0.012, 0.03, -0.02, 0.013)]}}, (-0.104, 0.1085)),
@@ -132,7 +133,7 @@ def _inside(low, high, box):
     return all(box[2 * i] <= low[i] and high[i] <= box[2 * i + 1] for i in range(3))
 
 
-def split(path, report=print):
+def split(path, report=print, again=False):
     name = os.path.splitext(os.path.basename(path))[0]
     if name not in MODELS:
         return
@@ -146,7 +147,7 @@ def split(path, report=print):
         nodes.append({"name": "sight", "translation": [0, eye[1], -eye[0]]})
         body.setdefault("children", []).append(len(nodes) - 1)
         changed = True
-    if parts and not known & set(parts):
+    if parts and (not known & set(parts) or again):
         _split_mesh(document, binary, body, parts, name, report)
         changed = True
     if changed:
@@ -221,6 +222,11 @@ def _split_mesh(document, binary, body, parts, name, report):
                 attributes, order = corners(primitive["attributes"], offsets[i], selected)
                 result.append({**primitive, "attributes": attributes, "indices": indices(order, 0)})
         if index >= 0:
+            node = next((node for node in document["nodes"] if node.get("name") == names[index]), None)
+            if node is not None:
+                document["meshes"][node["mesh"]]["primitives"].extend(result)
+                found.append(f"{names[index]} {int((owner == index).sum())} more triangles")
+                continue
             if not result:
                 raise ValueError(f"{name}: nothing found for {names[index]}")
             document["meshes"].append({"name": f"{name}_{names[index]}", "primitives": result})
@@ -263,4 +269,5 @@ def _drop_unused(document, binary):
 
 if __name__ == "__main__":
     for file in sys.argv[1:]:
-        split(file)
+        if file != "--again":
+            split(file, again="--again" in sys.argv)

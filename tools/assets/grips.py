@@ -68,18 +68,19 @@ def stock_wrist(trigger, y=-0.02, z=0.02, down=38.0, elbow=(0.24, -0.22, -0.10),
     return grab((0, y, z), (-0.12, math.cos(a), -math.sin(a)), (-0.93, 0.05, -0.30), HOOK, pads, elbow, trigger=trigger, **more)
 
 
-def below(y, z=None, elbow=LEFT_ELBOW, roll=0.0, **more):
-    """Second hand under a guard or a wooden stock: palm up, fingers on the right side, thumb on the left."""
-    r = math.radians(roll)
+def below(y, z=None, elbow=LEFT_ELBOW, roll=0.0, slant=50.0, **more):
+    """Second hand under a guard or a wooden stock: palm up, fingers on the right side, thumb on the left. The guard lies slanted in the hand,
+    because the forearm comes from behind: slant is the turn of the fingers from the right to the front in degrees."""
+    r, s = math.radians(roll), math.radians(slant)
     pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
-    return grab((0, y, z), (0.86, 0.48, 0.12), (0.30 + math.sin(r), -0.22, 0.92), HOOK, pads, elbow, under=True, **more)
+    return grab((0, y, z), (math.cos(s), math.sin(s), 0.12), (0.30 + math.sin(r), -0.22, 0.92), HOOK, pads, elbow, under=True, **more)
 
 
-def front_grip(y, z=-0.03, elbow=LEFT_ELBOW, lean=6.0, **more):
-    """Second hand around an upright handle."""
-    a = math.radians(lean)
+def front_grip(y, z=-0.03, elbow=LEFT_ELBOW, lean=6.0, aside=32.0, **more):
+    """Second hand around an upright handle. The forearm comes from the left, aside is the turn of the hand around the handle in degrees."""
+    a, b = math.radians(lean), math.radians(aside)
     pads = {**PADS, "index_1": 0.4, **FIRST, **PALM}
-    return grab((0, y, z), (0.12, math.cos(a), math.sin(a)), (1, -0.08, 0), FIST, pads, elbow, pull=(0, 0, 1), wrap=True, beneath=(y + 0.024, z), **more)
+    return grab((0, y, z), (math.sin(b), math.cos(a) * math.cos(b), math.sin(a)), (math.cos(b), -math.sin(b), 0), FIST, pads, elbow, pull=(0, 0, 1), wrap=True, beneath=(y + 0.024, z), **more)
 
 
 def two_hands(elbow=(-0.26, -0.22, -0.20), z=-0.05, **more):
@@ -103,7 +104,7 @@ KNIFE, MACHETE, TOOL = {"grip": handle_fist(-0.012, 64, thumb=(0.045, 0.75), roo
 WEAPONS = {
     "pistol_standard": TWO, "pistol_burst": TWO, "pistol_silenced": TWO,
     "pistol_revolver": {"grip": pistol_grip(trigger=(0.0305, -0.004), y=-0.012, z=-0.02, lean=20), "support": two_hands(z=-0.04)},
-    "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022)},
+    "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022, aside=7)},
     "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
     "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
     "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.102, z=-0.004, down=26, span=0.058, web=(0.014, -0.094, 0.026), thumb_at=np.array([-0.017, -0.108, 0.015])), "support": below(0.29)},
@@ -111,12 +112,12 @@ WEAPONS = {
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
     "smg_compact": {"grip": pistol_grip(), "support": below(0.205)},
-    "smg_cheap": {"grip": pistol_grip(lean=5), "support": front_grip(0.131, -0.022, lean=2)},
-    "smg_fast": {"grip": pistol_grip(trigger=(0.0418, 0.003)), "support": front_grip(0.105, -0.022)},
-    "smg_silenced": {"grip": pistol_grip(lean=12), "support": front_grip(0.109, -0.018, lean=9)},
+    "smg_cheap": {"grip": pistol_grip(lean=5), "support": front_grip(0.131, -0.022, lean=2, aside=20)},
+    "smg_fast": {"grip": pistol_grip(trigger=(0.0418, 0.003)), "support": front_grip(0.105, -0.022, aside=22)},
+    "smg_silenced": {"grip": pistol_grip(lean=12), "support": front_grip(0.109, -0.018, lean=9, aside=18)},
     "smg_large": {"grip": pistol_grip(), "support": below(0.22)},
     "smg_piercing": {"grip": pistol_grip(), "support": front_grip(0.17, -0.028)},
-    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262)},
+    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262, slant=42)},
     "rifle_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_heavy_scoped": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_budget": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
@@ -124,11 +125,11 @@ WEAPONS = {
     "rifle_burst": {"grip": pistol_grip(), "support": below(0.285)},
     "rifle_silenced": {"grip": pistol_grip(), "support": below(0.262)},
     "rifle_scoped": {"grip": pistol_grip(), "support": below(0.29)},
-    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.078, z=-0.006, down=30), "support": below(0.265)},
+    "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.078, z=-0.006, down=14), "support": below(0.265)},
     "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
     "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
-    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31, thumb_forward=True)},
-    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=32), "support": below(0.24)},
+    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31, slant=42)},
+    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=20), "support": below(0.24)},
     "mg_light": {"grip": pistol_grip(), "support": below(0.265)},
     "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
     "mg_heavy": {"grip": pistol_grip(trigger=(0.041, -0.02), elbow=(0.12, -0.24, 0.0)), "support": "carry"},
@@ -140,7 +141,7 @@ WEAPONS = {
 # The shield: a fist around the upright handle on its back, and the other hand pushes at its edge.
 WEAPONS["shield"] = {
     "grip": grab((0.265, -0.02, -0.02), (-0.55, 0.0, 0.83), (0, 1, 0), FLAT, {**PADS, **PALM}, (0.42, -0.32, -0.22)),
-    "support": {**front_grip(0.0, elbow=(-0.18, -0.30, -0.10)), "point": (0.03, -0.059, 0.1), "along": (-0.1, 0.97, 0.2)},
+    "support": {**front_grip(0.0, elbow=(-0.18, -0.30, -0.10), aside=5), "point": (0.03, -0.059, 0.1), "along": (-0.1, 0.97, 0.2)},
 }
 # Grenades lie in the hand with the lever below the thumb.
 BALL = {"grip": grab((0, 0, -0.012), (-0.10, 0.96, 0.25), (-1, 0.05, 0), HOOK, {**PADS, "index_1": 0.4, **FIRST, **PALM}, None)}
@@ -224,10 +225,11 @@ def on_top_knob(points):
 
 
 def on_bolt(points):
-    """Right hand at the handle of a bolt-action rifle: the ball lies between the first two fingers and the thumb."""
+    """Right hand at the handle of a bolt-action rifle: the ball lies between the first two fingers and the thumb.
+    The forearm comes from below, the back of the hand is outside: the player does not look into the palm."""
     ball = points[points[:, 0] > points[:, 0].max() - 0.016].mean(0)
     pads = {"index_2": 0.9, "index_3": 0.6, "middle_2": 0.9, "middle_3": 0.5, "palm_front": 0.4, "thumb_3": 0.8}
-    return grab(ball, (-0.35, 0.90, 0.25), (-0.72, -0.15, 0.67), [42, 0, 64, 30, 46, 0, 68, 32, 54, 0, 72, 34, 60, 0, 74, 36, 15, 0, 20, 15], pads, (0.24, -0.26, -0.12), reach=0.022, ahead=0.086, stiff=4)
+    return grab(ball, (-0.34, 0.74, 0.58), (-0.97, -0.20, -0.10), [42, 0, 64, 30, 46, 0, 68, 32, 54, 0, 72, 34, 60, 0, 74, 36, 15, 0, 20, 15], pads, (0.20, -0.30, -0.26), reach=0.022, ahead=0.086, stiff=4)
 
 
 def on_slide(points):
@@ -476,7 +478,7 @@ GIVES = 0.0012
 
 def seat(hand, pose, first, what, point, solids):
     """Looks for the place of the hand at which most of it lies on after the fingers have closed: first the palm, then the fingers."""
-    pads = {**what["pads"], **({"fork": 1.4} if what.get("trigger") is not None else {"fork": 0.5} if "fold" in what else {})}
+    pads = {**what["pads"], **({"fork": 1.4} if what.get("trigger") is not None else {"fork": 0.5} if "fold" in what else {"fork": 1.2} if what.get("under") else {})}
     pull = None if what.get("pull") is None else unit(np.array(what["pull"], float))
     elbow = None if what["elbow"] is None else np.array(what["elbow"], float)
     trigger = what.get("trigger")
@@ -526,7 +528,7 @@ def seat(hand, pose, first, what, point, solids):
             if name.startswith("thumb"):
                 continue
             if name == "palm_thumb" and what.get("under"):
-                weight = 0.25
+                weight = 0.5
             rows = place[name]
             gap = max(0, np.sort(far[rows])[:max(3, len(rows) // (2 if name.startswith("palm") else 4))].mean() * 1000 - 0.5)
             total += weight * ((2.6 if trigger is not None else 4.0 if "fold" in what else 1.5) if name.startswith(("palm", "fork")) else 1.0) * gap / (1 + gap / 25) * 0.30

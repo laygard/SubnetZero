@@ -6,9 +6,9 @@ from mathutils import Matrix, Vector
 from weapon_parts import *  # noqa: F403
 
 
-def turn_bolt(m, y, axis, radius, x, reach=0.043, drop=0.03, knob=0.0092, knob_material="park", back=0.02):
-    """Closed bolt: its rear end, the root of the handle and a bent handle with a knob."""
-    parts = [lathe([(y - back - 0.017, radius * 0.45), (y - back - 0.0165, radius * 0.62), (y - back - 0.008, radius * 0.66), (y - back - 0.007, radius + 0.0012), (y - back + 0.006, radius + 0.0016), (y - back + 0.007, radius), (y + 0.012, radius)], axis, m["steel"], sides=28)]
+def turn_bolt(m, y, axis, radius, x, reach=0.043, drop=0.03, knob=0.0092, knob_material="park", back=0.02, front=0.0):
+    """Closed bolt: its round body, which reaches so far ahead to front that it stays in the receiver when it is open, its rear end, the root of the handle and a bent handle with a knob."""
+    parts = [lathe([(y - back - 0.017, radius * 0.45), (y - back - 0.0165, radius * 0.62), (y - back - 0.008, radius * 0.66), (y - back - 0.007, radius + 0.0012), (y - back + 0.006, radius + 0.0016), (y - back + 0.007, radius), (front, radius)], axis, m["steel"], sides=28)]
     path = curve([(x - 0.012, y, axis - 0.001), (x + 0.006, y - 0.001, axis - 0.0035), (x + reach * 0.52, y - 0.006, axis - drop * 0.55), (x + reach * 0.72, y - 0.011, axis - drop)], 4)
     parts += [wire(path, [0.0052 - 0.0014 * min(1, i / (len(path) - 1)) for i in range(len(path))], m["steel"], 12)]
     way = (path[-1] - path[-2]).normalized()
@@ -48,7 +48,7 @@ def sniper_heavy(m):
     parts = [chassis]
     action = body([S(-0.112, 0.0385, 0.0705, 0.0315, 0.0125, 0.0345, 0.002), S(-0.1, 0.0385, 0.0735, 0.0345, 0.0135, 0.0355, 0.002), S(0.158, 0.0385, 0.0735, 0.0345, 0.0135, 0.0355, 0.002), S(0.168, 0.0385, 0.0725, 0.0325, 0.0135, 0.0335, 0.002)], m["metal"], steps=3)
     parts += [ejection_port(action, -0.002, 0.092, 0.0495, 0.0655, 0.0175, m, cover=False, r=0.005, split=0.96), joint(-0.108, 0.0438, 0.158, 0.0438, 0.0178, m), number("sniper_heavy", 0.045, 0.0565, 0.007, 0.0176, m)]
-    parts += [turn_bolt(m, -0.098, axis, 0.0108, 0.0135, 0.046, 0.034, 0.0108, "polymer", 0.022), lever([(-0.09, 0.0635), (-0.073, 0.0635), (-0.07, 0.0685), (-0.0785, 0.0715), (-0.0905, 0.0695)], 0.0172, m, -1, 0.0036, "park", 2)]
+    parts += [turn_bolt(m, -0.098, axis, 0.0108, 0.0135, 0.046, 0.034, 0.0108, "polymer", 0.022, -0.006), lever([(-0.09, 0.0635), (-0.073, 0.0635), (-0.07, 0.0685), (-0.0785, 0.0715), (-0.0905, 0.0695)], 0.0172, m, -1, 0.0036, "park", 2)]
     parts += [grip(m, "tan", 0.0135, 0.108, 10, 0.0308, 0.0445, "tan_stipple"), trigger_set(0.0185, 0.0068, m, "tan", 0.0072, 0.0325, 0.0455, 0.0045, 0.0165, "steel", True), magazine(m, 0.0995, -0.008, 0.092, 0.0715, 0.0272, 0, 1, "steel", "park", "park", 0.012), lever([(0.0555, -0.013), (0.0615, -0.013), (0.061, -0.031), (0.0565, -0.0355), (0.0535, -0.034)], 0.0, m, 1, 0.0185, "park")]
     # Skeleton stock: spine, strut, cheek rest and butt can be moved
     stock = body([S(-0.348, -0.0605, 0.0645, 0.0335, 0.0055, 0.0335, 0.0085), S(-0.312, -0.0575, 0.0645, 0.0345, 0.0055, 0.0345, 0.0085), S(-0.235, -0.0215, 0.0625, 0.0345, 0.0055, 0.0345, 0.0085), S(-0.185, 0.0075, 0.0565, 0.0345, 0.005, 0.0335, 0.0075), S(-0.128, 0.0155, 0.0465, 0.0355, 0.0045, 0.0325, 0.0065)], m["tan"], 2, 2, 0.002)

@@ -225,9 +225,12 @@ public sealed partial class HandStage
                 (view.Beside, view.Shield) = (OwnShield.WeaponAside * raised, own.Model);
             }
 
+            // No real frames pass here, so the bolt and other parts need their time by hand.
+            view.Model?._Process(delta);
             view.Update(new ViewFrame(state, weapon, TickRate, 0, look, false), delta);
         }
 
+        view.Model?.SetProcess(false);
         for (int i = 0; i < 40; i++)
         {
             Update(rest, Vector2.Zero);

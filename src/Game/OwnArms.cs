@@ -22,8 +22,9 @@ public sealed class OwnArms
     /// <summary>A shoulder comes ahead for a hand that is far away, but never so far that it could be seen, not even with the widest field of view.</summary>
     private const float FurthestShoulder = -0.17f;
 
-    /// <summary>Shoulders seen from the eyes, and where the elbows point to.</summary>
-    private static readonly Vector3 m_RightShoulder = new(0.2f, -0.27f, 0.12f);
+    /// <summary>Shoulders seen from the eyes, and where the elbows point to.
+    /// The right one is further back than in reality, so that a weapon close to the body does not push the elbow out and bend the wrist.</summary>
+    private static readonly Vector3 m_RightShoulder = new(0.2f, -0.27f, 0.3f);
     private static readonly Vector3 m_LeftShoulder = new(-0.21f, -0.29f, 0.06f);
     private static readonly Vector3 m_RightPole = new(0.62f, -0.76f, 0.1f);
     private static readonly Vector3 m_LeftPole = new(-0.55f, -0.82f, 0.05f);
