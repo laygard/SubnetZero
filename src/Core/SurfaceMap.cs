@@ -35,6 +35,8 @@ public sealed class SurfaceMap
     private readonly Aabb m_Area;
     private readonly List<(Vector3 A, Vector3 B, Vector3 C, Vector3 Normal, SurfaceKind Kind)> m_Triangles = [];
     /// <summary>One for each triangle.</summary>
+    private readonly List<float> m_Grains = [];
+    /// <summary>One for each triangle.</summary>
     private readonly List<StepKind> m_Steps = [];
     private readonly Dictionary<(int X, int Y, int Z), List<int>> m_Cells = [];
     private readonly List<float> m_WaterLevels = [];
@@ -65,7 +67,8 @@ public sealed class SurfaceMap
     }
 
     /// <param name="steps">Null if steps sound as usual for this kind.</param>
-    public void Add(Vector3 a, Vector3 b, Vector3 c, SurfaceKind kind, StepKind? steps = null)
+    /// <param name="grain">Which way boards run, as tools/assets/wood_grain.py writes it: 1 lying, 0.75 along z on the ground, 0.5 upright.</param>
+    public void Add(Vector3 a, Vector3 b, Vector3 c, SurfaceKind kind, StepKind? steps = null, float grain = 1)
     {
         Vector3 min = Vector3.Max(Vector3.Min(a, Vector3.Min(b, c)), m_Area.Min);
         Vector3 max = Vector3.Min(Vector3.Max(a, Vector3.Max(b, c)), m_Area.Max);
@@ -86,6 +89,7 @@ public sealed class SurfaceMap
         normal /= size;
         int number = m_Triangles.Count;
         m_Triangles.Add((a, b, c, normal, kind));
+        m_Grains.Add(grain);
         m_Steps.Add(steps ?? StepKinds.Of(kind));
         for (int x = first.X; x <= last.X; x++)
         {
@@ -134,9 +138,32 @@ public sealed class SurfaceMap
 
     /// <summary>Distance to the first triangle on a short way, or null if there is none.</summary>
     /// <param name="direction">With a length of 1.</param>
-    public float? Hit(Vector3 from, Vector3 direction, float range)
+    public float? Hit(Vector3 from, Vector3 direction, float range) => First(from, direction, range)?.Distance;
+
+    /// <summary>Where a mark lies on the picture of the map, which may be in front of or behind the collision, as in the folds of sheet metal.</summary>
+    /// <param name="normal">Of the collision, with a length of 1.</param>
+    /// <param name="ahead">How far the surface may be in front of the point.</param>
+    /// <param name="behind">How far it may be behind it.</param>
+    /// <returns>Also which way the surface faces there and which way boards run, or null if there is nothing.</returns>
+    public (Vector3 Point, Vector3 Normal, Vector3 Grain)? Rest(Vector3 point, Vector3 normal, float ahead, float behind)
     {
-        float? result = null;
+        Vector3 from = point + (normal * ahead);
+        if (First(from, -normal, ahead + behind) is not (float distance, int number))
+        {
+            return null;
+        }
+
+        Vector3 side = m_Triangles[number].Normal;
+        side = Vector3.Dot(side, normal) < 0 ? -side : side;
+        float grain = m_Grains[number];
+        Vector3 along = MathF.Abs(side.Y) > 0.7f ? grain is > 0.6f and < 0.9f ? Vector3.UnitZ : Vector3.UnitX
+            : grain < 0.6f ? Vector3.UnitY : Vector3.Cross(Vector3.UnitY, side);
+        return (from - (normal * distance), side, Vector3.Normalize(along - (side * Vector3.Dot(along, side))));
+    }
+
+    private (float Distance, int Number)? First(Vector3 from, Vector3 direction, float range)
+    {
+        (float Distance, int Number)? result = null;
         HashSet<List<int>> seen = [];
         for (float way = 0; way < range + CellSize; way += CellSize / 2)
         {
@@ -156,9 +183,9 @@ public sealed class SurfaceMap
                 }
 
                 float distance = Vector3.Dot(a - from, side) / slope;
-                if (distance >= 0 && distance <= range && !(distance >= result) && Covers(a, b, c, side, from + (direction * distance)))
+                if (distance >= 0 && distance <= range && !(distance >= result?.Distance) && Covers(a, b, c, side, from + (direction * distance)))
                 {
-                    result = distance;
+                    result = (distance, number);
                 }
             }
         }
