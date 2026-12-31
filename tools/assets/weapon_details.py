@@ -246,7 +246,7 @@ _PLACED = {
     "smg_silenced": [("panel", 3.2, 13.6, 3.9, 5.5, 0.45), ("panel", -10.8, -5.4, 3.9, 5.9, 0.45), ("line", -10.8, 7.0, 14, 7.0), ("text", "SUPPRESSOR  9 MM", 26.5, 5.5, 2.6, 0.55), ("text", "HOT AFTER USE", 26.5, 4.95, 1.5, 0.4)],
     "smg_large": [("panel", -11.2, -4.4, 4.0, 6.4, 0.45), ("line", -12, 6.9, 14, 6.9), ("line", 8.2, 1.8, 8.2, 7.2), ("text", "HELICAL FEED  64", 19, 0.9, 2.6, 0.5)],
     "smg_piercing": [("panel", -11.2, -0.6, 4.5, 7.2, 0.5), ("panel", 9.4, 18.6, 4.4, 5.9, 0.5), ("line", -12, 7.75, 18, 7.75), ("panel", 7.4, 11.6, -0.8, 1.6, 0.4), ("text", "5 MM AP", 14, 5.15, 2.4, 0.4)],
-    "rifle_budget_b": [("panel", 7.5, 26.5, 3.4, 5.8, 0.6), ("panel", -32, -14.5, 0.6, 5.8, 0.6), ("line", -33.5, 6.3, 28, 6.3), ("text", "BULLPUP  5.6 MM", 17, 4.6, 3.2, 0.35), ("text", "1  3  30", -2.2, 3.4, 1.9, 0.7)],
+    "rifle_budget_b": [("panel", 7.5, 26.5, 3.4, 5.8, 0.6), ("panel", -32, -14.5, 0.6, 5.8, 0.6), ("line", -33.5, 6.3, 28, 6.3), ("text", "BULLPUP  5.6 MM", 17, 4.6, 3.2, 0.35), ("text", "COMPACT WEAPON SYSTEM", -15, 6.2, 4.2, 0.95), ("text", "1  3  30", -2.2, 3.4, 1.9, 0.7)],
     "rifle_burst": [("panel", -9.6, -2.4, 4.0, 6.5, 0.45), ("panel", 6.2, 14, 4.0, 6.5, 0.45), ("panel", 8.9, 13.9, -1.3, 1.9, -0.5), ("text", "S  1  3", -1.8, 1.9, 1.7, 0.7)],
     "rifle_scoped": [("panel", -11.2, 0.6, 4.1, 7.0, 0.5), ("panel", 9.2, 14.4, 4.1, 5.8, 0.5), ("panel", 9.2, 14.2, 2.0, 3.0, -0.4), ("text", "V8  MARKSMAN", -5.2, 5.5, 2.4, 0.35)],
     "shotgun_pump": [("panel", -6.8, 0.8, 2.2, 5.4, 0.35), ("line", -8.4, 6.0, 11, 6.0), ("text", "12 GA  3 IN  SMOOTH BORE", 25, 5.3, 2.0, 0.3), ("line", 9.8, 0.8, 9.8, 6.2)],
@@ -277,7 +277,7 @@ _CHALK = {
 }
 _BLUE, _WHITE, _YELLOW, _RED = (28, 92, 196), (205, 205, 196), (206, 158, 30), (170, 34, 26)
 for _name, *_mark in (("rifle_burst", "arrow", 10.6, 0.2, 2.2, _WHITE), ("mg_light", "tally", -7, 5.4, 2.0, _WHITE), ("shotgun_auto", "cross", 13.4, 5.0, 1.7, _YELLOW), ("smg_large", "seven", -7.8, 5.2, 1.7, _YELLOW), ("sniper_heavy", "tally", 10.4, 1.5, 2.0, _RED),
-                      ("rifle_budget_b", "cross", -26, 4.6, 2.2, _BLUE), ("mg_medium", "seven", -9, 5.0, 2.4, _YELLOW), ("sniper_auto", "tally", 12.2, 1.0, 1.8, _BLUE)):
+                      ("rifle_budget_b", "tally", -9.2, 3.3, 2.0, _WHITE), ("mg_medium", "seven", -9, 5.0, 2.4, _YELLOW), ("sniper_auto", "tally", 12.2, 1.0, 1.8, _BLUE)):
     _PLACED[_name].append(("chalk", *_mark))
 
 

@@ -39,7 +39,7 @@ def surfaces():
         "park": surface("metal", (0.068, 0.068, 0.063), 0.62, 0.6, 0.65, (0.3, 0.3, 0.3), bump=0.00007, bump_scale=1300, rounding=0.0005, touch=0.4),
         "grey_metal": surface("metal", (0.072, 0.077, 0.082), 0.5, 0.5, 0.8, (0.42, 0.42, 0.43), bump=0.00004, bump_scale=1500, rounding=0.0006, touch=0.5),
         "aluminium": surface("metal", (0.115, 0.118, 0.12), 0.5, 0.6, 0.8, (0.45, 0.45, 0.46), bump=0.00005, bump_scale=1200, rounding=0.0005, touch=0.4),
-        "shell": surface("polymer", (0.036, 0.040, 0.036), 0.6, 0.0, 0.5, (0.11, 0.115, 0.105), bump=0.0001, bump_scale=1200, rounding=0.0008, touch=0.7),
+        "shell": surface("polymer", (0.036, 0.040, 0.036), 0.6, 0.0, 0.6, (0.2, 0.205, 0.19), bump=0.0001, bump_scale=1200, rounding=0.0008, touch=0.7),
         "bottle": surface("glass", (0.055, 0.022, 0.006), 0.08, 0.0, 0.2, (0.12, 0.06, 0.03)),
         "fuel": surface("glass", (0.022, 0.009, 0.003), 0.1, 0.0),
         "cloth": surface("cloth", (0.24, 0.205, 0.15), 0.95, 0.0, 0.5, (0.11, 0.085, 0.055), bump=0.0005, bump_scale=700, rounding=0.0006, touch=0.3),
