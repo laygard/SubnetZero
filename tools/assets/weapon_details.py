@@ -363,7 +363,13 @@ def _general(name, low, high):
             if y1 - seam > 0.01:
                 right.text(calibre, (seam + y1) / 2, (z0 + z1) / 2 - (z1 - z0) * 0.1, 0.0016, 0.00018, 0.3)
         elif kind == "scope":
-            turret, dial, *_ = mark
+            turret, dial, rear, _, axis, eye = mark
+            e.back.near = -rear - 0.003  # not on what lies in front of it
+            # Around the rear lens, large in view while aiming
+            words = "8 X 40   MULTI COATED   SUBNETZERO WORKS"
+            for i, letter in enumerate(words):
+                a = math.radians(66 - 132 * i / (len(words) - 1))
+                e.back.text(letter, eye * 0.885 * math.sin(-a), axis + eye * 0.885 * math.cos(a), 0.00105, 0.0001, 0.8, turn=math.degrees(a))
             top.text("UP", turret, 0.0, 0.0034, 0.0002, 0.9, turn=-90)
             for i in range(24):
                 a, size = math.radians(i * 15), 0.0016 if i % 3 == 0 else 0.0009
@@ -375,7 +381,7 @@ def _general(name, low, high):
             count = max(1, round((y1 - y0) / 0.01))
             step = (y1 - y0 - 0.0048) / max(count - 1, 1)
             for i in range(0, count, 2):
-                if any(a - 0.004 < y0 + i * step < b for kind_, _, _, a, b in (m for m in marks if m[0] == "scope")):
+                if any(a - 0.004 < y0 + i * step < b for kind_, _, _, a, b, *_ in (m for m in marks if m[0] == "scope")):
                     continue  # it would be written on the tube above
                 top.text(f"T{seen + i}", y0 + i * step + 0.0024, 0.0, 0.0026, 0.00016, 0.85, turn=-90)
             seen += count

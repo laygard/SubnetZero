@@ -332,7 +332,7 @@ def use_etching(etching):
         ETCHED[side.view] = (picture, side.y0, side.y1, side.low, side.high, side.near, side.far, colors)
 
 
-def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0):
+def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0, dusty=1.0):
     """Material whose values are read by the bake: base color with dirt, brighter worn edges, fine structure.
 
     grain is (second color, scale, stretch) for wood. pattern "checker" cuts small diamonds of the size 1 / bump_scale, "brushed" draws fine lines along the weapon,
@@ -538,7 +538,7 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         links.new(position, patches.inputs["Vector"])
         patch = math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY_ADD", patches.outputs[0], 4.0, -1.75), 0.0), 1.0)
         near = math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY_ADD", corner.outputs["AO"], -2.2, 1.95), 0.0), 1.0)
-        dust = math_node("MULTIPLY", patch, math_node("MULTIPLY_ADD", near, 0.5, 0.06))
+        dust = math_node("MULTIPLY", patch, math_node("MULTIPLY_ADD", near, 0.5 * dusty, 0.06 * dusty))
         final = blend(final, (0.17, 0.115, 0.068), dust)
         dirt = math_node("ADD", dirt, math_node("MULTIPLY", dust, 0.8))
     smears = node("ShaderNodeTexNoise", Scale=55.0, Detail=4.0, Roughness=0.65, Distortion=0.8)

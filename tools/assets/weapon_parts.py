@@ -197,10 +197,10 @@ def wire(path, radius, material, sides=14, closed=False):
     return loft(rings, material, "wire", closed)
 
 
-def knurled(profile, z, material, x=0.0, teeth=28, depth=0.0006, smooth_ends=1):
+def knurled(profile, z, material, x=0.0, teeth=28, depth=0.0006, smooth_ends=1, most=1150):
     """Turned part with a rough surface for the fingers. The first and last rings stay round."""
     bm = bmesh.new()
-    teeth = min(teeth, max(8, round(max(r for _, r in profile) * 1150)))
+    teeth = min(teeth, max(8, round(max(r for _, r in profile) * most)))
     sides, rings = teeth * 2, []
     for index, (y, r) in enumerate(profile):
         flat = index < smooth_ends or index >= len(profile) - smooth_ends
@@ -870,7 +870,7 @@ def ring_sight(m, y, z, length=0.046):
         shift(upright(knurled([(0, 0.0056), (0.001, 0.0062), (0.0045, 0.0062), (0.0055, 0.0052)], 0, m["metal"], teeth=11)), 0, y - 0.002, axis + outer - 0.0025),
         move(knurled([(0, 0.0074), (0.001, 0.008), (0.006, 0.008), (0.007, 0.007)], 0, m["metal"], teeth=13), Matrix.Translation((outer - 0.0025, y - 0.002, axis)) @ Matrix.Rotation(math.radians(-90), 4, "Z")),
         move(knurled([(0, 0.0056), (0.001, 0.0062), (0.004, 0.0062), (0.005, 0.0052)], 0, m["metal"], teeth=11), Matrix.Translation((-outer + 0.0025, y - 0.002, axis)) @ Matrix.Rotation(math.radians(90), 4, "Z")),
-        box((0, y + 0.012, axis - inner + 0.0014), (0.0035, 0.005, 0.0022), m["red"], 0.0006),
+        box((0, y + 0.012, axis - inner + 0.0014), (0.0035, 0.005, 0.0022), m["dark"], 0.0006),
     ]
     return parts
 
@@ -881,12 +881,14 @@ def scope(m, y0, y1, z, foot, tube_radius=0.0132, front=0.024, eye=0.0195, rings
     length = y1 - y0
     parts = [
         lathe([(y0 + 0.002, eye * 0.78), (y0, eye * 0.8), (y0, eye - 0.001), (y0 + 0.0015, eye), (y0 + 0.014, eye), (y0 + 0.0145, eye - 0.0012), (y0 + 0.0165, eye - 0.0012), (y0 + 0.017, eye), (y0 + length * 0.17, eye), (y0 + length * 0.25, tube_radius), (y1 - length * 0.36, tube_radius), (y1 - length * 0.2, front),
-               (y1 - 0.016, front), (y1 - 0.0155, front - 0.0008), (y1 - 0.0135, front - 0.0008), (y1 - 0.013, front), (y1 - 0.0008, front), (y1, front - 0.0008), (y1, front - 0.0028), (y1 - 0.007, front - 0.0034)], z, m["metal"], sides=56),
-        peg((0, y1 - 0.0068, z), front - 0.0032, 0.001, m["glass"], axis="Y", sides=36), peg((0, y0 + 0.0018, z), eye * 0.79, 0.001, m["glass"], axis="Y", sides=36),
+               (y1 - 0.016, front), (y1 - 0.0155, front - 0.0008), (y1 - 0.0135, front - 0.0008), (y1 - 0.013, front), (y1 - 0.0008, front), (y1, front - 0.0008), (y1, front - 0.0028), (y1 - 0.007, front - 0.0034)], z, m["metal"], sides=72),
+        peg((0, y1 - 0.0068, z), front - 0.0032, 0.001, m["glass"], axis="Y", sides=72), peg((0, y0 + 0.0018, z), eye * 0.79, 0.001, m["glass"], axis="Y", sides=72),
         # Ring with ribs for the magnification
-        knurled([(y0 + length * 0.17 + 0.002, eye - 0.0012), (y0 + length * 0.17 + 0.003, eye - 0.0002), (y0 + length * 0.17 + 0.012, eye - 0.0014), (y0 + length * 0.17 + 0.013, eye - 0.003)], z, m["metal"], teeth=44, depth=0.0009),
+        knurled([(y0 + length * 0.17 + 0.002, eye - 0.0012), (y0 + length * 0.17 + 0.003, eye - 0.0002), (y0 + length * 0.17 + 0.012, eye - 0.0014), (y0 + length * 0.17 + 0.013, eye - 0.003)], z, m["metal"], teeth=48, depth=0.0009, most=2600),
+        # Fine ring to focus the eyepiece
+        knurled([(y0 + 0.0178, eye - 0.0006), (y0 + 0.0184, eye + 0.0008), (y0 + 0.0268, eye + 0.0008), (y0 + 0.0274, eye - 0.0006)], z, m["metal"], teeth=64, depth=0.0006, most=3600),
         # Eyecup of rubber around the rear lens, with two grooves
-        lathe([(y0 + 0.0035, eye - 0.0002), (y0 + 0.0035, eye + 0.0013), (y0 + 0.0008, eye + 0.0013), (y0 + 0.0003, eye + 0.0006), (y0 - 0.0005, eye + 0.0006), (y0 - 0.001, eye + 0.0013), (y0 - 0.0032, eye + 0.0011), (y0 - 0.004, eye + 0.0002), (y0 - 0.004, eye - 0.0014), (y0 - 0.0032, eye * 0.84), (y0 + 0.001, eye * 0.8)], z, m["rubber"], sides=56),
+        lathe([(y0 + 0.0035, eye - 0.0002), (y0 + 0.0035, eye + 0.0013), (y0 + 0.0008, eye + 0.0013), (y0 + 0.0003, eye + 0.0006), (y0 - 0.0005, eye + 0.0006), (y0 - 0.001, eye + 0.0013), (y0 - 0.0032, eye + 0.0011), (y0 - 0.004, eye + 0.0002), (y0 - 0.004, eye - 0.0014), (y0 - 0.0032, eye * 0.84), (y0 + 0.001, eye * 0.8)], z, m["rubber"], sides=72),
         # Middle housing and the turrets
         lathe([(middle - 0.019, tube_radius), (middle - 0.0165, tube_radius + 0.0028), (middle + 0.0165, tube_radius + 0.0028), (middle + 0.019, tube_radius)], z, m["metal"], sides=48),
     ]
@@ -906,7 +908,7 @@ def scope(m, y0, y1, z, foot, tube_radius=0.0132, front=0.024, eye=0.0195, rings
                 parts.append(shift(upright(lathe([(0, 0.0019), (0.0012, 0.0019), (0.0012, 0.001), (0.0004, 0.001)], 0, m["park"], sides=6)), side * (tube_radius + 0.0044), y + step, z + 0.0043))
         for side in (-1, 1):
             parts += cap_screw(y, foot + 0.0042, 0.0133, m, 0.0031, side, 0.0032)
-    MARKS.append(("scope", middle, y0 + length * 0.17 + 0.0075, y0, y1))
+    MARKS.append(("scope", middle, y0 + length * 0.17 + 0.0075, y0, y1, z, eye))
     return parts
 
 
