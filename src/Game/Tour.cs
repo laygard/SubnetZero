@@ -91,6 +91,21 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         [
             ("lockers", new(5.5f, 1.65f, -5.5f), new(0, 1.4f, -12)),
         ],
+        ["skigebiet"] =
+        [
+            ("overview", new(-22, 36, 52), new(0, 0, -6)),
+            ("valley", new(-9, 1.65f, 30), new(8, 4, 8)),
+            ("piste", new(-34, 6.45f, -24), new(-33, 1, 10)),
+            ("fire", new(-16.4f, 3.65f, -0.6f), new(-24, 2.8f, -5.4f)),
+            ("hall", new(-18.8f, 6.45f, -10.4f), new(-10, 3.2f, 4)),
+            ("reception", new(-20.6f, 3.65f, 0.6f), new(-12, 3, 6.4f)),
+            ("bridge", new(-6, 6.45f, -24), new(-20, 4, -12)),
+            ("station", new(6.6f, 3.65f, 4.8f), new(-1, 3, -6)),
+            ("changing", new(26, 3.65f, -10.4f), new(19, 3, -21)),
+            ("bath", new(13, 3.65f, 9), new(32, 2.6f, -6)),
+            ("forest", new(37, 3.65f, 8), new(37, 5, -24)),
+            ("summit", new(0, 6.45f, -23), new(-8, 10, -60)),
+        ],
         ["freight_yard"] =
         [
             ("overview", new(33, 28, 46), new(-3, 0, -2)),

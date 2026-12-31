@@ -322,7 +322,7 @@ internal static class DecorMoveTests
     [Test]
     public static void ManyThingsAtOnceDoNotHoldUpTheServer()
     {
-        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm" })
+        foreach (string id in new[] { "base:freight_yard", "base:borgo", "base:fischerdorf", "base:pegelturm", "base:skigebiet" })
         {
             using var match = new TestMatch(TestMatch.Defaults with { MapId = id });
             match.Join("A");
