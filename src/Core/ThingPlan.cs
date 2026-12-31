@@ -18,8 +18,16 @@ public readonly record struct ThingPush(int Index, Vector3 Velocity, Vector3 Spi
 /// <param name="Refused">What would have closed a way even with the weakest push. It stays where it is.</param>
 public sealed record ThingPlan(IReadOnlyList<(ThingPush Push, TumblePath Path, Quaternion EndTurn)> Ways, IReadOnlyList<ThingPlace> Ends, GameMap Map, NavGrid? Grid, IReadOnlyList<int> Refused)
 {
-    /// <summary>Shares of a push that are tried one after another if the full one leads to a bad place.</summary>
-    private static readonly float[] m_Shares = [1, 0.65f, 0.4f, 0.2f];
+    /// <summary>What is tried one after another if a push leads to a bad place: how strong it is, and by how much it is turned aside.</summary>
+    private static readonly (float Share, float Turn)[] m_Tries = [(1, 0), (1, 0.8f), (1, -0.8f), (0.7f, 0), (1, 1.6f), (1, -1.6f), (0.7f, 2.6f), (0.7f, -2.6f), (0.4f, 0), (0.2f, 0)];
+
+    private const int AtOnce = 3;
+
+    /// <summary>Something that stands with its back to a wall goes along it instead, or comes back from it.</summary>
+    private static readonly float[] m_Turns = [0.6f, -0.6f, 1.1f, -1.1f, 1.6f, -1.6f, 2.3f, -2.3f, MathF.PI];
+
+    /// <summary>A push of at least this many meters per second should be seen, so it has to lead this far.</summary>
+    private const float SeenSpeed = 1.6f, SeenMeters = 1.2f;
 
     /// <summary>So many places of half a meter may get out of reach. Those are on top of things or behind them.</summary>
     private const int MostLost = 24;
@@ -35,8 +43,9 @@ public sealed record ThingPlan(IReadOnlyList<(ThingPush Push, TumblePath Path, Q
     {
         ThingPlace[] places = [.. map.Things.Select((_, index) => index < ends.Count ? ends[index] : new ThingPlace(ThingWhere.Home))];
         List<int> refused = [];
+        pushes = [.. pushes.Select(push => Freed(map, places, push, flood))];
         // Nearly always everything is fine at once, and the ways of the bots are only searched a single time.
-        if (Try(map, places, pushes, 1, before, flood) is ThingPlan all)
+        if (Try(map, places, pushes, before, flood) is ThingPlan all)
         {
             return all;
         }
@@ -45,13 +54,12 @@ public sealed record ThingPlan(IReadOnlyList<(ThingPush Push, TumblePath Path, Q
         foreach (ThingPush push in pushes)
         {
             ThingPlan? next = null;
-            foreach (float share in m_Shares)
+            IReadOnlyList<ThingPlace> now = plan.Ends;
+            for (int first = 0; next is null && first < m_Tries.Length; first += AtOnce)
             {
-                next = Try(map, plan.Ends, [push], share, before, flood);
-                if (next is not null)
-                {
-                    break;
-                }
+                // Everybody waits for it to fly, so a few are calculated at once. The first good one counts, whichever is ready first.
+                next = m_Tries.Skip(first).Take(AtOnce).AsParallel().AsOrdered().WithDegreeOfParallelism(AtOnce)
+                    .Select(one => Try(map, now, [Turned(push, one.Turn, one.Share)], before, flood)).ToList().Find(found => found is not null);
             }
 
             if (next is null)
@@ -67,12 +75,49 @@ public sealed record ThingPlan(IReadOnlyList<(ThingPush Push, TumblePath Path, Q
         return plan with { Refused = refused };
     }
 
-    private static ThingPlan? Try(GameMap map, IReadOnlyList<ThingPlace> ends, IReadOnlyList<ThingPush> pushes, float share, NavGrid? before, float flood)
+    private static ThingPush Turned(ThingPush push, float turn, float share)
+    {
+        Quaternion aside = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
+        return push with { Velocity = Vector3.Transform(push.Velocity, aside) * share, Spin = Vector3.Transform(push.Spin, aside) * share };
+    }
+
+    /// <summary>The same push, or one in another direction if a wall is in its way. Only finds the way of this one thing, which is quick.</summary>
+    private static ThingPush Freed(GameMap map, IReadOnlyList<ThingPlace> ends, ThingPush push, float flood)
+    {
+        if (push.Velocity.Length() < SeenSpeed)
+        {
+            return push;
+        }
+
+        (ThingPush best, float farthest) = (push, MetersOf(push));
+        foreach (float turn in m_Turns)
+        {
+            if (farthest >= SeenMeters)
+            {
+                break;
+            }
+
+            ThingPush other = Turned(push, turn, 1);
+            float meters = MetersOf(other);
+            (best, farthest) = meters > farthest + 0.2f ? (other, meters) : (best, farthest);
+        }
+
+        return best;
+
+        float MetersOf(ThingPush way)
+        {
+            Vector3 start = ends[way.Index].Where == ThingWhere.Moved ? ends[way.Index].Pose.Center : map.Things[way.Index].Pivot;
+            TumblePath path = ThingField.Fall(map, ends, way.Index, DecorPush.Rounded(way.Velocity), DecorPush.Rounded(way.Spin), flood);
+            return path.IsLost ? 0 : Vector3.Distance(start, path.End.Center);
+        }
+    }
+
+    private static ThingPlan? Try(GameMap map, IReadOnlyList<ThingPlace> ends, IReadOnlyList<ThingPush> pushes, NavGrid? before, float flood)
     {
         ThingPlace[] places = [.. ends];
         List<(ThingPush, TumblePath, Quaternion)> ways = [];
         Queue<ThingPush> open = new(pushes.OrderBy(push => places[push.Index].Where == ThingWhere.Moved ? places[push.Index].Pose.Center.Y : map.Things[push.Index].Pivot.Y).Select(push =>
-            push with { Velocity = DecorPush.Rounded(push.Velocity * share), Spin = DecorPush.Rounded(push.Spin * share) }));
+            push with { Velocity = DecorPush.Rounded(push.Velocity), Spin = DecorPush.Rounded(push.Spin) }));
         HashSet<int> done = [];
         while (open.TryDequeue(out ThingPush push))
         {

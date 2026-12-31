@@ -35,7 +35,7 @@ public static class ThingTests
             Check.That(map.Things.Count > 0, $"{name}: something large to push");
             foreach (MapThing thing in map.Things)
             {
-                Check.That(thing.Shape.Kilos > 20 && (thing.Kind == ThingKind.Fence) == (thing.Boxes.Count == 0), $"{name}: weight and collision of {thing.Kind} at {thing.Pivot}");
+                Check.That(thing.Shape.Kilos > 20 && (thing.Kind is ThingKind.Fence or ThingKind.Foot) == (thing.Boxes.Count == 0), $"{name}: weight and collision of {thing.Kind} at {thing.Pivot}");
             }
 
             Check.That(map.Things.Count(thing => thing.Kind == ThingKind.Vehicle) == map.Fixtures.Count, $"{name}: every vehicle is one of them");
@@ -81,6 +81,11 @@ public static class ThingTests
                 (int all, int moved, float meters, float far, int turned) = seen.GetValueOrDefault(map.Things[i].Kind);
                 bool goes = plan.Ways.Count > 0;
                 float way = goes ? Vector3.Distance(plan.Ways[0].Path.End.Center, map.Things[i].Pivot) : 0;
+                if (way < 0.6f)
+                {
+                    Console.WriteLine($"    {name}: {map.Things[i].Kind} {i} at {map.Things[i].Pivot} only went {way:0.00} m, {map.Things[i].Shape.Kilos:0} kg");
+                }
+
                 float up = goes ? Vector3.Transform(Vector3.UnitY, plan.Ways[0].EndTurn).Y : 1;
                 seen[map.Things[i].Kind] = (all + 1, moved + (goes ? 1 : 0), meters + way, MathF.Max(far, way), turned + (up < 0.7f ? 1 : 0));
                 ends = [.. plan.Ends];
@@ -96,6 +101,41 @@ public static class ThingTests
                 Check.That(now.IsFree(body) || !map.IsFree(body), $"{name}: the start at {spawn.Position} stays free");
             }
         });
+    }
+
+    [Test]
+    public static void HardlyAnythingStaysWhereItIs()
+    {
+        int all = 0, stay = 0;
+        System.Threading.Tasks.Parallel.ForEach(m_Maps, new() { MaxDegreeOfParallelism = 4 }, name =>
+        {
+            GameMap map = Map(name);
+            var before = new NavGrid(map);
+            for (int i = 0; i < map.Things.Count; i++)
+            {
+                MapThing thing = map.Things[i];
+                // A grenade lands where there is room for it.
+                foreach (Vector3 origin in new Vector3[] { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) }.Select(way => ((thing.Bounds.Min + thing.Bounds.Max) / 2) + (way * ((thing.Size / 2) + new Vector3(0.5f))))
+                    .Where(place => map.IsFree(new Aabb(place - new Vector3(0.1f), place + new Vector3(0.1f))) && (thing.Kind is ThingKind.Fence or ThingKind.Foot || !map.IsOutside(place))).Take(2))
+                {
+                    if (ThingBlast.On(thing, thing.Home, i, origin, 8.5f, 98) is not ThingPush push)
+                    {
+                        continue;
+                    }
+
+                    ThingPlan plan = ThingPlan.Make(map, [], [push], before, float.NegativeInfinity);
+                    float way = plan.Ways.Count > 0 ? Vector3.Distance(plan.Ways[0].Path.End.Center, thing.Pivot) : 0;
+                    System.Threading.Interlocked.Increment(ref all);
+                    if (way < 0.6f)
+                    {
+                        System.Threading.Interlocked.Increment(ref stay);
+                        Console.WriteLine($"    {name}: {thing.Kind} {i} at {thing.Pivot}, {thing.Shape.Kilos:0} kg, only goes {way:0.00} m, pushed with {push.Velocity} from {origin}");
+                    }
+                }
+            }
+        });
+        Console.WriteLine($"    {stay} of {all} pushes hardly move anything");
+        Check.That(stay * 15 < all, "nearly everything flies away");
     }
 
     [Test]

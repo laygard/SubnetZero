@@ -16,6 +16,9 @@ public sealed partial class ThingView : Node3D
     {
         /// <summary>Everything that moves, with its place while the thing is at home.</summary>
         public List<(Node3D Node, Transform3D Home)> Nodes { get; } = [];
+
+        /// <summary>Dirt on the ground around it. It does not go along, and as soon as the thing is gone, nobody sees it any more.</summary>
+        public Node3D? Hem { get; set; }
         public ThingPose Pose { get; set; }
         public bool Moves { get; set; }
         public double HeardFrom { get; set; } = -1;
@@ -58,6 +61,11 @@ public sealed partial class ThingView : Node3D
                 AddChild(node);
                 m_Shown[i].Nodes.Add((node, Transform3D.Identity));
                 fixtures.AddThing(i, map.Things[i], shape);
+            }
+
+            if (shapes.TryGetValue(ThingCutter.HemOf(i), out ArrayMesh? dirt))
+            {
+                AddChild(m_Shown[i].Hem = new MeshInstance3D { Mesh = dirt });
             }
 
             if (map.Things[i].Fixture >= 0 && fixtures.ModelOf(map.Things[i].Fixture) is Node3D vehicle)
@@ -183,6 +191,7 @@ public sealed partial class ThingView : Node3D
 
         (shown.Pose, shown.Moves) = (piece.Pose, piece.IsMoving);
         Transform3D motion = MotionOf(thing, piece.Pose);
+        shown.Hem?.SetVisible(!piece.WasPushed);
         foreach ((Node3D node, Transform3D home) in shown.Nodes)
         {
             if (thing.Kind == ThingKind.Fence)

@@ -15,8 +15,19 @@ public static class ThingCutter
     /// <summary>Lids, handles and boards that lie askew stick out a little.</summary>
     private const float Spare = 0.08f;
 
+    /// <summary>Pictures of dirt on the sides of a thing are a little longer than the side.</summary>
+    private static readonly Vector3 m_MarkSpare = new(0.12f, 0, 0.12f);
+
     /// <summary>The ground below a thing, and stains on it, stay where they are.</summary>
     private const float GroundMeters = 0.02f;
+
+    private const int Nobody = int.MinValue;
+
+    /// <summary>Dirt gathers on the ground along the foot of a thing. Without the thing there would be an empty frame of it.</summary>
+    private const float HemMeters = 1;
+
+    /// <summary>The number under which the dirt around a thing is found among the shapes. Its own shape has the number of the thing.</summary>
+    public static int HemOf(int thing) => -1 - thing;
 
     /// <summary>One surface of a thing, in the space of the map.</summary>
     internal sealed class Part(Material? material)
@@ -119,11 +130,13 @@ public static class ThingCutter
         int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
         List<int> kept = new(order.Length);
         finds.NextSurface();
+        bool isMark = GlassCutter.IsMark(material?.ResourceName);
+        Dictionary<int, int> hems = isMark ? HemsOf(points, order, things) : [];
         for (int i = 0; i + 2 < order.Length; i += 3)
         {
             Vector3 a = points[order[i]], b = points[order[i + 1]], c = points[order[i + 2]];
-            int owner = OwnerOf(a, b, c);
-            if (owner < 0)
+            int owner = hems.TryGetValue(order[i], out int hem) ? HemOf(hem) : OwnerOf(a, b, c);
+            if (owner == Nobody)
             {
                 kept.AddRange([order[i], order[i + 1], order[i + 2]]);
                 continue;
@@ -132,7 +145,7 @@ public static class ThingCutter
             Part part = finds.PartOf(owner, material);
             for (int corner = 0; corner < 3; corner++)
             {
-                part.Order.Add(Take(part, order[i + corner]));
+                part.Order.Add(Take(part, order[i + corner], isMark ? owner : Nobody));
             }
         }
 
@@ -153,17 +166,18 @@ public static class ThingCutter
         int OwnerOf(Vector3 a, Vector3 b, Vector3 c)
         {
             Vector3 low = a.Min(b).Min(c), high = a.Max(b).Max(c);
-            int best = -1;
+            int best = Nobody;
             float least = float.MaxValue;
             foreach ((int index, Vector3 from, Vector3 to) in near)
             {
-                if (low.X < from.X || low.Y < from.Y || low.Z < from.Z || high.X > to.X || high.Y > to.Y || high.Z > to.Z)
+                // Godot counts corners clockwise, so this points out of the thing.
+                Vector3 outward = (c - a).Cross(b - a).Normalized();
+                Vector3 wide = isMark && LiesOn(low, high, outward, from + spare, to - spare) ? m_MarkSpare : Vector3.Zero;
+                if (low.X < from.X - wide.X || low.Y < from.Y || low.Z < from.Z - wide.Z || high.X > to.X + wide.X || high.Y > to.Y || high.Z > to.Z + wide.Z)
                 {
                     continue;
                 }
 
-                // Godot counts corners clockwise, so this points out of the thing.
-                Vector3 outward = (c - a).Cross(b - a).Normalized();
                 if (high.Y < from.Y + Spare + GroundMeters && outward.Y > -0.5f)
                 {
                     continue;
@@ -181,7 +195,7 @@ public static class ThingCutter
             return best;
         }
 
-        int Take(Part part, int corner)
+        int Take(Part part, int corner, int owner)
         {
             if (part.Known.TryGetValue(corner, out int known))
             {
@@ -190,7 +204,7 @@ public static class ThingCutter
 
             int number = part.Points.Count;
             part.Known[corner] = number;
-            part.Points.Add(points[corner]);
+            part.Points.Add(owner < 0 ? points[corner] : Trimmed(points[corner], finds.Map.Things[owner].Bounds));
             part.Normals.Add(normals.Length == 0 ? Vector3.Up : (place.Basis * normals[corner]).Normalized());
             Vector3 along = tangents.Length == 0 ? Vector3.Right : (place.Basis * new Vector3(tangents[corner * 4], tangents[(corner * 4) + 1], tangents[(corner * 4) + 2])).Normalized();
             part.Tangents.AddRange([along.X, along.Y, along.Z, tangents.Length == 0 ? 1 : tangents[(corner * 4) + 3]]);
@@ -200,13 +214,92 @@ public static class ThingCutter
         }
     }
 
+    /// <summary>Pictures that lie flat on the ground with one side along the foot of a thing: the number of the thing for each of their corners.</summary>
+    private static Dictionary<int, int> HemsOf(Vector3[] points, int[] order, List<(int Index, Vector3 Low, Vector3 High)> things)
+    {
+        // Triangles with a common corner are one picture.
+        Dictionary<int, int> parents = [];
+        for (int i = 0; i + 2 < order.Length; i += 3)
+        {
+            Vector3 a = points[order[i]], b = points[order[i + 1]], c = points[order[i + 2]];
+            if ((c - a).Cross(b - a).Normalized().Y > 0.9f)
+            {
+                parents[RootOf(order[i + 1])] = RootOf(order[i]);
+                parents[RootOf(order[i + 2])] = RootOf(order[i]);
+            }
+        }
+
+        Dictionary<int, int> result = [];
+        foreach (IGrouping<int, int> picture in parents.Keys.ToList().GroupBy(RootOf))
+        {
+            Vector3[] corners = [.. picture.Select(corner => points[corner])];
+            if (corners.Length is < 4 or > 64)
+            {
+                continue;
+            }
+
+            Vector3 low = corners.Aggregate((one, other) => one.Min(other)), high = corners.Aggregate((one, other) => one.Max(other)), middle = (low + high) / 2;
+            foreach ((int index, Vector3 from, Vector3 to) in things)
+            {
+                if (Mathf.Abs(middle.Y - from.Y) > 0.1f)
+                {
+                    continue;
+                }
+
+                // Its near side lies right at the foot, the rest in front of it.
+                bool along = middle.Z > from.Z && middle.Z < to.Z && (Lies(low.X - to.X, high.X - to.X) || Lies(from.X - high.X, from.X - low.X));
+                bool across = middle.X > from.X && middle.X < to.X && (Lies(low.Z - to.Z, high.Z - to.Z) || Lies(from.Z - high.Z, from.Z - low.Z));
+                if (along || across)
+                {
+                    foreach (int corner in picture)
+                    {
+                        result[corner] = index;
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return result;
+
+        static bool Lies(float near, float far) => near is > -0.12f and < 0.07f && far is > 0.1f and < HemMeters;
+
+        int RootOf(int corner)
+        {
+            int root = corner;
+            while (parents.TryGetValue(root, out int next) && next != root)
+            {
+                root = next;
+            }
+
+            parents[corner] = root;
+            return root;
+        }
+    }
+
+    /// <summary>Whether something flat and upright is right on one of the sides of a thing.</summary>
+    private static bool LiesOn(Vector3 low, Vector3 high, Vector3 outward, Vector3 from, Vector3 to)
+    {
+        const float near = 0.03f;
+        return (outward.X > 0.9f && Mathf.Abs(low.X - to.X) < near) || (outward.X < -0.9f && Mathf.Abs(high.X - from.X) < near)
+            || (outward.Z > 0.9f && Mathf.Abs(low.Z - to.Z) < near) || (outward.Z < -0.9f && Mathf.Abs(high.Z - from.Z) < near);
+    }
+
+    /// <summary>In the air nothing may stand out beyond the edge.</summary>
+    private static Vector3 Trimmed(Vector3 point, in Core.Aabb bounds)
+    {
+        const float above = 0.012f;
+        return new Vector3(Mathf.Clamp(point.X, bounds.Min.X - above, bounds.Max.X + above), point.Y, Mathf.Clamp(point.Z, bounds.Min.Z - above, bounds.Max.Z + above));
+    }
+
     /// <summary>One shape for every thing that was found, in the space of the map. Things without a picture are missing.</summary>
     public static Dictionary<int, ImporterMesh> Join(Finds finds)
     {
         Dictionary<int, ImporterMesh> result = [];
         foreach ((int index, List<Part> parts) in finds.Parts)
         {
-            if (finds.Map.Things[index].Kind == ThingKind.Crate)
+            if (index >= 0 && finds.Map.Things[index].Kind == ThingKind.Crate)
             {
                 AddBottom(finds.Map.Things[index], parts.MaxBy(AreaOf)!);
             }

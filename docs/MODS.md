@@ -319,7 +319,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `center`, `size` | Der Raum, den die Sache einnimmt. Alle Quader aus `boxes`, die ganz darin liegen, gehören dazu. Alles aus dem Modell, was ganz darin liegt, fliegt mit (8 cm Spielraum) |
 | `material` | `wood`, `metal` oder `plant` (Säcke). Bestimmt Gewicht und Klang |
 
-- Höchstens 255 je Map, Fahrzeuge und Zaunfelder zählen mit.
+- Höchstens 255 je Map, Fahrzeuge, Zaunfelder und Zaunfüße zählen mit. Schmutz-Bilder am Boden rund um eine Kiste verschwinden mit ihr.
 - Feste Fahrzeuge und die Felder von `site_fence.glb` erkennt das Spiel selbst, sie brauchen keinen Eintrag.
 - Eine Sache, die einen Weg versperren oder jemanden einsperren würde, fliegt weniger weit oder bleibt stehen.
 - `tools/assets/things.py` trägt die Kisten und Schirme der mitgelieferten Maps ein. Nach einem Neubau eines Modells prüft der Test `ThingsThatCanMoveAreInTheModels`, ob alles noch an seinem Platz steht.

@@ -278,6 +278,32 @@ public sealed partial class MapFixtures : Node3D
     private readonly Dictionary<int, Wreck> m_Wrecks = [];
     private readonly IReadOnlyList<MapFixture> m_Fixtures;
 
+    /// <summary>
+    /// The first dent of a match would stop the picture for up to two seconds, because the graphics card has to translate the damaged look.
+    /// One hidden vehicle of each kind has it from the beginning, so that this happens while the map is loading.
+    /// </summary>
+    public void PrepareWear()
+    {
+        foreach (IGrouping<string, KeyValuePair<int, Node3D>> kind in m_Models.GroupBy(model => m_Fixtures[model.Key].Type.Id).ToList())
+        {
+            (int index, Node3D model) = kind.First();
+            foreach (MeshInstance3D mesh in PartsOf(model))
+            {
+                Transform3D toShape = DecorView.ToRoot(mesh, model).AffineInverse();
+                var hidden = new MeshInstance3D { Mesh = mesh.Mesh, Visible = false, GIMode = GeometryInstance3D.GIModeEnum.Dynamic };
+                for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)
+                {
+                    hidden.SetSurfaceOverrideMaterial(i, WreckedSurface.Create(mesh.GetActiveMaterial(i), m_Fixtures[index].Type, toShape, index));
+                }
+
+                AddChild(hidden);
+            }
+        }
+    }
+
+    private static IEnumerable<MeshInstance3D> PartsOf(Node3D model) =>
+        ModAssets.FindAll<MeshInstance3D>(model).Concat(model is MeshInstance3D self ? [self] : []).Where(mesh => mesh.Mesh is not null && !mesh.HasMeta(PlateMark));
+
     /// <summary>Dents, soot and flat tires. Returns how the vehicle stands now, compared to one with air in its tires.</summary>
     public Transform3D ShowWear(ThingPiece piece)
     {
@@ -305,7 +331,7 @@ public sealed partial class MapFixtures : Node3D
         if (!m_Wrecks.TryGetValue(index, out Wreck? wreck))
         {
             m_Wrecks[index] = wreck = new Wreck([]);
-            foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(model).Concat(model is MeshInstance3D self ? [self] : []).Where(mesh => mesh.Mesh is not null && !mesh.HasMeta(PlateMark)))
+            foreach (MeshInstance3D mesh in PartsOf(model))
             {
                 Transform3D toShape = DecorView.ToRoot(mesh, model).AffineInverse();
                 for (int i = 0; i < mesh.Mesh.GetSurfaceCount(); i++)

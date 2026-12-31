@@ -273,6 +273,7 @@ public sealed partial class WorldView : Node3D
             }
 
             things.Prepare();
+            fixtures.PrepareWear();
             WallBreaks.PrepareLight(map, model.Walls);
             yield return LoadStep.Next;
             m_Map.AddChild(root);
