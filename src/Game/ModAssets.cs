@@ -976,6 +976,10 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             {
                 large.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             }
+            else if (large.Name.ToString().EndsWith("_roof", StringComparison.Ordinal))
+            {
+                LiftShadow(large, map!.Light);
+            }
         }
 
         foreach (StandardMaterial3D material in state.GetMaterials().OfType<StandardMaterial3D>())
@@ -1007,6 +1011,21 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
             return place;
         }
+    }
+
+    /// <summary>
+    /// The engine looks for shadows a bit away from a surface, so beams right below a thin roof get stripes of sun. The shadow of such a
+    /// roof comes from higher up, moved exactly towards the sun, so it falls where it always did.
+    /// </summary>
+    private static void LiftShadow(MeshInstance3D roof, MapLight light)
+    {
+        const float lift = 0.5f;
+        Vector3 toSun = Basis.FromEuler(new Vector3(-Mathf.DegToRad(light.SunHeight), Mathf.DegToRad(light.SunYaw), 0)).Z;
+        roof.AddChild(new MeshInstance3D
+        {
+            Mesh = roof.Mesh, Position = toSun * lift, Layers = roof.Layers,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+        });
     }
 
     /// <summary>

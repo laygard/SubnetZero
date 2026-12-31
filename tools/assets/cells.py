@@ -3,6 +3,7 @@
 Usage: python3 tools/assets/cells.py mods/base MAP ...
 Run it after every new build of such a map. A second run changes nothing. Parts whose name ends with "_shade" never see the sun or the
 moon, something else always lies between. So their shadow would only fall where there is one already, and the game leaves it out.
+Parts that end with "_roof" are sheets of a roof, whose shadow the game draws from a bit higher up, see ModAssets.LiftShadow.
 """
 import functools
 import json
@@ -15,6 +16,9 @@ import numpy as np
 
 # Size of the cells in meters: along x, along z
 MAPS = {"flugzeughalle": (12.0, 11.0)}
+
+# Sheets of this material above this height in meters are the roof.
+ROOF, ROOF_HEIGHT = "base:cladding", 9.0
 
 # The game takes these apart by itself and wants to find them in one piece.
 WHOLE = {"pane", "window", "clear", "decals", "markings", "wear", "scars", "wire", "water", "far"}
@@ -155,10 +159,13 @@ def cut(folder, name):
             middle = np.where(small[pieces][:, None], ((low + high) / 2)[:, [0, 2]][pieces], middle)
             if part["name"] in SOFT:
                 bright = np.bincount(pieces, bright, count)[pieces] > 0
+        up = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        roof = bright & (part["name"] == ROOF) & (corners[:, :, 1].min(1) > ROOF_HEIGHT) & (up[:, 1] > 0.7 * np.linalg.norm(up, axis=1))
+        kinds = np.where(roof, 2, bright)
         cells = np.floor(middle / (wide, deep) + 0.5).astype(int)
-        for cell in np.unique(np.column_stack([cells, bright]), axis=0):
-            chosen = (np.column_stack([cells, bright]) == cell).all(1)
-            title = f"cell_{cell[0]}_{cell[1]}" + ("" if cell[2] else "_shade")
+        for cell in np.unique(np.column_stack([cells, kinds]), axis=0):
+            chosen = (np.column_stack([cells, kinds]) == cell).all(1)
+            title = f"cell_{cell[0]}_{cell[1]}" + ("_shade", "", "_roof")[cell[2]]
             groups.setdefault((title, part["material"]), []).append((part, part["faces"][chosen]))
     write(path, document, body, groups)
     total = sum(len(part["faces"]) for part in parts)
