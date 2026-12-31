@@ -228,24 +228,49 @@ def swim_ring(m):
 
 # ---------- Market ----------
 
+def curved(points, gap=0.0003):
+    """The soft line through the points with only the corners it needs to stay this close to it, in meters."""
+    fine = softly(points, 24)
+
+    def thin(first, last):
+        (a, b), (c, d) = fine[first], fine[last]
+        away = [abs((c - a) * (y - b) - (d - b) * (x - a)) / (math.hypot(c - a, d - b) or 1) for x, y in fine[first + 1:last]]
+        if not away or max(away) < gap:
+            return [fine[first]]
+        middle = first + 1 + away.index(max(away))
+        return thin(first, middle) + thin(middle, last)
+
+    return thin(0, len(fine) - 1) + [fine[-1]]
+
+
+def wide_at(profile, height):
+    """Radius of the outside at a height."""
+    return next(p[1] + (q[1] - p[1]) * (height - p[0]) / (q[0] - p[0]) for p, q in zip(profile, profile[1:]) if p[0] <= height < q[0])
+
+
 def jar_large(m):
     """Storage jar as high as the hip."""
-    parts = [turned([(0.0, 0.1), *softly([(0.004, 0.145), (0.12, 0.2), (0.32, 0.265), (0.5, 0.275), (0.64, 0.24), (0.73, 0.165), (0.775, 0.128), (0.815, 0.121), (0.845, 0.148), (0.865, 0.156), (0.876, 0.142), (0.868, 0.12), (0.84, 0.1)]), (0.7, 0.09)], m["terracotta"], sides=56)]
-    for z, r in ((0.56, 0.266), (0.6, 0.257)):
-        parts.append(torus((0, 0, z), r, 0.008, m["pale_clay"], 44, 6))
+    # Every curve leaves its neighbor in the same direction: foot, belly, shoulder, neck and a rolled lip
+    around = curved([(0.0, 0.105), (0.004, 0.122), (0.016, 0.135), (0.05, 0.155), (0.13, 0.197), (0.23, 0.236), (0.34, 0.262), (0.45, 0.273), (0.55, 0.268), (0.63, 0.247), (0.695, 0.207), (0.74, 0.163), (0.775, 0.134), (0.805, 0.124), (0.83, 0.131),
+                     (0.848, 0.147), (0.86, 0.156), (0.872, 0.154), (0.877, 0.144), (0.872, 0.133), (0.85, 0.116), (0.82, 0.104), (0.78, 0.103), (0.7, 0.12)])
+    parts = [turned([(0.003, 0.001), (0.003, 0.09), *around], m["terracotta"], sides=64)]
+    for z in (0.565, 0.6):
+        parts.append(torus((0, 0, z), wide_at(around, z) - 0.002, 0.006, m["pale_clay"], 64, 10))
     for s in (-1, 1):
-        parts += bend(softly([(s * 0.12, 0, 0.8), (s * 0.2, 0, 0.82), (s * 0.262, 0, 0.75), (s * 0.236, 0, 0.62)], 6), 0.018, m["terracotta"], 14)
-    parts.append(turned([(0.7, 0.093), (0.705, 0.02), (0.706, 0.001)], m["soil"], sides=20))
+        parts += bend(softly([(s * 0.118, 0, 0.806), (s * 0.16, 0, 0.824), (s * 0.206, 0, 0.822), (s * 0.244, 0, 0.794), (s * 0.259, 0, 0.744), (s * 0.254, 0, 0.69), (s * 0.234, 0, 0.632)], 4), 0.018, m["terracotta"], 16)
+    parts.append(turned([(0.7, 0.123), (0.705, 0.02), (0.706, 0.001)], m["soil"], sides=20))
     return parts
 
 
 def jar_small(m):
     """Jug with one handle."""
-    parts = [turned([(0.0, 0.07), *softly([(0.003, 0.088), (0.09, 0.14), (0.18, 0.15), (0.26, 0.12), (0.31, 0.074), (0.36, 0.056), (0.398, 0.068), (0.414, 0.073), (0.416, 0.064), (0.4, 0.051), (0.36, 0.044)]), (0.28, 0.04)], m["pale_clay"], sides=48)]
-    parts += bend(softly([(0, -0.055, 0.385), (0, -0.12, 0.39), (0, -0.16, 0.32), (0, -0.138, 0.215)], 6), 0.013, m["pale_clay"], 14)
-    for z in (0.2, 0.215):
-        parts.append(torus((0, 0, z), 0.147, 0.004, m["terracotta"], 40, 6))
-    parts.append(turned([(0.28, 0.042), (0.282, 0.001)], m["soil"], sides=16))
+    around = curved([(0.0, 0.066), (0.003, 0.079), (0.012, 0.089), (0.04, 0.108), (0.08, 0.13), (0.125, 0.146), (0.165, 0.15), (0.205, 0.144), (0.245, 0.124), (0.28, 0.098), (0.31, 0.075), (0.338, 0.06), (0.362, 0.0565), (0.385, 0.062),
+                     (0.403, 0.0705), (0.412, 0.073), (0.4165, 0.0695), (0.414, 0.063), (0.4, 0.054), (0.375, 0.047), (0.34, 0.048), (0.28, 0.08)])
+    parts = [turned([(0.002, 0.001), (0.002, 0.056), *around], m["pale_clay"], sides=52)]
+    parts += bend(softly([(0, -0.057, 0.383), (0, -0.09, 0.396), (0, -0.125, 0.39), (0, -0.15, 0.362), (0, -0.16, 0.322), (0, -0.157, 0.275), (0, -0.137, 0.21)], 4), 0.013, m["pale_clay"], 16)
+    for z in (0.2, 0.217):
+        parts.append(torus((0, 0, z), wide_at(around, z) - 0.0015, 0.0038, m["terracotta"], 56, 8))
+    parts.append(turned([(0.28, 0.082), (0.282, 0.001)], m["soil"], sides=16))
     return parts
 
 

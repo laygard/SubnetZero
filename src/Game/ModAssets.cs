@@ -1016,6 +1016,12 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             return null;
         }
 
+        // Pots and jugs show every corner of their outline, so the simpler shapes of things that stand around come later than for everything else.
+        foreach (MeshInstance3D thing in !detailed && content.Decor.Any(type => type.Model == reference) ? FindAll<MeshInstance3D>(model) : [])
+        {
+            thing.LodBias = 2;
+        }
+
         foreach (MeshInstance3D large in map is null ? [] : FindAll<MeshInstance3D>(model))
         {
             large.Layers = WorldView.MovingLayer;
