@@ -174,6 +174,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>Whoever leaves while the map still loads: what <see cref="Build"/> has not hung up yet belongs to nobody. The engine must not close over it, that crashed.</summary>
     public override void _ExitTree()
     {
+        m_Lens.Release();
         foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
         {
             if (node.GetParent() is null)
@@ -216,6 +217,7 @@ public sealed partial class WorldView : Node3D
             m_RoomLampPlaces.Add(new System.Numerics.Vector3(lamp.Position[0], lamp.Position[1], lamp.Position[2]));
         }
 
+        AddSoftLights(map, model.Lamps);
         SetLampShadows(m_Graphics[GraphicsParts.Shadows]);
 
         yield return LoadStep.Next;
@@ -439,7 +441,7 @@ public sealed partial class WorldView : Node3D
             VolumetricFogSkyAffect = 0,
         };
         SetGraphics(graphics);
-        AddChild(new WorldEnvironment { Environment = m_Environment });
+        AddChild(new WorldEnvironment { Environment = m_Environment, Compositor = new Compositor { CompositorEffects = [m_Lens] } });
         AddChild(m_Sun);
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
@@ -518,6 +520,7 @@ public sealed partial class WorldView : Node3D
         // The blur is noise, which stays visible as a pattern of dots.
         m_Sun.ShadowContactShadowsBlur = 0;
         SetFineness(graphics);
+        PrepareLens(graphics);
         if (GetViewport() is Viewport viewport)
         {
             SetResolution(viewport, graphics);
@@ -1349,6 +1352,8 @@ public sealed partial class WorldView : Node3D
         m_Swinging.Step((float)delta);
         UpdateViewLight((float)delta);
         UpdateLampShadows((float)delta);
+        UpdateWindows((float)delta);
+        UpdateLens((float)delta);
         UpdateFire((float)delta);
         UpdateRain((float)delta);
         KeepLeftovers();

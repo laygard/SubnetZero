@@ -120,6 +120,9 @@ public sealed partial class WorldView
     private void SetLampShadows(int sharpness)
     {
         m_MostLampShadows = int.TryParse(AutoTest.Argument("--lamp-shadows"), CultureInfo.InvariantCulture, out int most) ? most : sharpness switch { < 2 => 0, 2 => 3, _ => 5 };
+        m_HasLampShadows = m_MostLampShadows > 0;
+        // The areas of lamps bring their own.
+        m_MostLampShadows = Mathf.Max(m_MostLampShadows, HasSoftLamps ? 3 : 0);
         m_UntilLampChoice = 0;
     }
 
@@ -142,20 +145,20 @@ public sealed partial class WorldView
             {
                 m_LampsSince[lamp] = m_Time;
             }
-
         }
 
         for (int i = 0; i < m_RoomLamps.Count; i++)
         {
             OmniLight3D lamp = m_RoomLamps[i];
             bool wanted = m_ShadowLamps.Contains(i);
-            if (!wanted && !lamp.ShadowEnabled)
+            if (!wanted && !lamp.ShadowEnabled && m_SoftShares[i] == 0)
             {
                 continue;
             }
 
             // After a jump to another place nobody looks at the old one any more.
             bool isGone = !wanted && lamp.Position.DistanceTo(eye) > LampChoice.Reach * 1.5f;
+            wanted &= !ShowSoftLamp(i, wanted, isGone, delta) && m_HasLampShadows;
             float opacity = isGone ? 0 : Mathf.MoveToward(lamp.ShadowEnabled ? lamp.ShadowOpacity : 0, wanted ? LampShadowOpacity : 0, delta * LampShadowOpacity / LampFadeSeconds);
             if (lamp.ShadowOpacity != opacity)
             {
@@ -188,7 +191,7 @@ public sealed partial class WorldView
         Position = position,
         LightColor = Color.FromHtml(color),
         LightEnergy = energy,
-        LightSpecular = 0.4f,
+        LightSpecular = LampSpecular,
         LightVolumetricFogEnergy = 0.3f,
         OmniRange = range,
         OmniAttenuation = 0.8f,

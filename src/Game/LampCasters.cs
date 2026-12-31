@@ -18,6 +18,9 @@ public static class LampCasters
     /// <summary>Length of the pieces in meters. The engine leaves out those that are not on a side of a lamp.</summary>
     private const float PieceSize = 4;
 
+    /// <summary>In meters, see <see cref="Split"/>.</summary>
+    private const float LongestEdge = 1.5f;
+
     /// <summary>A shadow reaches as far as the light, and a wall a bit further away does no harm.</summary>
     private const float Spare = 0.2f;
 
@@ -162,10 +165,28 @@ public static class LampCasters
                 pieces[cell] = piece = new Piece();
             }
 
+            Split(a, b, c, piece);
+        }
+    }
+
+    /// <summary>The shadows of lamps with an area are drawn through a kind of fisheye lens that only bends corners. Long edges would stay straight and the shadow would be wrong.</summary>
+    private static void Split(Vector3 a, Vector3 b, Vector3 c, Piece piece)
+    {
+        (float ab, float bc, float ca) = (a.DistanceSquaredTo(b), b.DistanceSquaredTo(c), c.DistanceSquaredTo(a));
+        float longest = Mathf.Max(ab, Mathf.Max(bc, ca));
+        if (longest <= LongestEdge * LongestEdge)
+        {
             piece.Add(a);
             piece.Add(b);
             piece.Add(c);
+            return;
         }
+
+        // Always the longest edge, so the neighbour on its other side is cut at the same place.
+        (a, b, c) = longest == ab ? (a, b, c) : longest == bc ? (b, c, a) : (c, a, b);
+        Vector3 middle = (a + b) / 2;
+        Split(a, middle, c, piece);
+        Split(middle, b, c, piece);
     }
 
     private static bool IsLit(Vector3 min, Vector3 max, (Vector3 Center, float Range)[] lights)
