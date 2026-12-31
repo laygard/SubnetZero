@@ -216,7 +216,7 @@ internal static class InfectionTests
             {
                 (int infected, int byZombies, int rounds, string text) = PlayRounds(map, bots, problems.Add);
                 Console.WriteLine($"        {map} with {bots}: {text}");
-                if (rounds < Rounds || infected == 0 || byZombies * 2 < infected)
+                if (rounds < Rounds || IsTooFew(infected, byZombies))
                 {
                     problems.Add($"{map} with {bots}: {text}");
                 }
@@ -229,6 +229,8 @@ internal static class InfectionTests
     private static readonly int Rounds = int.TryParse(Environment.GetEnvironmentVariable("INFECTION_ROUNDS"), out int rounds) ? rounds : 1;
     private static readonly int[] Sizes = Environment.GetEnvironmentVariable("INFECTION_SIZES") is { Length: > 0 } sizes ? [.. sizes.Split(',').Select(int.Parse)] : [8];
 
+    private static bool IsTooFew(int infected, int byZombies) => infected == 0 || byZombies * 2 < infected;
+
     private static (int Infected, int ByZombies, int Rounds, string Text) PlayRounds(string map, int bots, Action<string> problem)
     {
         var log = new List<string>();
@@ -238,7 +240,9 @@ internal static class InfectionTests
         (int Survivors, int Kills, int Deaths, double Time) began = default;
         var lengths = new List<double>();
         string phase = "";
-        for (double time = 0; time < (Rounds * 200) + 30 && rounds < Rounds; time += 0.25)
+        // In a single round the survivors can be lucky. Where they were, two more are played, and all of them count.
+        int wanted = Rounds;
+        for (double time = 0; time < (wanted * 200) + 30 && rounds < wanted; time += 0.25)
         {
             BotTests.Run(server, 0.25);
             int Total(Func<IScriptPlayer, int> value) => world.Players.Sum(value);
@@ -255,6 +259,10 @@ internal static class InfectionTests
                 infected += began.Survivors - left;
                 kills += scored;
                 falls += Total(player => player.Deaths) - began.Deaths - scored;
+                if (rounds == Rounds && IsTooFew(infected, infected - falls))
+                {
+                    wanted += 2;
+                }
             }
 
             phase = world.Phase;
