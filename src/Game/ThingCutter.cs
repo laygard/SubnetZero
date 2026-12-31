@@ -351,7 +351,8 @@ public static class ThingCutter
             part.Normals.Add(Vector3.Down);
             part.Tangents.AddRange([1, 0, 0, 1]);
             part.Colors.Add(middle);
-            part.Uvs.Add(new Vector2(x, z));
+            // Not the place: cloth reads this as how far the wind moves it, and a tarpaulin on a crate became a spike of several meters.
+            part.Uvs.Add(Vector2.Zero);
         }
 
         // Clockwise as seen from below
