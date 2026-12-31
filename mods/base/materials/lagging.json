@@ -1,0 +1,10 @@
+{
+  "id": "base:lagging",
+  "surface": "metal",
+  "albedo": "assets/textures/cloth_photo_albedo.ktx2",
+  "normal": "assets/textures/cloth_photo_normal.ktx2",
+  "orm": "assets/textures/cloth_photo_orm.ktx2",
+  "stain": 0.8,
+  "grain": 0.3,
+  "meters": 0.5
+}

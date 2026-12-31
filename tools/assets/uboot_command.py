@@ -30,8 +30,8 @@ def seat(plan, x, z, floor, side):
         for s in (-1, 1):
             b = a + s * 0.3
             face.box(b - 0.035, floor + 0.68, b + 0.035, floor + 0.74, -0.5, -0.08, "cloth", LEATHER, 0.02)
-            face.tube([(b, floor + 0.42, -0.42), (b, floor + 0.68, -0.42)], 0.014, CHROME, sides=10)
-            face.tube([(b, floor + 0.42, -0.16), (b, floor + 0.68, -0.16)], 0.014, CHROME, sides=10)
+            face.tube([(b, floor + 0.42, -0.42), (b, floor + 0.68, -0.42)], 0.014, CHROME, sides=10, caps=True)
+            face.tube([(b, floor + 0.42, -0.16), (b, floor + 0.68, -0.16)], 0.014, CHROME, sides=10, caps=True)
             face.tube([(a + s * 0.09, floor + 1.02, -0.52), (a + s * 0.09, floor + 1.16, -0.52)], 0.012, CHROME, sides=10)
         for k in range(8):  # seams of the leather
             b = a + (k - 3.5) * 0.062
@@ -58,7 +58,7 @@ def helm(plan, low, high, side):
             face.box(a - 0.09, y + 0.5, a + 0.09, y + 0.7, -0.02, 0.06, METAL, GRAPHITE, 0.02)
             face.tube([(a, y + 0.6, 0.0), (a, y + 0.66, 0.14), (a, y + 0.9, 0.2)], 0.028, CHROME, sides=14)
             face.box(a - 0.07, y + 0.87, a + 0.07, y + 0.95, 0.16, 0.24, METAL, BLACK, 0.02)
-            face.tube([(a - 0.12, y + 1.05, 0.22), (a - 0.17, y + 0.98, 0.21), (a - 0.14, y + 0.89, 0.2), (a, y + 0.9, 0.2), (a + 0.14, y + 0.89, 0.2), (a + 0.17, y + 0.98, 0.21), (a + 0.12, y + 1.05, 0.22)], 0.017, BLACK, sides=12)
+            face.tube([(a - 0.12, y + 1.05, 0.22), (a - 0.17, y + 0.98, 0.21), (a - 0.14, y + 0.89, 0.2), (a, y + 0.9, 0.2), (a + 0.14, y + 0.89, 0.2), (a + 0.17, y + 0.98, 0.21), (a + 0.12, y + 1.05, 0.22)], 0.017, BLACK, sides=12, caps=True)
             for s in (-1, 1):
                 face.box(a + s * 0.14 - 0.06, y + 0.08, a + s * 0.14 + 0.06, y + 0.3, 0.0, 0.05, METAL, STEEL, 0.012)
 
@@ -111,6 +111,14 @@ def ballast_valves(plan, low, high, side):
                 wheel(c + face.normal * 0.14, face.normal, r, tone)
             parts.dial(face, a, y + 2.0, 0.07, -80 + 90 * (i % 2), 0.0)
             face.box(a - 0.06, y + 1.56, a + 0.06, y + 1.61, 0.0, 0.004, METAL, BLACK, 0)
+    # They all come out of one thick pipe, which goes up through the ceiling at both ends
+    roof = parts.roof_above(plan, face.point((a0 + a1) / 2, high[1], -0.05))
+    points = [(a0 + 0.12, roof, -0.05), (a0 + 0.12, y + 2.24, -0.05), (a1 - 0.12, y + 2.24, -0.05), (a1 - 0.12, roof, -0.05)]
+    face.tube(points, 0.075, (212, 212, 202), sides=18)
+    for p in (points[0], points[-1]):
+        drum(face.point(*p), (0, -1, 0), [(0, 0.13), (0.02, 0.13), (0.02, 0.075)], (212, 212, 202), 20)
+    ends = face.point(a0, y + 2.17, -0.12), face.point(a1, roof, 0.02)
+    plan.hidden(np.minimum(*ends), np.maximum(*ends), "canopy")
 
 
 def crowded_ceiling(places, top):
@@ -145,6 +153,8 @@ def cables(at, box, line):
         box(a - 0.015, 0.0, -0.24, a + 0.015, 0.2, -0.22, STEEL, 0)
         box(a - 0.015, 0.0, 0.22, a + 0.015, 0.2, 0.24, STEEL, 0)
         box(a - 0.02, 0.19, -0.24, a + 0.02, 0.205, 0.24, STEEL, 0)
+    for a in (-1.02, 1.02):  # blocks that hold back a fire, the cables go into them
+        box(a - 0.03, 0.0, -0.25, a + 0.03, 0.215, 0.25, (150, 74, 52), 0.006)
     tones = (BLACK, (150, 146, 132), GRAPHITE, (178, 172, 154), (44, 46, 50), (120, 116, 104))
     for layer in range(3):
         for k in range(9 - layer):
@@ -181,7 +191,9 @@ def air(at, box, line):
         box(a - 0.02, 0.0, -0.275, a + 0.02, 0.255, 0.035, shade((186, 188, 178), 0.82), 0.004)
     for k in range(7):
         box(-0.76 + k * 0.05, 0.235, -0.22, -0.735 + k * 0.05, 0.25, -0.03, GRAPHITE, 0)
-    line([(-0.95, 0.1, 0.15), (0.45, 0.1, 0.15), (0.62, 0.1, 0.1), (0.95, 0.1, 0.1)], 0.045, (74, 110, 150), 18)
+    line([(-0.95, 0.0, 0.15), (-0.95, 0.1, 0.15), (0.45, 0.1, 0.15), (0.62, 0.1, 0.1), (0.95, 0.1, 0.1), (0.95, 0.0, 0.1)], 0.045, (74, 110, 150), 18)
+    for a, c in ((-0.95, 0.15), (0.95, 0.1)):
+        drum(at(a, 0, c), (0, -1, 0), [(0, 0.08), (0.014, 0.08), (0.014, 0.045)], (74, 110, 150), 20)
     for a, tone in ((-0.4, SCARLET), (0.1, (44, 104, 66))):
         drum(at(a - 0.08, 0.1, 0.15), at(1, 0, 0) - at(0, 0, 0), [(0, 0.045), (0.02, 0.075), (0.14, 0.075), (0.16, 0.045)], BRASS, 20)
         mesh.rod(at(a, 0.1, 0.15), at(a, 0.24, 0.15), 0.014, METAL, CHROME, 12)
@@ -205,14 +217,12 @@ def plot_table(plan, x, z, floor, r=0.52, tall=0.95):
     drum((x, floor, z), (0, 1, 0), [(0, r * 0.9), (0.08, r * 0.9), (0.1, r * 0.82), (0.72, r * 0.82), (0.8, r), (tall - 0.02, r), (tall, r - 0.03), (tall - 0.012, r - 0.05)], CREAM, 48)
     with fine("plot_table", (x, floor, z)):
         up = np.array((0, 1.0, 0))
-        mesh.lathe((x, floor, z), up, [(tall - 0.03, r - 0.045), (tall - 0.008, r - 0.045)], "screen", WHITE, 48, exact=True)
+        parts.disc(np.array((x, floor + tall - 0.008, z)), up, np.array((0, 0, -1.0)), r - 0.045, "round", "screens")
         ring((x, floor + tall, z), up, r - 0.04, 0.012, CHROME, (49, 8))
         ring((x, floor + 0.86, z), up, r + 0.05, 0.013, CHROME, (49, 8))
         for k in range(6):
             d = np.array((math.cos(k * math.pi / 3 + 0.3), 0, math.sin(k * math.pi / 3 + 0.3)))
             mesh.rod((x, floor + 0.86, z) + d * (r - 0.01), (x, floor + 0.86, z) + d * (r + 0.05), 0.009, METAL, CHROME, 8)
-        for k in (0.3, 0.6, 0.85):
-            ring((x, floor + tall - 0.008, z), up, (r - 0.05) * k, 0.002, (20, 46, 34), (41, 4))
         for k in range(12):
             d = np.array((math.cos(k * math.pi / 6), 0, math.sin(k * math.pi / 6)))
             mesh.beam((x, floor + tall - 0.007, z) + d * 0.06, (x, floor + tall - 0.007, z) + d * (r - 0.06), 0.0025, 0.001, METAL, (20, 46, 34))

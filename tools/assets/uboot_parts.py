@@ -6,6 +6,7 @@ import re
 
 import numpy as np
 
+import instrument_sheet
 import map_kit as kit
 from geometry import Mesh, quads
 from map_kit import BLACK, DARK, METAL, STEEL, WHITE, around, mesh, random, shade
@@ -13,7 +14,7 @@ from map_kit import BLACK, DARK, METAL, STEEL, WHITE, around, mesh, random, shad
 HULL, CHROME, SCARLET, GRAPHITE = (84, 90, 98), (206, 210, 214), (158, 36, 28), (58, 62, 68)
 SEA, IVORY, BRASS, OLIVE = (92, 124, 118), (214, 208, 188), (196, 158, 84), (104, 112, 84)
 TOP = 6.4
-WOOD, LEATHER, LINEN, NAVY = "base:crate", (110, 46, 38), (208, 208, 200), (58, 72, 104)
+WOOD, LEATHER, LINEN, NAVY = "base:veneer", (110, 46, 38), (208, 208, 200), (58, 72, 104)
 
 
 class Whole(kit.Face):
@@ -26,6 +27,8 @@ class Whole(kit.Face):
 # Bolts, pipes and covers of machines that stand more than once. They are a model of their own, which the map lists as details.
 FINE_MODEL = "assets/details/uboot_machines.glb"
 fine_mesh, fine_places = Mesh(), []
+# Every copy where it stands, for loose_ends.py
+every = []
 
 
 @contextlib.contextmanager
@@ -36,6 +39,7 @@ def fine(name, origin, yaw=0):
     start = len(mesh.pieces)
     yield
     made = mesh.pieces[start:]
+    every.extend(made)
     del mesh.pieces[start:]
     fine_places.append({"model": FINE_MODEL, "part": name, "position": [round(float(v), 3) for v in origin], "yaw": yaw})
     if not any(piece["group"] == name for piece in fine_mesh.pieces):
@@ -46,7 +50,11 @@ def fine(name, origin, yaw=0):
 
 def write_fine(folder, materials):
     fine_mesh.weld = True
-    fine_mesh.write(f"{folder}/{FINE_MODEL}", materials, [])
+    from map_plan import pictures
+    picture = {"baseColorTexture": {"index": 2}, "metallicFactor": 0}
+    materials = materials | {"dials": {"pbrMetallicRoughness": picture | {"roughnessFactor": 0.45}},
+                             "screens": {"pbrMetallicRoughness": picture | {"roughnessFactor": 0.12}, "emissiveTexture": {"index": 2}, "emissiveFactor": [1, 1, 1], "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 1.2}}}}
+    fine_mesh.write(f"{folder}/{FINE_MODEL}", materials, pictures()[:2] + [(instrument_sheet.sheet(), "jpeg")])
     path = f"{folder}/maps/uboot.json"
     with open(path, encoding="utf-8") as file:
         text = file.read()
@@ -111,18 +119,14 @@ def tube(plan, x, z, number, top):
     # Towards the middle of the hall: hatch with a hand wheel, towards the hull the cables
     with fine("tube", (x, 0, z), 180 if side < 0 else 0):
         for y in (1.55, 4.85, 7.9):
-            bolts((x, y + 0.13, z), (0, 1, 0), 1.205, 24, 0.022)
-            bolts((x, y, z), (0, -1, 0), 1.205, 24, 0.022)
+            bolts((x, y + 0.13, z), (0, 1, 0), 1.213, 48, 0.013)
+            bolts((x, y, z), (0, -1, 0), 1.213, 48, 0.013)
         for y in (0.95, 4.1):
             c = np.array((x, y, z + side * 1.16))
             drum(c, (0, 0, side), [(0, 0.36), (0.1, 0.36), (0.12, 0.3)], shade(SCARLET, 0.8), 32)
             ring(c + (0, 0, side * 0.09), (0, 0, side), 0.335, 0.018)
             bolts(c + (0, 0, side * 0.1), (0, 0, side), 0.29, 12, 0.014)
             wheel(c + (0, 0, side * 0.13), (0, 0, side), 0.17, CHROME)
-    for a in (-0.2, 0.0, 0.2):
-        turn = math.pi / 2 * -side + a
-        p = (x + 1.235 * math.cos(turn), z + 1.235 * math.sin(turn))
-        mesh.rod((p[0], 0, p[1]), (p[0], top, p[1]), 0.035, METAL, (CHROME, BLACK, BRASS)[round((a + 0.2) / 0.2)], 10, False)
     for y in (2.35, 5.55):
         for turn in (0, math.pi):
             digits(number, (x, y, z), 1.2, turn, 0.62)
@@ -146,69 +150,20 @@ def digits(number, center, radius, turn, tall):
         mesh.add("markings", points, normals, quads(np.arange(columns * 2).reshape(columns, 2)), (236, 232, 220), np.array(uv), 0.95)
 
 
-def torpedo(center, long, r, tint):
-    """Its smooth body for the map, everything small on it as a detail. center: the tip of the nose, towards -x."""
-    c = np.array(center, dtype=float)
-    mesh.lathe(c, (1, 0, 0), [(0.02, r * 0.4), (0.14, r * 0.78), (0.32, r * 0.97), (long - 0.75, r * 0.97), (long - 0.3, r * 0.42)], METAL, tint, 14, exact=True)
-    with fine(f"torpedo_{round(long * 100)}_{round(r * 100)}_{tint[0]}", c):
-        drum(c, (1, 0, 0), [(0.0, 0.03), (0.03, r * 0.5), (0.12, r * 0.8), (0.3, r), (0.62, r)], SCARLET, 32)
-        drum(c, (1, 0, 0), [(0.62, r), (long - 0.75, r), (long - 0.3, r * 0.45), (long - 0.1, r * 0.3)], tint, 32)
-        for x in (0.62, 1.4, long * 0.55, long - 0.85):
-            drum(c + (x, 0, 0), (1, 0, 0), [(0, r + 0.006), (0.05, r + 0.006)], CHROME, 32)
-            bolts(c + (x + 0.05, 0, 0), (1, 0, 0), r - 0.01, 8, 0.008)
-        # Four fins that taper backwards, and two small screws one behind the other
-        for a in range(4):
-            d = np.array((0, (1, 0, -1, 0)[a], (0, 1, 0, -1)[a]), dtype=float)
-            flat = np.cross((1, 0, 0), d)
-            corners = [c + (long - x, 0, 0) + d * r * h for x, h in ((0.78, 0.6), (0.5, 0.98), (0.26, 0.98), (0.2, 0.3))]
-            for s in (-1, 1):
-                mesh.add(METAL, [p + flat * 0.006 * s for p in corners], np.tile(flat * s, (4, 1)), [[0, 1, 2], [0, 2, 3]], GRAPHITE)
-        for k, turn in ((0.16, 0.0), (0.07, 0.4)):
-            drum(c + (long - k - 0.03, 0, 0), (1, 0, 0), [(0, r * 0.2), (0.07, r * 0.17)], (150, 118, 62), 16)
-            for a in range(5):
-                b = a * math.tau / 5 + turn
-                d, across = np.array((0, math.cos(b), math.sin(b))), np.array((0.35 if turn else -0.35, -math.sin(b), math.cos(b)))
-                middle = c + (long - k, 0, 0)
-                blade = [middle + d * r * u + across * r * v for u, v in ((0.12, -0.08), (0.12, 0.08), (0.42, 0.17), (0.6, 0.09), (0.6, -0.06), (0.42, -0.15))]
-                side = kit.unit(np.cross(d, across))
-                for s in (-1, 1):
-                    mesh.add(METAL, [p + side * 0.003 * s for p in blade], np.tile(side * s, (6, 1)), [[0, 1, 2], [0, 2, 5], [2, 3, 4], [2, 4, 5]], (150, 118, 62))
+def disc(c, normal, up, r, name, material="dials"):
+    """Round picture from the sheet of the instruments."""
+    u0, v0, u1, v1 = instrument_sheet.window(name)
+    right, angles = np.cross(up, normal), np.linspace(0, math.tau, 40, endpoint=False)
+    points = np.array([c + (right * math.sin(a) + up * math.cos(a)) * r for a in angles])
+    uv = np.array([((u0 + u1) / 2 + math.sin(a) * (u1 - u0) / 2, (v0 + v1) / 2 - math.cos(a) * (v1 - v0) / 2) for a in angles])
+    fan = np.stack([np.zeros(38, int), np.arange(38) + 1, np.arange(38) + 2], 1)
+    mesh.add(material, points, np.tile(normal, (40, 1)), fan, WHITE, uv)
 
 
-def rack(plan, low, high, tint=OLIVE):
-    """Torpedoes side by side and above each other in a cradle, their noses towards the bow."""
-    # Noses and tails are slimmer than the cradle
-    plan.hidden(low + (0.22, 0, 0), high - (0.7, 0, 0), "round")
-    plan.hidden(low + (0, 0, 0.1), high - (0, 0, 0.1), "round")
-    plan.hidden(low, (high[0], low[1] + 0.2, high[2]), "round")
-    y, deep, tall, long = low[1], high[2] - low[2], high[1] - low[1], high[0] - low[0]
-    count, layers = max(1, round(deep / 0.72)), max(1, round((tall - 0.3) / 0.8))
-    wide = deep / count
-    r = min(wide / 2 - 0.045, 0.32)
-    rise = (tall - 0.16) / layers
-    for z in (low[2] + 0.06, high[2] - 0.06):
-        mesh.box((low[0], y, z - 0.06), (high[0], y + 0.16, z + 0.06), METAL, GRAPHITE, 0.01)
-    stands = np.linspace(low[0] + 0.45, high[0] - 0.9, max(3, round(long / 1.7)))
-    for x in stands:
-        for layer in range(layers):
-            h = y + 0.16 + layer * rise
-            mesh.box((x - 0.07, h, low[2]), (x + 0.07, h + rise * 0.5 - r + 0.03, high[2]), METAL, GRAPHITE, 0.012)
-        for z in (low[2] + 0.03, high[2] - 0.03):
-            mesh.box((x - 0.05, y + 0.1, z - 0.03), (x + 0.05, high[1], z + 0.03), METAL, (206, 164, 48) if layers > 1 else CHROME, 0.008)
-        if layers > 1:
-            mesh.box((x - 0.05, high[1] - 0.08, low[2]), (x + 0.05, high[1], high[2]), METAL, (206, 164, 48), 0.008)
-    for layer in range(1, layers) if layers > 1 else ():
-        # Rails along both sides, on which the crew rolls them forward
-        h = y + 0.16 + layer * rise
-        for z in (low[2], high[2] - 0.05):
-            mesh.box((low[0] + 0.04, h - 0.21, z), (high[0] - 0.7, h + 0.21, z + 0.05), METAL, (128, 134, 130), 0.01)
-    for layer in range(layers):
-        for i in range(count):
-            z = low[2] + wide * (i + 0.5)
-            torpedo((low[0], y + 0.16 + (layer + 0.5) * rise, z), long, r, ((92, 104, 76), (70, 92, 78), (112, 116, 104))[(i + layer) % 3] if layers > 1 else tint)
-        for x in stands[::2]:
-            for z in (low[2] + 0.02, high[2] - 0.05):
-                mesh.rod((x, y + 0.16 + (layer + 0.5) * rise - r, z + 0.015), (x, y + 0.16 + (layer + 0.5) * rise + r, z + 0.015), 0.018, METAL, SCARLET, 8)
+def shown(corners, normal, name):
+    """Picture on a screen. corners: from below left on, around it."""
+    u0, v0, u1, v1 = instrument_sheet.window(name)
+    mesh.add("screens", corners, np.tile(normal, (4, 1)), [[0, 1, 2], [0, 2, 3]], WHITE, np.array([(u0, v1), (u1, v1), (u1, v0), (u0, v0)]))
 
 
 def torpedo_doors(x, y0=0.0):
@@ -249,6 +204,10 @@ def console(plan, low, high, side, kind="screens"):
 
     def on(a, h, half_a, half_h, material, tint, out=0.006):
         c = lambda u, v: face.point(a + u * half_a, top + (y1 - top) * (h + v * half_h), p + (q - p) * (h + v * half_h)) + normal * out
+        if material == "screens":
+            corners = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]
+            left = face.way < 0
+            return shown([corners[k] for k in ((1, 0, 3, 2) if left else (0, 1, 2, 3))], normal, tint)
         mesh.add(material, [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], np.tile(normal, (4, 1)), [[0, 1, 2], [0, 2, 3]], tint)
 
     a0, a1 = min(a0, a1), max(a0, a1)
@@ -260,26 +219,23 @@ def console(plan, low, high, side, kind="screens"):
         look = "helm" if kind == "helm" else "round" if (i + round(a0)) % 3 == 0 else "flat"
         rng = np.random.default_rng(len(look))
         spot = lambda u, h: face.point(a + u * half, top + (y1 - top) * h, p + (q - p) * h) + normal * 0.004
-        with fine(f"desk_{look}_{half * 100:.0f}_{deep * 100:.0f}_{(y1 - top) * 100:.0f}", face.point(a, y0, 0), turn):
+        picture = ("waterfall", "graph", "pipes", "list")[(i + round(abs(a0) + abs(p) * 3)) % 4] if look == "flat" else ""
+        with fine(f"desk_{look}{picture}_{half * 100:.0f}_{deep * 100:.0f}_{(y1 - top) * 100:.0f}", face.point(a, y0, 0), turn):
             tall = math.hypot(y1 - top, p - q)
             if look == "helm":
-                gauge(spot(0, 0.55), normal, up, min(0.19, tall * 0.4), 20)
+                gauge(spot(0, 0.55), normal, up, min(0.19, tall * 0.4), 20, "compass" if i else "dial1")
                 for u, h, size, way in ((-0.45, 0.68, 0.075, -70), (-0.45, 0.3, 0.075, 60), (0.45, 0.68, 0.075, 30), (0.45, 0.3, 0.075, -100), (-0.75, 0.5, 0.1, 80), (0.75, 0.5, 0.1, -30)):
                     gauge(spot(u, h), normal, up, min(size, tall * 0.2), way)
             elif look == "round":
                 r = min(half * 0.62, tall * 0.38)
                 c = spot(0, 0.55)
                 drum(c, normal, [(0, r + 0.035), (0.02, r + 0.035), (0.03, r + 0.01), (0.012, r)], CHROME, 48, True)
-                mesh.lathe(c, normal, [(0, r), (0.013, r)], "scope", WHITE, 48, exact=True)
-                for k in (0.33, 0.66):
-                    ring(c + normal * 0.014, normal, r * k, 0.0025, (60, 40, 10), (33, 5))
-                for d in (up, np.cross(up, normal)):
-                    mesh.beam(c + normal * 0.0145 - d * r, c + normal * 0.0145 + d * r, 0.003, 0.001, METAL, (60, 40, 10))
+                disc(c + normal * 0.013, normal, up, r, "round", "screens")
                 for u, h in ((-0.82, 0.8), (-0.82, 0.35), (0.82, 0.8), (0.82, 0.35)):
                     mesh.lathe(spot(u, h), normal, [(0, 0.026), (0.022, 0.022), (0.028, 0.014)], METAL, BLACK, 18)
             else:
                 on(a, 0.56, half * 0.74, 0.36, METAL, CHROME, 0.004)
-                on(a, 0.56, half * 0.66, 0.31, "screen", WHITE, 0.008)
+                on(a, 0.56, half * 0.66, 0.31, "screens", picture, 0.008)
                 for u, h in ((-0.87, 0.8), (-0.87, 0.55), (0.87, 0.8), (0.87, 0.55)):
                     mesh.lathe(spot(u, h), normal, [(0, 0.022), (0.02, 0.019), (0.025, 0.012)], METAL, BLACK, 18)
             for k in range(6):
@@ -293,7 +249,7 @@ def console(plan, low, high, side, kind="screens"):
                         face.box(b - half * 0.06, top, b + half * 0.06, top + 0.018, d - 0.05, d, METAL, ((210, 206, 190), (60, 64, 70), (180, 60, 44), (210, 206, 190))[(k * 7 + r * 3) % 4], 0.0065)
             face.box(a - half + 0.05, y0 + 0.16, a + half - 0.05, top - 0.1, -0.03, -0.004, METAL, shade(body, 0.88), 0.008)
             face.box(a + half - 0.14, y0 + 0.36, a + half - 0.09, y0 + 0.48, -0.01, 0.012, METAL, CHROME, 0.004)
-    face.tube([(a0 + 0.06, top - 0.09, 0.035), (a1 - 0.06, top - 0.09, 0.035)], 0.014, CHROME, sides=8)
+    face.tube([(a0 + 0.06, top - 0.09, -0.01), (a0 + 0.06, top - 0.09, 0.04), (a1 - 0.06, top - 0.09, 0.04), (a1 - 0.06, top - 0.09, -0.01)], 0.014, CHROME, sides=8)
 
 
 def table(plan, low, high, look=WOOD, tint=(220, 180, 142), cloth=None):
@@ -338,6 +294,21 @@ def bunks(plan, low, high, side):
     for i in range(count + 1):
         a = min(max(face.start + i * (face.end - face.start) / count, face.start + 0.03), face.end - 0.03)
         face.box(a - 0.03, y0, a + 0.03, high[1] - 0.05, -deep, 0, METAL, IVORY, 0.01, 0.95)
+    # Ends of the bunks: panels in a frame and a row of hooks
+    for end in around(low, high):
+        if end.axis == face.axis:
+            continue
+        for h0, h1 in ((0.12, 1.02), (1.1, high[1] - y0 - 0.12)):
+            end.box(end.start + 0.1, y0 + h0, end.end - 0.1, y0 + h1, 0, 0.012, WOOD, (206, 170, 134), 0.004)
+            for edge in (end.start + 0.08, end.end - 0.1):
+                end.box(edge, y0 + h0 - 0.02, edge + 0.02, y0 + h1 + 0.02, 0, 0.018, METAL, shade(IVORY, 0.8), 0)
+            for h in (h0 - 0.02, h1):
+                end.box(end.start + 0.08, y0 + h, end.end - 0.08, y0 + h + 0.02, 0, 0.018, METAL, shade(IVORY, 0.8), 0)
+        middle = (end.start + end.end) / 2
+        end.box(middle - 0.3, y0 + 1.62, middle + 0.3, y0 + 1.68, 0.012, 0.03, METAL, CHROME, 0.004)
+        for k in range(4):
+            a = middle - 0.24 + k * 0.16
+            end.tube([(a, y0 + 1.66, 0.03), (a, y0 + 1.64, 0.075), (a, y0 + 1.7, 0.09)], 0.007, CHROME, sides=6)
     for i in range(count):
         a0, a1 = face.start + i * (face.end - face.start) / count + 0.03, face.start + (i + 1) * (face.end - face.start) / count - 0.03
         for k, y in enumerate((0.22, 0.98, 1.7)):
@@ -347,7 +318,7 @@ def bunks(plan, low, high, side):
             face.box(a0 + 0.02, y + 0.05, a1 - 0.02, y + 0.17, -deep + 0.05, -0.05, "cloth", LINEN, 0.045)
             face.box(a0 + 0.015, y + 0.06, a1 - 0.5, y + 0.2, -deep + 0.045, -0.04, "cloth", blanket, 0.05, 0.4)
             face.box(a1 - 0.42, y + 0.15, a1 - 0.06, y + 0.27, -deep + 0.12, -0.16, "cloth", (226, 226, 220), 0.055)
-            face.tube([(a0 + 0.02, y + 0.26, -0.03), (a1 - 0.5, y + 0.26, -0.03)], 0.013, CHROME, sides=8)
+            face.tube([(a0 + 0.03, y + 0.03, -0.024), (a0 + 0.03, y + 0.26, -0.024), (a1 - 0.5, y + 0.26, -0.024), (a1 - 0.5, y + 0.03, -0.024)], 0.013, CHROME, sides=8)
             face.box(a1 - 0.3, y + 0.56, a1 - 0.14, y + 0.62, -deep + 0.03, -deep + 0.12, "lamp_warm" if (i + k) % 2 else METAL, WHITE, 0.01)
             if k < 2 and (i + k) % 2 == 0:
                 # Curtain pushed to one side
@@ -381,7 +352,7 @@ def fine_periscope(x, y, z):
         mesh.box((x - 0.36, y + 1.42, z - 0.12), (x - 0.18, y + 1.62, z + 0.12), METAL, BLACK, 0.03)
         drum((x - 0.34, y + 1.52, z), (-1, 0, 0), [(0, 0.075), (0.06, 0.09), (0.07, 0.06)], (30, 30, 32), 20)
         for s in (-1, 1):
-            mesh.tube([(x, y + 1.24, z + s * 0.22), (x, y + 1.24, z + s * 0.36), (x - 0.1, y + 1.24, z + s * 0.44)], 0.024, METAL, BLACK, 12)
+            mesh.tube([(x, y + 1.24, z + s * 0.22), (x, y + 1.24, z + s * 0.36), (x - 0.1, y + 1.24, z + s * 0.44)], 0.024, METAL, BLACK, 12, caps=True)
 
 
 def reactor(plan, low, high):
@@ -417,7 +388,7 @@ def turbine(plan, low, high):
     wide, tall, long = high[2] - low[2], high[1] - low[1], high[0] - low[0]
     r = min(wide / 2, (tall - 0.35) / 2) - 0.02
     base = y + tall - 2 * r - 0.03
-    plan.solid(low, (high[0], base + r * 0.55, high[2]), METAL, GRAPHITE, 0.03, 0.95)
+    plan.solid(low, (high[0], base + r * 0.55, high[2]), METAL, (104, 114, 110), 0.03, 0.95)
     plan.hidden((low[0], base + r * 0.5, z - r), (high[0], base + r * 1.55, z + r), "round")
     plan.hidden((low[0], base + r * 1.5, z - r * 0.74), (high[0], high[1], z + r * 0.74), "round")
     c = np.array((low[0], base + r, z))
@@ -495,13 +466,20 @@ def exchanger(plan, low, high, tint=(150, 160, 156)):
             p = c + way * long * 0.5 + side * s * r * 0.92
             drum(p, side * s, [(0, 0.07), (0.05, 0.07), (0.05, 0.11), (0.08, 0.11)], BRASS, 20)
             dial(Whole(p - 0.01, p + 0.01, ("+" if s > 0 else "-") + "xyz"[2 - axis]), p[axis] + 0.35, p[1] + 0.0, 0.1, 40, -0.03)
-            mesh.tube([p + way * 0.7, p + way * 0.7 + side * s * 0.09, p + way * 0.7 + side * s * 0.09 - (0, r, 0)], 0.03, METAL, BRASS, 12)
+            mesh.tube([p + way * 0.7, p + way * 0.7 + side * s * 0.09, np.array(((p + way * 0.7 + side * s * 0.09)[0], y, (p + way * 0.7 + side * s * 0.09)[2]))], 0.03, METAL, BRASS, 12)
+            drum(np.array(((p + way * 0.7 + side * s * 0.09)[0], y, (p + way * 0.7 + side * s * 0.09)[2])), (0, 1, 0), [(0, 0.07), (0.015, 0.07), (0.015, 0.03)], BRASS, 16)
 
 
 def steam(plan, points, r=0.32, tint=(190, 184, 168)):
     """Thick wrapped pipe with bends, flanges and straps. points: its corners."""
     points = [np.array(p, dtype=float) for p in points]
-    mesh.tube(points, r, METAL, tint, 22, r * 1.6)
+    # Hot pipes are wrapped in canvas
+    mesh.tube(points, r, "base:lagging" if min(tint) > 160 else METAL, tint, 22, r * 1.6)
+    for end, inner in ((points[0], points[1]), (points[-1], points[-2])):
+        # Collar where the pipe goes into a wall, a ceiling or a machine
+        way = (inner - end) / np.linalg.norm(inner - end)
+        start = 0.15 if abs(way[1]) > 0.9 and end[1] > inner[1] else 0
+        mesh.lathe(end + way * start, way, [(0, r), (0, r * 1.45), (0.035, r * 1.45), (0.035, r * 1.12), (0.09, r * 1.12), (0.09, r)], METAL, STEEL, 24, caps=False, exact=True)
     for p, q in zip(points, points[1:]):
         way = (q - p) / np.linalg.norm(q - p)
         long = float(np.linalg.norm(q - p))
@@ -563,7 +541,10 @@ def pump(plan, low, high, tint=SEA):
     drum(c, way, [(0.03 * long, r * 0.5), (0.05 * long, r * 0.84), (0.5 * long, r * 0.84), (0.53 * long, r * 0.6), (0.56 * long, r * 0.3), (0.6 * long, r * 0.3)], tint, 40)
     drum(c, way, [(0.6 * long, r * 0.4), (0.62 * long, r * 0.94), (0.68 * long, r), (0.82 * long, r), (0.88 * long, r * 0.8), (0.92 * long, r * 0.5), (0.99 * long, r * 0.5)], SCARLET, 40)
     top = c + way * 0.74 * long
-    mesh.rod(top, (top[0], high[1], top[2]), r * 0.3, METAL, CHROME, 24)
+    roof = roof_above(plan, (top[0], high[1], top[2]))
+    mesh.rod(top, (top[0], roof, top[2]), r * 0.3, METAL, CHROME, 24, False)
+    drum((top[0], roof, top[2]), (0, -1, 0), [(0, r * 0.46), (0.03, r * 0.46), (0.03, r * 0.3)], CHROME, 24)
+    plan.hidden((top[0] - r * 0.26, high[1], top[2] - r * 0.26), (top[0] + r * 0.26, roof, top[2] + r * 0.26), "canopy")
     side, up = np.eye(3)[2 - axis], np.array((0, 1.0, 0))
     with fine(f"pump_{round(long * 20)}_{round(r * 20)}_{tint[0]}", c + way * long / 2, 0 if axis == 0 else 90):
         # Cooling ribs around the motor, open at the feet and below the box of the cables
@@ -581,12 +562,22 @@ def pump(plan, low, high, tint=SEA):
             bolts(c + way * (a * long + (0.035 if a < 0.2 else 0)), way * (1 if a < 0.2 else -1), r * 0.9, 12, 0.014)
         # Hood of the fan with its slots
         end = c + way * 0.03 * long
-        for k in range(3):
-            ring(end - way * 0.004, way, r * (0.16 + 0.13 * k), 0.008, BLACK, (33, 5))
+        drum(end - way * 0.003, way, [(0, r * 0.47), (0.003, r * 0.47)], (18, 19, 21), 32, True)
+        for k in range(5):
+            ring(end - way * 0.005, way, r * (0.1 + 0.09 * k), 0.006, tint, (33, 5))
+        for k in range(6):
+            d = side * math.cos(k * math.pi / 6) + up * math.sin(k * math.pi / 6)
+            mesh.beam(end - way * 0.008 - d * r * 0.47, end - way * 0.008 + d * r * 0.47, 0.012, 0.01, METAL, shade(tint, 1.1))
+        # Eye to lift it by, and the plate of its maker
+        ring(c + way * 0.18 * long + up * r * 1.02, side, r * 0.09, 0.012, STEEL, (17, 6))
+        plate = c + way * 0.4 * long + (side * 0.8 + up * 0.6) * r * 0.945
+        mesh.beam(plate - way * 0.08, plate + way * 0.08, 0.09, 0.006, METAL, CHROME)
         # Box where the cable comes in, and the cable
         box = c + way * 0.3 * long + up * r * 0.9
         mesh.box(box - way * 0.17 - side * 0.13, box + way * 0.17 + side * 0.13 + up * 0.14, METAL, GRAPHITE, 0.015)
-        mesh.tube([box + side * 0.12 + up * 0.07, box + side * r * 0.75 - up * 0.1, box + side * r * 1.04 - up * r * 0.9, box + side * r * 1.04 - up * r * 1.85], 0.022, METAL, BLACK, 10)
+        bent = [c + way * 0.3 * long + (side * math.cos(t) + up * math.sin(t)) * r * 0.99 for t in np.radians((62, 40, 18, -4, -26, -44))]
+        mesh.tube([box + side * 0.1 + up * 0.07, box + side * r * 0.38 + up * 0.05, *bent, np.array((bent[-1][0], y + 0.2, bent[-1][2]))], 0.02, METAL, (52, 54, 58), 9)
+        drum(np.array((bent[-1][0], y + 0.24, bent[-1][2])), up, [(0, 0.05), (0.012, 0.05), (0.012, 0.034), (0.05, 0.03), (0.055, 0.02)], CHROME, 16)
         # Coupling behind a yellow guard
         drum(c + way * 0.53 * long, way, [(0, r * 0.34), (0.07 * long, r * 0.34)], (214, 172, 48), 28)
         # Housing of the pump: bolted halves, flanges, drain, manometer
@@ -654,7 +645,7 @@ def galley(plan, low, high, side):
                 drum(face.point(a + (k - 1) * 0.12, y1 - 0.12, -0.004), face.normal, [(0, 0.022), (0.03, 0.018)], BLACK, 14)
         elif i == count - 1:
             face.box(a - half * 0.7, y1 + 0.001, a + half * 0.7, y1 + 0.006, -deep + 0.1, -0.1, METAL, GRAPHITE, 0)
-            mesh.tube([face.point(a, y1, -deep + 0.07), face.point(a, y1 + 0.17, -deep + 0.07), face.point(a, y1 + 0.17, -deep + 0.25)], 0.014, METAL, CHROME, 10)
+            mesh.tube([face.point(a, y1, -deep + 0.07), face.point(a, y1 + 0.17, -deep + 0.07), face.point(a, y1 + 0.17, -deep + 0.25), face.point(a, y1 + 0.13, -deep + 0.25)], 0.014, METAL, CHROME, 10, caps=True)
 
 
 def bed(plan, low, high):
@@ -789,13 +780,15 @@ def diesel(plan, low, high, yaw=0, ceiling=TOP):
                 block(a - 0.19, 1.36, s * 1.2, a + 0.19, 1.86, s * 1.26, shade(ENGINE, 0.78), 0.03)
                 drum(at(a, 1.2, s * 1.2), (0, 1, 0), [(0, 0.07), (0.2, 0.07), (0.22, 0.045), (0.3, 0.045)], (170, 174, 172), 14)
                 mesh.tube([at(a, 1.5, s * 1.2), at(a, 1.62, s * 1.33), at(a + 0.02, 2.0, s * 1.33), at(a + 0.02, 2.17, s * 1.2), at(a, 2.18, s * 0.98)], 0.013, METAL, CHROME, 8)
+                drum(at(a, 1.545, s * 1.25), at(0, 0.68, s * 0.73) - at(0, 0, 0), [(0, 0.03), (0.03, 0.03), (0.045, 0.02)], BRASS, 12)
                 # Exhaust elbow into the trunk
                 mesh.tube([at(a, 1.98, s * 0.56), at(a, 2.3, s * 0.5), at(a, 2.36, s * 0.2)], 0.078, METAL, (168, 160, 146), 14)
                 drum(at(a, 2.1, s * 0.545), (0, 1, 0), [(0, 0.11), (0.035, 0.11)], STEEL, 16)
             for up, out, r, tint in ((1.17, 1.3, 0.028, SCARLET), (1.27, 1.29, 0.02, BRASS), (0.42, 1.2, 0.045, (74, 110, 150)), (0.42, 1.32, 0.03, CHROME)):
-                mesh.rod(at(-half + 0.35, up, s * out), at(split - 0.05, up, s * out), r, METAL, tint, 14)
+                # Both ends turn into the engine
+                mesh.tube([at(-half + 0.35, up, s * 1.0), at(-half + 0.35, up, s * out), at(split - 0.05, up, s * out), at(split - 0.05, up, s * 1.0)], r, METAL, tint, 14)
             # Rail one can hold on to and the step along the engine
-            mesh.rod(at(-half + 0.1, 0.36, s * (w - 0.06)), at(half - 0.1, 0.36, s * (w - 0.06)), 0.022, METAL, (214, 172, 48), 10)
+            mesh.tube([at(-half + 0.1, 0.02, s * (w - 0.06)), at(-half + 0.1, 0.36, s * (w - 0.06)), at(half - 0.1, 0.36, s * (w - 0.06)), at(half - 0.1, 0.02, s * (w - 0.06))], 0.022, METAL, (214, 172, 48), 10)
             # Oil filters at the front
             for k in range(2):
                 drum(at(-half + 0.28 + k * 0.0, 0.4 + k * 0.72, s * 1.2), (0, 1, 0), [(0, 0.06), (0.03, 0.1), (0.5, 0.1), (0.52, 0.12), (0.57, 0.12), (0.6, 0.05)], (182, 60, 44) if k else (196, 190, 172), 20)
@@ -833,12 +826,21 @@ def diesel(plan, low, high, yaw=0, ceiling=TOP):
             block(split + 0.85, 1.05, s * 1.05, split + 1.5, 1.62, s * 1.24, GRAPHITE, 0.03)
             for k in range(4):
                 a = split + 0.95 + k * 0.15
-                mesh.tube([at(a, 1.62, s * 1.17), at(a, 2.3, s * 1.2), at(a, 2.55, s * 1.12), at(a, 2.93, s * 1.12)], 0.03, METAL, BLACK, 12)
+                mesh.tube([at(a, 1.62, s * 1.17), at(a, 2.3, s * 1.2), at(a, 2.55, s * 1.12), at(a, 3.2, s * 1.12)], 0.03, METAL, BLACK, 12)
 
 
 # ---------- Walls full of instruments ----------
 
-CREAM, PALE = (206, 184, 122), (160, 174, 168)
+CREAM, PALE = (204, 192, 156), (160, 174, 168)
+
+
+def roof_above(plan, point):
+    """Height of the ceiling above a place."""
+    for h in np.arange(point[1] + 0.06, point[1] + 4, 0.05):
+        for low, high, *_ in plan.boxes:
+            if low[0] < point[0] < high[0] and low[2] < point[2] < high[2] and low[1] < h < high[1]:
+                return float(low[1])
+    return point[1] + 0.8
 
 
 def panels(plan, low, high, side, tint=PALE):
@@ -857,25 +859,36 @@ def panels(plan, low, high, side, tint=PALE):
         kind = (i * 2 + round(abs(a0))) % 3
         with fine(f"panel_{kind}_{tint[0]}", face.point(a, y, 0), turn):
             instruments(face, a, y, tall, 0.38, kind, tint)
+    # Duct above the row that takes up the cables, with one shaft through the ceiling
+    top, back = high[1] + 0.2, -min(deep, 0.42) + 0.06
+    roof = roof_above(plan, face.point((a0 + a1) / 2, high[1], -0.2))
+    grey = shade(tint, 0.86)
+    face.box(a0 + 0.02, top, a1 - 0.02, top + 0.16, back, -0.09, METAL, grey, 0.008, 0.95)
+    for i in range(count + 1):
+        a = min(max(a0 + i * wide, a0 + 0.05), a1 - 0.05)
+        face.box(a - 0.03, top - 0.008, a + 0.03, top + 0.168, back - 0.008, -0.082, METAL, shade(grey, 0.85), 0)
+        if roof - top > 0.2:
+            face.box(a - 0.012, top + 0.16, a + 0.012, roof, -0.2, -0.176, METAL, STEEL, 0)
+    face.box(a1 - 0.42, top + 0.15, a1 - 0.12, roof, back + 0.02, -0.11, METAL, grey, 0.008)
+    face.box(a1 - 0.46, roof - 0.03, a1 - 0.08, roof, back - 0.02, -0.07, METAL, shade(grey, 0.85), 0)
+    ends = face.point(a0, top - 0.02, back - 0.02), face.point(a1, roof, -0.07)
+    plan.hidden(np.minimum(*ends), np.maximum(*ends), "canopy")
 
 
 def dial(face, a, y, r, turn, out=-0.02):
     gauge(face.point(a, y, out), face.normal, np.array((0, 1.0, 0)), r, turn)
 
 
-def gauge(c, normal, up, r, turn):
-    """Round instrument with a dark rim, marks and a red hand."""
+def gauge(c, normal, up, r, turn, face=None):
+    """Round instrument with a dark rim, a scale with numbers and a red hand. face: name of its picture, see instrument_sheet."""
     sides = 32 if r < 0.1 else 48
     drum(c, normal, [(0, r + 0.014), (0.022, r + 0.014), (0.026, r), (0.012, r)], (44, 46, 48), sides, True)
-    drum(c, normal, [(0, r), (0.014, r)], (232, 230, 216), sides, True)
+    face = face or f"dial{round(abs(turn) + r * 1000) % len(instrument_sheet.DIALS)}"
+    disc(c + normal * 0.014, normal, up, r, face)
     right = np.cross(up, normal)
-    for k in range(7 if r < 0.1 else 13):
-        b = math.radians(-120 + k * (40 if r < 0.1 else 20))
-        d = up * math.cos(b) + right * math.sin(b)
-        mesh.beam(c + normal * 0.0155 + d * r * 0.76, c + normal * 0.0155 + d * r * 0.92, r * 0.05, 0.001, METAL, BLACK)
     b = math.radians(turn)
     d = up * math.cos(b) + right * math.sin(b)
-    mesh.beam(c + normal * 0.018 - d * r * 0.2, c + normal * 0.018 + d * r * 0.8, r * 0.05, 0.002, METAL, SCARLET)
+    mesh.beam(c + normal * 0.018 - d * r * 0.2, c + normal * 0.018 + d * r * 0.8, r * 0.05, 0.002, METAL, SCARLET if face != "compass" else IVORY)
     mesh.lathe(c + normal * 0.014, normal, [(0, r * 0.13), (0.008, r * 0.13)], METAL, BLACK, 12, exact=True)
 
 
@@ -924,7 +937,8 @@ def instruments(face, a, y, tall, half, kind, tint):
         plate(a - half, y + 0.88, a + half, y + 1.12, shade(tint, 0.9))
         switches(y + 0.94, 2, 9)
         plate(a - half, y + 1.15, a + half * 0.1, y + 1.62, GRAPHITE)
-        face.box(a - half * 0.9, y + 1.21, a, y + 1.57, -0.02, -0.012, "screen", WHITE, 0)
+        ends = (a - half * 0.9, a)[::face.way]
+        shown([face.point(x, h, -0.012) for x, h in ((ends[0], y + 1.21), (ends[1], y + 1.21), (ends[1], y + 1.57), (ends[0], y + 1.57))], face.normal, "list" if tint == CREAM else "graph")
         plate(a + half * 0.14, y + 1.15, a + half, y + 1.62, skip)
         for k in range(2):
             dial(face, a + half * 0.57, y + 1.27 + k * 0.22, 0.085, 40 - 90 * k)
@@ -949,4 +963,6 @@ def instruments(face, a, y, tall, half, kind, tint):
                 dial(face, a + half * (0.28 + 0.42 * k), y + 1.66 + r * 0.17, 0.058, -100 + 40 * (r * 2 + k))
     for k in range(4):
         x = a + (k - 1.5) * 0.09
-        face.tube([(x, y + tall - 0.04, -0.18), (x, y + tall + 0.3, -0.2), (x, y + tall + 0.62, -0.24)], 0.02, (BLACK, GRAPHITE, (120, 118, 108), BLACK)[k], sides=10)
+        face.tube([(x, y + tall - 0.04, -0.17), (x + (k - 1.5) * 0.02, y + tall + 0.1, -0.18), (x + (k - 1.5) * 0.04, y + tall + 0.23, -0.2)], 0.02, (BLACK, GRAPHITE, (120, 118, 108), BLACK)[k], sides=10)
+        for p, up in ((face.point(x, y + tall, -0.17), 1), (face.point(x + (k - 1.5) * 0.04, y + tall + 0.2, -0.195), -1)):
+            drum(p, (0, up, 0), [(0, 0.034), (0.018, 0.034), (0.018, 0.028), (0.04, 0.026), (0.044, 0.02)], CHROME, 14)

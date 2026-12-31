@@ -1,0 +1,10 @@
+{
+  "id": "base:bright",
+  "surface": "metal",
+  "albedo": "assets/textures/bright_albedo.jpg",
+  "normal": "assets/textures/bright_normal.jpg",
+  "orm": "assets/textures/bright_orm.jpg",
+  "stain": 1,
+  "grain": 0,
+  "meters": 1.1
+}

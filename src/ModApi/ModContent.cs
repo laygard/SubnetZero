@@ -233,6 +233,9 @@ public sealed record MaterialInfo
     /// <summary>How much the colors of a map model turn the color of the picture, 0 to 1. They always change its brightness.</summary>
     public float Stain { get; init; } = 1;
 
+    /// <summary>Fine roughness right in front of the eyes, 0 for smooth paint and polished metal.</summary>
+    public float Grain { get; init; } = 1;
+
     public float Roughness { get; init; } = 0.9f;
     public float Metallic { get; init; }
 
