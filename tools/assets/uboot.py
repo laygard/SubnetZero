@@ -499,7 +499,7 @@ def marks():
 
 def light(path):
     """Writes the light of the map into its file, where map_plan.save keeps it."""
-    values = {"skyLight": 0.45, "indoors": True, "hasWeather": False, "sunEnergy": 0, "ambient": 1.25, "zenithColor": "#1c2a38", "horizonColor": "#2a3642", "clouds": 1,
+    values = {"skyLight": 0.45, "indoors": True, "redAlert": True, "hasWeather": False, "sunEnergy": 0, "ambient": 1.25, "zenithColor": "#1c2a38", "horizonColor": "#2a3642", "clouds": 1,
               "hazeColor": "#5a6a80", "haze": 0.6, "night": {"autoLamps": False, "ambient": 0.6, "stars": 0}, "lamps": plan.lights.lamps}
     with open(path, encoding="utf-8") as file:
         text = file.read()

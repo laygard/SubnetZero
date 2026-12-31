@@ -196,6 +196,7 @@ public sealed partial class WorldView : Node3D
         m_Glass = null;
         ClearField();
         m_Swinging.Clear();
+        ForgetAlert();
         m_Map.QueueFree();
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);

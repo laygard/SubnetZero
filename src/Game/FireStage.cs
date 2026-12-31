@@ -68,6 +68,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         m_Camera.RotationDegrees = new Vector3(0, numbers[3], 0);
         m_World.SetNight(Value("--night") is not null);
         m_World.SetWeather((Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
+        m_World.ShowAlert(Value("--alert") is not null, 1);
         // With "--flash 3" the third lightning stands in the sky.
         m_World.WorldSeconds = Value("--flash") is string number ? StormPlan.Of(int.Parse(number, System.Globalization.CultureInfo.InvariantCulture)).Second + 0.03 : 0;
         RenderingServer.RenderLoopEnabled = false;

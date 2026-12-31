@@ -29,6 +29,7 @@ public sealed partial class WaterSounds : Node
     private double m_NextChoke;
     private float m_LeastAir = 1;
     private WaterPhase m_Phase;
+    private bool m_Alert;
 
     public static IEnumerable<string> Files => [Siren, Below, Gasp, .. m_Strokes, .. m_Chokes];
 
@@ -92,6 +93,21 @@ public sealed partial class WaterSounds : Node
             m_NextStroke = StrokeSeconds;
             Play(m_Own, assets.AnyOf(m_Strokes));
         }
+    }
+
+    /// <summary>The siren of a map whose lamps turn red. Sounds once, afterwards one has to hear steps again.</summary>
+    public void SoundAlert(ModAssets assets, bool on)
+    {
+        if (on && !m_Alert)
+        {
+            Play(m_Siren, assets.Sound(Siren));
+        }
+        else if (!on && m_Alert)
+        {
+            m_Siren.Stop();
+        }
+
+        m_Alert = on;
     }
 
     private static void Play(AudioStreamPlayer player, AudioStream? sound)
