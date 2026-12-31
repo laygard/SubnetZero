@@ -70,8 +70,11 @@ public sealed partial class PlayerFigure : Node3D
     private AnimationPlayer? m_Upper;
     private AimModifier? m_Aim;
     private BlowModifier? m_Blow;
+    private FigureLife? m_Life;
     private FigureHold? m_Hold;
     private List<StandardMaterial3D> m_TeamMaterials = [];
+    private List<ShaderMaterial> m_TeamCloth = [];
+    private Color m_TeamColor = Colors.Transparent;
     private Cosmetics? m_Cosmetics;
     private int m_Weapon = -1;
     private Vector3 m_LastPosition;
@@ -131,6 +134,12 @@ public sealed partial class PlayerFigure : Node3D
         }
     }
 
+    /// <summary>The weapon jumps back into the shoulder.</summary>
+    public void ShowShot(Weapon weapon) => m_Life?.Shoot(weapon.Class is WeaponClass.Sniper or WeaponClass.Shotgun ? 1 : weapon.Slot == 2 ? 0.8f : 0.6f);
+
+    /// <summary>The place on the ground below a point. Without it the feet do not know of stairs.</summary>
+    public Func<Vector3, Vector3>? GroundBelow { get; set; }
+
     /// <summary>The body jerks for a moment.</summary>
     public void ShowHurt() => m_Flinch = 1;
 
@@ -167,6 +176,7 @@ public sealed partial class PlayerFigure : Node3D
 
         ShowDisguise(disguise);
         Vector3 position = WorldView.ToGodot(player.Position);
+        bool landed = false;
         if (Lives && Ground is not null)
         {
             (bool step, float fall) = m_Steps.Move(WorldView.ToCore(m_LastPosition), WorldView.ToCore(position), player.Crouching, delta, Ground(position));
@@ -176,6 +186,8 @@ public sealed partial class PlayerFigure : Node3D
             }
             else if (fall > 0)
             {
+                m_Life?.Land(fall);
+                landed = true;
                 Landed?.Invoke(this, fall);
             }
         }
@@ -201,6 +213,8 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         UpdateVelocity(position, delta);
+        // The average still falls for a moment, but the feet stand already.
+        m_Velocity.Y = landed ? 0 : m_Velocity.Y;
         m_LastPosition = position;
         if (m_Weapon != player.Weapon && player.Weapon < weapons.All.Count)
         {
@@ -230,9 +244,18 @@ public sealed partial class PlayerFigure : Node3D
 
         // Golden ratio steps give well distinguishable colors for any number of players.
         Color color = player.Team != 0 ? WorldView.TeamColor(player.Team) : Color.FromHsv(player.PlayerId * 0.618f % 1f, 0.55f, 0.8f);
+        color = player.Protected ? color.Lerp(Colors.White, 0.6f) : color;
         foreach (StandardMaterial3D material in m_TeamMaterials)
         {
-            material.AlbedoColor = player.Protected ? color.Lerp(Colors.White, 0.6f) : color;
+            material.AlbedoColor = color;
+        }
+
+        if (color != m_TeamColor)
+        {
+            m_TeamColor = color;
+            // Cloth is never as bright as paint.
+            Color dyed = color.Lerp(Colors.Gray, 0.15f).Darkened(0.12f);
+            m_TeamCloth.ForEach(material => material.SetShaderParameter(FigureSurface.Tint, dyed));
         }
 
         float height = disguise?.Size.Y ?? (player.Crouching ? PlayerState.CrouchingHeight : PlayerState.StandingHeight);
@@ -348,7 +371,7 @@ public sealed partial class PlayerFigure : Node3D
         m_Model?.QueueFree();
         m_Placeholder?.QueueFree();
         m_Stains.Clear();
-        (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Blow, m_Hold) = (null, null, null, null, null, null, null);
+        (m_Model, m_Placeholder, m_Legs, m_Upper, m_Aim, m_Life, m_Blow, m_Hold) = (null, null, null, null, null, null, null, null);
         IReadOnlyList<CharacterInfo> characters = m_Assets.Content.Characters;
         CharacterInfo? character = cosmetics.Character < characters.Count ? characters[cosmetics.Character] : characters.FirstOrDefault();
         m_Model = m_Assets.CreateModel(character?.LookOf(playerId).Model, SplitAnimations);
@@ -362,15 +385,24 @@ public sealed partial class PlayerFigure : Node3D
         // Leaning into the weapon brings the head forward. A step back puts it into the zone where the server counts hits.
         m_Model.Position = new Vector3(0, 0, LeanBack);
         m_Assets.ApplySkin(m_Model, SkinFor(m_Assets.Content, cosmetics, character!.Id));
-        m_TeamMaterials = ModAssets.OwnMaterials(m_Model, character.TeamMaterials);
+        m_TeamCloth = m_Assets.DressFigure(m_Model, character.TeamMaterials, stands: true);
+        m_TeamColor = Colors.Transparent;
+        // Whatever is no cloth
+        m_TeamMaterials = ModAssets.OwnMaterials(m_Model, [.. character.TeamMaterials.Where(name => m_TeamCloth.All(cloth => cloth.ResourceName != name))]);
         m_Upper = m_Model.FindChild(UpperPlayer, true, false) as AnimationPlayer;
         m_Legs = ModAssets.FindAll<AnimationPlayer>(m_Model).FirstOrDefault(player => player != m_Upper);
         m_Aim = new AimModifier();
         skeleton.AddChild(m_Aim);
+        if (m_Role != FigureRole.Legs)
+        {
+            m_Life = new FigureLife();
+            skeleton.AddChild(m_Life);
+        }
+
         m_Blow = new BlowModifier();
         skeleton.AddChild(m_Blow);
         // Last, because the hands have to find the weapon wherever the others have moved it.
-        m_Hold = new FigureHold { Blow = m_Blow };
+        m_Hold = new FigureHold { Blow = m_Blow, Life = m_Life };
         skeleton.AddChild(m_Hold);
         int bone = skeleton.FindBone("weapon");
         if (bone < 0)
@@ -484,9 +516,15 @@ public sealed partial class PlayerFigure : Node3D
         }
 
         m_LegTurn = Mathf.Lerp(m_LegTurn, wantedTurn, 1 - Mathf.Exp(-10 * delta));
+        if (m_Life is not null)
+        {
+            m_Life.GroundBelow = GroundBelow;
+            m_Life.Follow(this, player.Yaw, m_Velocity, m_ClipSpeeds.ContainsKey(clip), clip == "jump", delta);
+        }
+
         if (m_Aim is not null)
         {
-            m_Aim.LegTurn = m_LegTurn;
+            m_Aim.LegTurn = m_LegTurn + (m_Life?.FeetTurn ?? 0);
         }
 
         float rate = m_ClipSpeeds.TryGetValue(clip, out float natural) ? Mathf.Clamp(speed / natural, 0.5f, 2.2f) * direction : 1;
@@ -560,6 +598,11 @@ public sealed partial class PlayerFigure : Node3D
         if (m_Aim is not null)
         {
             m_Aim.Active = false;
+        }
+
+        if (m_Life is not null)
+        {
+            m_Life.Active = false;
         }
 
         if (m_Hold is not null)

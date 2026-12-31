@@ -37,6 +37,8 @@ internal static class DyedCloth
 
     private static Shader? m_Shader;
 
+    public static bool Is(ShaderMaterial material) => m_Shader is not null && material.Shader == m_Shader;
+
     public static ShaderMaterial Create(StandardMaterial3D original, MaterialInfo info)
     {
         var material = new ShaderMaterial { ResourceName = original.ResourceName, Shader = m_Shader ??= ShaderPrograms.Get(Code) };

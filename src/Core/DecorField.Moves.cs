@@ -408,10 +408,19 @@ public sealed partial class DecorField
 
     private TumblePath Fall(int index, GameMap map, Vector3 velocity, Vector3 spin, float flood)
     {
+        TumblePath path = Fall(index, map, velocity, spin, flood, 1.4f);
+        // From a high terrace it comes further than usual, to walls nobody has looked for.
+        return path.Farthest > ReachOf(m_Pieces[index], velocity, 1.4f) - m_Pieces[index].Radius ? Fall(index, map, velocity, spin, flood, 5) : path;
+    }
+
+    private static float ReachOf(DecorPiece piece, Vector3 velocity, float seconds) => piece.Radius + SearchMeters + (new Vector2(velocity.X, velocity.Z).Length() * seconds);
+
+    private TumblePath Fall(int index, GameMap map, Vector3 velocity, Vector3 spin, float flood, float seconds)
+    {
         DecorPiece piece = m_Pieces[index];
         TumbleShape shape = piece.Type.TumbleShape;
         Vector3 center = piece.Center;
-        float reach = piece.Radius + SearchMeters + (new Vector2(velocity.X, velocity.Z).Length() * 1.4f), high = piece.Radius + 0.5f + MathF.Max(0, velocity.Y * velocity.Y / (2 * Tumble.Gravity));
+        float reach = ReachOf(piece, velocity, seconds), high = piece.Radius + 0.5f + MathF.Max(0, velocity.Y * velocity.Y / (2 * Tumble.Gravity));
         var around = new Aabb(center - new Vector3(reach, float.PositiveInfinity, reach), center + new Vector3(reach, high, reach));
         List<TumbleObstacle> solid = [];
         foreach (MapBox box in map.Boxes)
