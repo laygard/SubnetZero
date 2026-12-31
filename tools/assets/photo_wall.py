@@ -12,6 +12,9 @@ import bpy
 import numpy
 from mathutils import Matrix
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from photo_things import close  # noqa: E402
+
 # Name in the game: (model, its parts, triangles, size of the pictures, scale, lies on its back and has to be put up)
 THINGS = {
     "aircon": ("exterior_aircon_unit", ("exterior_aircon_unit",), 4200, 512, 1.0, False),
@@ -26,27 +29,6 @@ THINGS = {
     "mirror": ("ornate_mirror_01", None, 2600, 512, 1.3, False),
     "darts": ("dartboard", None, 1200, 512, 1.0, False),
 }
-
-
-def close(made):
-    """No see-through grilles and panes: what is behind them becomes a dark color in the picture. It is cheaper, and in shadow the game draws see-through things too dark."""
-    shader = made.node_tree.nodes.get("Principled BSDF")
-    links = shader.inputs["Alpha"].links
-    if not links:
-        return
-    entry = links[0].from_node
-    while entry.type != "TEX_IMAGE":
-        entry = next(put for put in entry.inputs if put.links).links[0].from_node
-    pixels = numpy.array(entry.image.pixels[:]).reshape(-1, 4)
-    share = pixels[:, 3:] if entry.image.channels == 4 else pixels[:, :1]
-    pixels[:, :3] = pixels[:, :3] * share + 0.045 * (1 - share)
-    pixels[:, 3] = 1
-    solid = bpy.data.images.new(f"{made.name}_solid", *entry.image.size)
-    solid.pixels = pixels.ravel()
-    solid.pack()
-    made.node_tree.links.remove(links[0])
-    shader.inputs["Alpha"].default_value = 1
-    shader.inputs["Base Color"].links[0].from_node.image = solid
 
 
 def thing(source, name, original, parts, triangles, size, scale, lies):
