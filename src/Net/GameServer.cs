@@ -723,7 +723,7 @@ public sealed partial class GameServer : IDisposable
 
     /// <summary>Building the world for the first time can stop a slow computer for several seconds.</summary>
     private static double TimeoutOf(Session session) =>
-        Stopwatch.GetElapsedTime(session.Joined).TotalSeconds < Protocol.StartSeconds ? Protocol.StartSeconds : SessionTimeoutSeconds;
+        Math.Max(Protocol.PatienceForTests, Stopwatch.GetElapsedTime(session.Joined).TotalSeconds < Protocol.StartSeconds ? Protocol.StartSeconds : SessionTimeoutSeconds);
 
     private void Equip(Session session)
     {

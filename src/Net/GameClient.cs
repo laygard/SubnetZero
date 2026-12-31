@@ -303,7 +303,7 @@ public sealed partial class GameClient : IDisposable
         }
         else if (Status != ClientStatus.Disconnected)
         {
-            double timeout = Now - m_Joined < Protocol.StartSeconds ? Protocol.StartSeconds : ConnectionTimeoutSeconds;
+            double timeout = Math.Max(Protocol.PatienceForTests, Now - m_Joined < Protocol.StartSeconds ? Protocol.StartSeconds : ConnectionTimeoutSeconds);
             if (Now - m_LastHeard > timeout)
             {
                 Disconnect(DisconnectReason.ConnectionLost);

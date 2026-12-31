@@ -46,6 +46,9 @@ public static class Protocol
     /// <summary>How long after joining a connection may be silent. Later the limit is much lower.</summary>
     internal const double StartSeconds = 40;
 
+    /// <summary>For tests that draw without a graphics card: a connection may at least be silent for this long, because one picture can take many seconds.</summary>
+    public static double PatienceForTests { get; set; }
+
     public const int DefaultGamePort = 47771;
     public const int DiscoveryPort = 47770;
 
