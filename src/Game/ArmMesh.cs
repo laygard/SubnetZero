@@ -27,6 +27,21 @@ public sealed class ArmMesh
     private const float RingMeters = 0.018f;
     private const int Sectors = 12;
 
+    /// <summary>
+    /// How thick a sleeve is at most, along the way from the wrist: the jackets of the figures are wide, and so close to the eyes they would look like
+    /// sausages.
+    /// </summary>
+    private static readonly (float Along, float Radius)[] m_Slim = [(0, 0.03f), (0.03f, 0.0315f), (0.06f, 0.034f), (0.1f, 0.0385f), (0.15f, 0.043f), (0.2f, 0.0465f), (0.27f, 0.0495f), (0.33f, 0.0505f)];
+
+    /// <summary>What is left of the height of a fold in a sleeve that got thinner. The light still shows all of it.</summary>
+    private const float Folds = 0.55f;
+
+    /// <summary>The turned in end of a sleeve disappears below the glove.</summary>
+    private const float Hem = 0.85f;
+
+    /// <summary>A glove ends this far inside of the sleeve, so that it never comes through the cloth.</summary>
+    private const float Inside = 0.03f;
+
     /// <summary>The same for every copy of a model. Forgotten together with the model.</summary>
     private static readonly ConditionalWeakTable<Mesh, ArmMesh> m_Known = [];
 
@@ -101,6 +116,7 @@ public sealed class ArmMesh
             return null;
         }
 
+        surfaces[sleeve] = Slimmed(surfaces[sleeve]);
         List<Point> cloth = surfaces[sleeve];
         float cut = EdgeOf(cloth) - Safe, start = cloth.Min(Along) + Cuff;
         if (cut - start < LeastSleeve || cut < m_Elbow * 0.6f)
@@ -118,6 +134,12 @@ public sealed class ArmMesh
         for (int i = 0; i < surfaces.Length; i++)
         {
             List<Point> points = surfaces[i];
+            if (i != sleeve && points.Count > 0)
+            {
+                float hidden = cloth.Min(Along) + Inside;
+                points = points.Min(Along) < hidden - 0.05f && points.Max(Along) > hidden ? Clip(points, hidden, below: true) : points;
+            }
+
             if (points.Count > 0 && points.Max(Along) > cut)
             {
                 points = Clip(points, cut, below: true);
@@ -149,6 +171,38 @@ public sealed class ArmMesh
         }
 
         return result;
+    }
+
+    private List<Point> Slimmed(List<Point> cloth)
+    {
+        float low = cloth.Min(Along), high = cloth.Max(Along);
+        int count = Mathf.CeilToInt((high - low) / RingStep) + 1;
+        var rings = new (Vector2 Middle, float Radius, float Share)[count];
+        for (int i = 0; i < count; i++)
+        {
+            float along = low + (i * RingStep);
+            Vector2[] ring = [.. cloth.Where(point => Mathf.Abs(Along(point) - along) < RingMeters).Select(point => Flat(point.Place))];
+            Vector2 middle = Middle(ring);
+            // The hem is turned to the inside, only the outer cloth counts.
+            float radius = ring.GroupBy(point => Mathf.FloorToInt((point - middle).Angle() / Mathf.Tau * Sectors)).Select(sector => sector.Max(point => (point - middle).Length())).DefaultIfEmpty(0).Average();
+            int next = Math.Clamp(Array.FindIndex(m_Slim, entry => entry.Along > along), 1, m_Slim.Length - 1);
+            float most = Mathf.Lerp(m_Slim[next - 1].Radius, m_Slim[next].Radius, Mathf.Clamp((along - m_Slim[next - 1].Along) / (m_Slim[next].Along - m_Slim[next - 1].Along), 0, 1));
+            rings[i] = (middle, radius, radius <= most ? 1 : most / radius);
+        }
+
+        // An arm in its own skin is never too thick.
+        return rings.All(ring => ring.Share > 0.97f) ? cloth : [.. cloth.Select(point =>
+        {
+            float place = Mathf.Clamp((Along(point) - low) / RingStep, 0, count - 1);
+            int i = Math.Min((int)place, count - 1), k = Math.Min(i + 1, count - 1);
+            Vector2 middle = rings[i].Middle.Lerp(rings[k].Middle, place - i), flat = Flat(point.Place);
+            float share = Mathf.Lerp(rings[i].Share, rings[k].Share, place - i), radius = Mathf.Lerp(rings[i].Radius, rings[k].Radius, place - i), far = (flat - middle).Length();
+            bool hem = far < radius * 0.8f && Along(point) < low + Inside;
+            far = hem ? far * Hem : Mathf.Lerp(far, radius + ((far - radius) * Folds), Mathf.Clamp((1 - share) * 10, 0, 1));
+            // The cloth gets as close to the bone as the ring gets thinner, and lies all around the glove at its end.
+            Vector2 moved = (middle * share * Mathf.SmoothStep(low, low + (Inside * 4), Along(point))) + ((flat - middle).Normalized() * share * far);
+            return point with { Place = point.Place + (m_Side * (moved.X - flat.X)) + (m_Up * (moved.Y - flat.Y)) };
+        })];
     }
 
     private float Along(Point point) => (point.Place - m_Wrist).Dot(m_Way);

@@ -21,6 +21,9 @@ public sealed partial class Undergrowth : Node3D
         shader_type spatial;
         render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
+        // See RayLight
+        #define CROWDED leaf
+
         """ + Wind.Code + """
         // How far away the last piece disappears, 0 for never
         uniform float reach = 0.0;
@@ -145,7 +148,7 @@ public sealed partial class Undergrowth : Node3D
                     {
                         var at = new System.Numerics.Vector3(x + (random.NextSingle() * cell), ground + 1.3f, z + (random.NextSingle() * cell));
                         // Not inside of walls, not on top of crates and not in rooms
-                        if (map.FirstHit(at, -System.Numerics.Vector3.UnitY, 2) is not (float down, System.Numerics.Vector3 normal) || normal.Y < 0.9f || down < 0.9f || !IsOutside(cover, at with { Y = at.Y - down }))
+                        if (map.FirstHit(at, -System.Numerics.Vector3.UnitY, 2) is not (float down, System.Numerics.Vector3 normal) || normal.Y < 0.9f || down < 0.9f || !IsOutside(map, cover, at with { Y = at.Y - down }))
                         {
                             continue;
                         }
@@ -160,11 +163,17 @@ public sealed partial class Undergrowth : Node3D
         return [.. chunks.Select(entry => new Litter(entry.Key.Item1, entry.Key.Item2, [.. entry.Value]))];
     }
 
-    private static bool IsOutside(RainCover cover, System.Numerics.Vector3 at)
+    /// <summary>The wind carries leaves a step below an awning or through a door, but nobody lets them lie in a room, even with a hole in its roof.</summary>
+    private static bool IsOutside(GameMap map, RainCover cover, System.Numerics.Vector3 at)
     {
-        const float step = 0.9f;
-        return cover.IsOpen(at) || cover.IsOpen(at + new System.Numerics.Vector3(step, 0, 0)) || cover.IsOpen(at - new System.Numerics.Vector3(step, 0, 0))
-            || cover.IsOpen(at + new System.Numerics.Vector3(0, 0, step)) || cover.IsOpen(at - new System.Numerics.Vector3(0, 0, step));
+        const float step = 0.9f, sill = 0.3f;
+        return IsFree(at) || IsBlownFrom(System.Numerics.Vector3.UnitX) || IsBlownFrom(-System.Numerics.Vector3.UnitX)
+            || IsBlownFrom(System.Numerics.Vector3.UnitZ) || IsBlownFrom(-System.Numerics.Vector3.UnitZ);
+
+        bool IsFree(System.Numerics.Vector3 place) => cover.IsOpen(place) && !cover.IsRoom(map, place);
+
+        // Not through a wall, and not over the sill of a window
+        bool IsBlownFrom(System.Numerics.Vector3 side) => IsFree(at + (side * step)) && map.FirstHit(at + (System.Numerics.Vector3.UnitY * sill), side, step) is null;
     }
 
     /// <summary>0 to 1, in soft patches of about two meters.</summary>

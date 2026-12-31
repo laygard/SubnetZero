@@ -536,6 +536,11 @@ public sealed partial class PlayerFigure : Node3D
 
         // Characters of older mods do not have the poses for pairs, compact weapons and blades.
         string hold = slot == BladeSlot ? "hold_melee" : HeldWeapon?.LeftMuzzle is not null ? "hold_dual" : !longWeapon ? "hold_short" : HeldWeapon?.SupportHand is { Z: > -CompactReach } ? "hold_compact" : "hold_long";
+        if (m_Aim is not null)
+        {
+            m_Aim.Upright = Mathf.Lerp(m_Aim.Upright, hold is "hold_long" or "hold_compact" ? 0 : 1, 1 - Mathf.Exp(-10 * delta));
+        }
+
         Play(m_Upper, m_Upper?.HasAnimation(NameOf(hold)) == true ? hold : longWeapon ? "hold_long" : "hold_short", 0.2, 1);
     }
 
@@ -737,6 +742,11 @@ public sealed partial class AimModifier : SkeletonModifier3D
     /// <summary>1 right after a hit, 0 when it is over.</summary>
     public float Flinch { get; set; }
 
+    /// <summary>1 without a stock at the cheek: the neck stands straighter, and the eyes keep their direction.</summary>
+    public float Upright { get; set; }
+
+    private const float NeckBack = 0.3f;
+
     /// <summary>Everything above the hips shrinks to a point. The clothes close the gap.</summary>
     public bool OnlyLegs { get; set; }
 
@@ -754,7 +764,8 @@ public sealed partial class AimModifier : SkeletonModifier3D
 
         Turn(skeleton, "spine", new Basis(Vector3.Right, Pitch * 0.35f) * new Basis(Vector3.Up, -LegTurn));
         Turn(skeleton, "chest", new Basis(Vector3.Right, (Pitch * 0.65f) + (Flinch * 0.12f)) * new Basis(Vector3.Up, Flinch * 0.1f));
-        Turn(skeleton, "head", new Basis(Vector3.Right, (Pitch * -0.2f) + (Flinch * 0.16f)));
+        Turn(skeleton, "neck", new Basis(Vector3.Right, Upright * NeckBack));
+        Turn(skeleton, "head", new Basis(Vector3.Right, (Pitch * -0.2f) + (Flinch * 0.16f) - (Upright * NeckBack)));
     }
 
     private static void Turn(Skeleton3D skeleton, string name, Basis turn)

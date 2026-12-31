@@ -1,7 +1,7 @@
 """The attackers: civilians with a mask or a scarf, two of them with the vest of the soldier.
 
 Usage: python -I figure_civilian.py <figure.blend> man|hiker <face> mask|scarf <cloth> <top> <vest|-> <trousers|->
-Run it in a folder with the models from grab3d.com as sol/s.glb (soldier), sol/man.glb and sol/hiker.glb, see ASSETS.md. Afterwards figure_fit.py.
+Run it in a folder with the models from grab3d.com as sol/s.glb (soldier), sol/man.glb and sol/hiker.glb, see ASSETS.md. Afterwards figure_fit.py and head_back.py.
 raider: man mediterran mask black - tan -
 raider_2: hiker hell mask charcoal olive - -
 raider_3: man schwarz scarf olive charcoal olive khaki

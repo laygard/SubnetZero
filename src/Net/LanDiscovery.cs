@@ -112,12 +112,15 @@ public sealed class LanDiscoveryScanner : IDisposable
     private readonly PacketWriter m_Writer = new();
     private readonly byte[] m_Buffer = new byte[Protocol.MaxPacketSize];
     private readonly int m_Port;
+    private readonly NetworkWatch m_Watch;
+    private IReadOnlyList<LocalNetwork>? m_Networks;
     private string m_KnownNetworks = "";
     private long m_LastQuery;
 
-    public LanDiscoveryScanner(int port = Protocol.DiscoveryPort)
+    public LanDiscoveryScanner(int port = Protocol.DiscoveryPort, NetworkWatch? watch = null)
     {
         m_Port = port;
+        m_Watch = watch ?? NetworkWatch.Shared;
     }
 
     public IReadOnlyList<FoundServer> Servers => m_Servers.Values
@@ -129,9 +132,9 @@ public sealed class LanDiscoveryScanner : IDisposable
     /// <summary>Call every frame while the server list is open.</summary>
     public void Poll()
     {
-        if (m_LastQuery == 0 || Stopwatch.GetElapsedTime(m_LastQuery).TotalSeconds >= QueryIntervalSeconds)
+        // New adapters are asked at once. This computer itself is asked before any of them is known.
+        if (RefreshChannels() || Stopwatch.GetElapsedTime(m_LastQuery).TotalSeconds >= QueryIntervalSeconds)
         {
-            RefreshChannels();
             SendQueries();
             m_LastQuery = Stopwatch.GetTimestamp();
         }
@@ -162,13 +165,20 @@ public sealed class LanDiscoveryScanner : IDisposable
         m_Channels.Clear();
     }
 
-    private void RefreshChannels()
+    /// <returns>Whether there are new ones.</returns>
+    private bool RefreshChannels()
     {
-        IReadOnlyList<LocalNetwork> networks = LanGuard.ReadLocalNetworks();
+        IReadOnlyList<LocalNetwork> networks = m_Watch.Get(TimeSpan.FromSeconds(QueryIntervalSeconds));
+        if (ReferenceEquals(networks, m_Networks))
+        {
+            return false;
+        }
+
+        m_Networks = networks;
         string key = string.Join(";", networks);
         if (m_Channels.Count > 0 && key == m_KnownNetworks)
         {
-            return;
+            return false;
         }
 
         Dispose();
@@ -179,6 +189,8 @@ public sealed class LanDiscoveryScanner : IDisposable
         {
             TryAddChannel(network.Address, network.Broadcast, IPAddress.Broadcast);
         }
+
+        return true;
     }
 
     private void TryAddChannel(IPAddress local, params IPAddress[] targets)

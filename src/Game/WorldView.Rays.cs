@@ -8,17 +8,31 @@ namespace SubnetZero.Game;
 /// <summary>Light and mirrors of real rays, see <see cref="RayLight"/>.</summary>
 public sealed partial class WorldView
 {
-    /// <summary>In seconds. Between them only things that are known already are followed.</summary>
-    private const float LookAroundTime = 1;
-
     /// <summary>In pictures after another sky was hung up. The engine needs a few for it.</summary>
     private const int SkyTime = 4;
 
     /// <summary>What even the darkest corner gets of the light outside. Nobody may be hidden better than at other settings.</summary>
     private const float LeastLight = 0.1f;
 
+    /// <summary>In the dark and in rooms there is more of it: everybody without rays has the same light everywhere there.</summary>
+    private const float LeastLightInside = 0.4f;
+
+    /// <summary>See <see cref="RayLight.Least"/>. Dark walls throw back so little that nobody would be seen in front of them.</summary>
+    private const float DarkestInside = 0.75f;
+    private const float DarkestOutside = 0.45f;
+
+    /// <summary>See <see cref="RayLight.Strength"/>. By day outside, at night, and in maps without any outside. Measured so that a picture is as bright as without rays.</summary>
+    private const float DayStrength = 2.9f;
+    private static readonly float m_NightStrength = Tried("--ray-night", 1.2f);
+    private static readonly float m_InsideStrength = Tried("--ray-inside", 1.8f);
+
+    private static float Tried(string name, float usual) => float.TryParse(AutoTest.Argument(name), System.Globalization.CultureInfo.InvariantCulture, out float number) ? number : usual;
+
     /// <summary>How much of the light outside the last wall gets that a ray reaches.</summary>
     private const float LastWallLight = 0.4f;
+
+    /// <summary>In rooms and at night lamps shine from many more walls than rays can find.</summary>
+    private const float LastWallLightInside = 0.8f;
 
     /// <summary>And how much of the light of the sun, which by then was thrown back several times. After the first wall it is less, or "normal" would be brighter than "fine".</summary>
     private const float LastWallSun = 0.12f;
@@ -37,12 +51,15 @@ public sealed partial class WorldView
     private Vector2I m_RaySize;
     private Node3D? m_RayMap;
     private Sky? m_RaySky;
-    private float m_LookAround;
     private uint? m_SkyDue;
     private Vector4 m_RayShares;
+    private float m_RayEven;
+
+    /// <summary>See <see cref="RayLight.RoughName"/>. Unknown at first, because the number outlives a map.</summary>
+    private bool? m_RayRough;
 
     /// <summary>Whether rays do what the bounced light of the engine does otherwise.</summary>
-    private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && !m_IsNight && m_GameMap?.Light.Indoors != true && m_Rays.Prepare();
+    private bool HasRays => m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare();
 
     private readonly Queue<(MeshInstance3D Node, ulong Since)> m_NewNodes = [];
     private bool m_IsWatching;
@@ -64,6 +81,12 @@ public sealed partial class WorldView
         while (m_NewNodes.TryPeek(out (MeshInstance3D Node, ulong Since) first) && Engine.GetProcessFrames() > first.Since + 2)
         {
             MeshInstance3D node = m_NewNodes.Dequeue().Node;
+            if (m_Rays.Scene is RayScene known && GodotObject.IsInstanceValid(node) && ((m_Breaks?.IsAncestorOf(node) ?? false) || (Loose?.IsAncestorOf(node) ?? false)))
+            {
+                // Only broken walls and loose things add something new.
+                known.Take([node], _ => true);
+            }
+
             for (int i = 0; GodotObject.IsInstanceValid(node) && i < (node.Mesh?.GetSurfaceCount() ?? 0); i++)
             {
                 if (node.GetActiveMaterial(i) is BaseMaterial3D material)
@@ -113,9 +136,9 @@ public sealed partial class WorldView
         bool isOn = m_Environment is not null && HasRays;
         if (!isOn)
         {
-            if (m_Rays.Enabled)
+            if (m_RaySize != default)
             {
-                m_Rays.Enabled = m_Rays.Memory.Enabled = false;
+                PutRaysAway();
             }
 
             ShareRays(default);
@@ -145,8 +168,24 @@ public sealed partial class WorldView
         m_Rays.EvenLight = even * (1 - share) * energy;
         m_Rays.SkyLight = share * energy;
         m_Rays.Bounces = m_Graphics[GraphicsParts.Rays] > 1 ? 2 : 1;
-        m_Rays.MeanLight = (mean * LastWallLight) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
-        m_Rays.SunLight *= RaySunStrength;
+        bool isInside = m_GameMap?.Light.Indoors == true;
+        if (m_RayEven != mean.Luminance)
+        {
+            m_RayEven = mean.Luminance;
+            RenderingServer.GlobalShaderParameterSet(RayLight.EvenName, Mathf.Max(m_RayEven, 0.01f));
+        }
+
+        if (m_RayRough != isInside)
+        {
+            m_RayRough = isInside;
+            RenderingServer.GlobalShaderParameterSet(RayLight.RoughName, isInside ? 1.0f : 0.0f);
+        }
+
+        m_Rays.MeanLight = (mean * (isInside || m_IsNight ? LastWallLightInside : LastWallLight)) + (m_Rays.SunLight * (m_Rays.Bounces > 1 ? LastWallSunFine : LastWallSun));
+        m_Rays.SunLight *= m_IsNight ? 1 : RaySunStrength;
+        m_Rays.Strength = isInside ? m_InsideStrength : m_IsNight ? m_NightStrength : DayStrength;
+        m_Rays.Least = mean * (isInside || m_IsNight ? DarkestInside : DarkestOutside);
+        ListLamps();
         m_Rays.Coarseness = GetViewport().MeshLodThreshold;
         m_Rays.HasMirrors = m_Graphics[GraphicsParts.RayMirrors] > 0;
         if (!m_Rays.Enabled)
@@ -155,7 +194,31 @@ public sealed partial class WorldView
             m_Rays.Enabled = m_Rays.Memory.Enabled = true;
         }
 
-        ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - LeastLight, m_Rays.HasMirrors ? 1 : 0) : default);
+        ShareRays(m_Rays.HasResult && m_KnowsSky ? new Vector4(m_RaySize.X, m_RaySize.Y, 1 - (isInside || m_IsNight ? LeastLightInside : LeastLight), m_Rays.HasMirrors ? 1 : 0) : default);
+    }
+
+    /// <summary>All lamps that shine now. Near ones may share their light with an area, but walls throw back all of it.</summary>
+    private void ListLamps()
+    {
+        m_Rays.Lamps.Clear();
+        for (int i = 0; i < m_RoomLamps.Count; i++)
+        {
+            Add(m_RoomLamps[i], m_LampEnergies[i]);
+        }
+
+        if (m_IsNight && m_NightThings is not null)
+        {
+            foreach (OmniLight3D lamp in m_NightLamps)
+            {
+                Add(lamp, lamp.LightEnergy);
+            }
+        }
+
+        void Add(OmniLight3D lamp, float energy)
+        {
+            Color light = lamp.LightColor.SrgbToLinear() * energy;
+            m_Rays.Lamps.Add(new RayLight.Lamp(lamp.GlobalPosition, lamp.OmniRange, new Vector3(light.R, light.G, light.B), lamp.OmniAttenuation));
+        }
     }
 
     private Color m_SkyMean = Colors.White;
@@ -197,31 +260,16 @@ public sealed partial class WorldView
             m_RayMap = m_Map;
             m_Rays.Scene?.Release();
             m_Rays.Scene = null;
-            m_LookAround = 0;
-        }
-
-        m_LookAround -= delta;
-        if (m_Rays.Scene is not null && m_LookAround <= 0)
-        {
-            // Only broken walls and loose things add something new.
-            m_LookAround = LookAroundTime;
-            foreach (Node? node in (Node?[])[m_Breaks, Loose])
-            {
-                if (node is not null)
-                {
-                    m_Rays.Scene.Take(node, _ => true);
-                }
-            }
         }
 
         if (m_Rays.Scene is null)
         {
             m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
             HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
-            m_Rays.Scene.Take(m_Map, node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
+            m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(m_Map!), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
             if (Loose is not null)
             {
-                m_Rays.Scene.Take(Loose, _ => true);
+                m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(Loose), _ => true);
             }
         }
 
@@ -256,7 +304,18 @@ public sealed partial class WorldView
         m_SkyMean = small.GetPixel(0, 0);
     }
 
-    private void ReplaceRayPictures(Vector2I size)
+    /// <summary>Until somebody wants rays again, their memory on the graphics card belongs to everything else.</summary>
+    private void PutRaysAway()
+    {
+        RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
+        LeaveRayPictures();
+        (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
+        (m_RaySize, m_RayMap) = (default, null);
+        m_Rays.Rest();
+    }
+
+    /// <summary>The last pictures may still be read for a moment.</summary>
+    private void LeaveRayPictures()
     {
         foreach (Rid old in (Rid[])[m_Rays.Results.Light, m_Rays.Results.Mirror])
         {
@@ -265,7 +324,11 @@ public sealed partial class WorldView
                 m_OldRayPictures.Add((old, 3));
             }
         }
+    }
 
+    private void ReplaceRayPictures(Vector2I size)
+    {
+        LeaveRayPictures();
         m_RaySize = size;
         m_Rays.Restart();
         m_Rays.Results = (m_Rays.CreateResult(size), m_Rays.CreateResult(size));
@@ -284,14 +347,14 @@ public sealed partial class WorldView
             GetTree().NodeAdded -= Meet;
         }
 
-        if (m_RaySize == default)
+        if (m_RaySize != default)
         {
-            return;
+            RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
+            (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
+            m_OldRayPictures.AddRange([(light, 0), (mirror, 0)]);
         }
 
-        RenderingServer.GlobalShaderParameterSet(RayLight.SizeName, default(Vector4));
-        (m_RayLightPicture.TextureRdRid, m_RayMirrorPicture.TextureRdRid) = (default, default);
-        foreach (Rid old in (Rid[])[light, mirror, .. m_OldRayPictures.Select(old => old.Picture)])
+        foreach ((Rid old, _) in m_OldRayPictures)
         {
             RenderingServer.GetRenderingDevice().FreeRid(old);
         }

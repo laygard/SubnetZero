@@ -93,6 +93,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 | `cylinder`, `barrels` | Trommel eines Revolvers oder Werfers, abklappende Läufe |
 | `cover` | Deckel über dem Gurt, vorn aufgehängt. Klappt beim Nachladen mit `"reloadStyle": "belt"` auf |
 | `magazine` | Wird beim Nachladen herausgenommen und fällt zu Boden. Fehlt es, nimmt das Spiel ein einfaches Magazin |
+| `rounds` und `follower` | Unter `magazine`: die Patronen oben im Magazin und die Platte, die bei leerem Magazin hochkommt. Das Spiel zeigt immer nur eins davon. Beide dürfen fehlen. Erzeugen: `tools/assets/magazine_rounds.py` |
 | `round` | Sichtbares Geschoss, zum Beispiel der Bolzen einer Armbrust. Verschwindet mit dem Schuss |
 | `spinning` | Läufe, die sich mit `spinUpSeconds` drehen |
 
@@ -259,7 +260,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 **Rasen aus Halmen:** `"lawn": { "picture": "assets/maps/my_lawn.png", "look": "base:lawn", "reach": 42 }` lässt auf einer Map Gras wachsen. `reach` ist die halbe Breite der Fläche in Metern, von der Mitte der Map aus. `picture` ist doppelt so breit wie hoch: Links steht für jede Stelle die Länge der Halme im Rot (255 sind 16 cm, 0 kein Gras) und die Höhe des Bodens in Grün und Blau, rechts die Farbe des Bodens. `look` ist ein Material mit `"sheet": true`, oben kurzes und unten langes Gras. Für eigene Maps schreibt `tools/assets/lawn.py` beides aus dem fertigen Modell. Das Gras ist nur ein Bild, es hält niemanden auf und ist zu kurz, um sich darin zu verstecken. Im Kompatibilitäts-Renderer fehlt es und auf niedriger Grafikstufe auch. Auf mittlerer wächst etwas weniger.
 
-**Laub und Efeu:** `"growth": { "litter": 1, "climbers": [{ "position": [-32.98, 0, 21.3], "yaw": -90, "width": 2, "height": 6.2, "seed": 3 }] }` lässt eine Map alt und bewohnt aussehen. `litter` von 0 bis 2 verteilt Laub, Steinchen und Gras in den Fugen, das meiste davon an den Wänden. Jeder Eintrag in `climbers` (höchstens 32) ist ein Efeu: `position` ist der Fuß direkt auf der Wand, `yaw` die Richtung, in die die Wand schaut, `width` und `height` in Metern bis 12, und eine andere Zahl bei `seed` ergibt eine andere Pflanze. Alles ist nur ein Bild und hält niemanden auf. Auf niedriger Grafikstufe und im Kompatibilitäts-Renderer fehlt es.
+**Laub und Efeu:** `"growth": { "litter": 1, "climbers": [{ "position": [-32.98, 0, 21.3], "yaw": -90, "width": 2, "height": 6.2, "seed": 3 }] }` lässt eine Map alt und bewohnt aussehen. `litter` von 0 bis 2 verteilt Laub, Steinchen und Gras in den Fugen, das meiste davon an den Wänden. Jeder Eintrag in `climbers` (höchstens 32) ist ein Efeu: `position` ist der Fuß direkt auf der Wand, `yaw` die Richtung, in die die Wand schaut, `width` und `height` in Metern bis 12, und eine andere Zahl bei `seed` ergibt eine andere Pflanze. Alles ist nur ein Bild und hält niemanden auf. Auf niedriger Grafikstufe und im Kompatibilitäts-Renderer fehlt es. Freie Stellen ohne Türen und Fenster sucht `python3 tools/assets/ivy_places.py mods/base MAP 12`, mit `--write` trägt es sie ein.
 
 **Bäume in der Ferne:** `"forest": { "look": "base:far_trees", "tints": ["#5c6e3e"], "trees": [[64.9, 13.2, -80.3, 8.4, 0, 89, 0]] }` stellt Bäume auf die Hügel weit hinter der Grenze einer Map (höchstens 6000). Jede Zeile besteht aus x, y, z, Größe in Metern (0,5 bis 60), Art (Zeile im Bild, ab 0), Drehung in Grad und Nummer der Farbe in `tints`. Es sind Bilder, die sich zum Auge drehen, deshalb gehören sie mindestens 50 m weit weg. `look` ist ein Material mit `"sheet": true`: Jede Zeile zeigt einen Baum aus acht Richtungen, `normal` enthält die Richtung der Blätter in Rot und Grün und in Blau, wie offen eine Stelle liegt. Das Bild des Spiels stammt aus `tools/assets/photo_far_trees.py`: Art 0 und 1 sind Laubbäume, 2 und 3 Kiefern, 4 ist eine Zypresse (Modell aus `cypress.py`). Wälder und Hecken legt `python3 tools/assets/wild_woods.py mods/base MAP` auf die Hügel, einzeln gesetzte Bäume bleiben dabei stehen.
 
@@ -341,7 +342,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `sunHeight` | Höhe der Sonne in Grad, 8 bis 90, ohne Angabe 43 |
 | `sunYaw` | Richtung, in die das Licht scheint, in Grad wie bei Startpunkten, ohne Angabe -37 |
 | `sunColor`, `sunEnergy` | Farbe und Stärke (0 bis 3, ohne Angabe 1.5) der Sonne |
-| `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8 |
+| `ambient` | Helligkeit im Schatten, 0.4 bis 2, ohne Angabe 0.8. Mit gestreutem Licht (hohe Grafik) wirken erst Werte über 1.25 |
 | `zenithColor`, `horizonColor` | Himmel oben und am Rand |
 | `clouds` | 0 ist klar, 1 bedeckt, ohne Angabe 0.5 |
 | `sky` | Fotografierter Himmel für den Tag statt des berechneten, zum Beispiel `base:assets/textures/sky_clouds.ktx2`. Dazu passt `sunHeight` 47, die Richtung stellt sich nach `sunYaw`. Eigene Bilder macht `tools/assets/photo_sky.py` aus einer `.hdr`-Datei |
@@ -519,6 +520,7 @@ Oberflächen für die Quader von Maps, zum Beispiel `materials/rot.json`:
 | `color` | Farbe. Zusammen mit `albedo` tönt sie das Bild |
 | `albedo`, `normal`, `orm` | Bilder für Farbe, Struktur und Oberfläche. `orm` enthält Schatten in Spalten (Rot), Rauheit (Grün) und Metall (Blau), wie bei glTF |
 | `height`, `depth` | Graues Bild der Höhen (Weiß ist oben) und der Abstand zwischen Schwarz und Weiß in Metern, höchstens 0.2. Fugen haben damit bei hoher Grafik echte Tiefe |
+| `joints` | 0 bis 1: So dunkel wird die untere Hälfte von `height`, damit man Fugen auch im Stehen sieht. Ohne Angabe 0 |
 | `roughness`, `metallic` | 0 bis 1, Standard 0.9 und 0. Zählen nur ohne `orm` |
 | `meters` | So viele Meter deckt eine Wiederholung des Bildes ab, Standard 2 |
 | `scatter` | `true` mischt das Bild mit sich selbst an anderen Stellen, damit man die Wiederholung nicht sieht. Nur für Oberflächen ohne Muster, also nicht für Ziegel |

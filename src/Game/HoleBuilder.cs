@@ -1059,6 +1059,7 @@ internal sealed partial class HoleBuilder
     public static ArrayMesh ToMesh(IEnumerable<Part> parts)
     {
         var mesh = new ArrayMesh();
+        List<(Vector3[] Places, Color[] Tints)> surfaces = [];
         foreach ((Material material, Vector3[] places, Vector3[] normals, Color[] colors) in parts)
         {
             var arrays = new Godot.Collections.Array();
@@ -1070,8 +1071,10 @@ internal sealed partial class HoleBuilder
             arrays[(int)Mesh.ArrayType.Color] = simple ? Array.ConvertAll(colors, color => color.LinearToSrgb()) : colors;
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
+            surfaces.Add((places, colors));
         }
 
+        RayScene.Keep(mesh, surfaces);
         return mesh;
     }
 

@@ -33,11 +33,15 @@ public sealed partial class WorldView
     private const float BouncedCorners = 1.2f;
     private const float BouncedEnergy = 3.5f;
     private const float FillEnergy = 0.35f;
+
+    /// <summary>Up to this even light of a map, bounced light is bright enough as it is.</summary>
+    private const float UsualAmbient = 1.25f;
     private const float NightFlashRange = 9;
 
     /// <summary>The model of the map, for its lamps and windows.</summary>
     private ModAssets.MapModel? m_MapModel;
     private Node3D? m_NightThings;
+    private readonly List<OmniLight3D> m_NightLamps = [];
 
     /// <summary>Weak light of the sky against the direction of the sun, which goes everywhere and throws no shadow.</summary>
     private readonly DirectionalLight3D m_Fill = new()
@@ -79,10 +83,12 @@ public sealed partial class WorldView
         MapLight light = LightOfNow;
         GlassMaterials.SetReflection(bounced, Color.FromHtml(light.HazeColor), Color.FromHtml(light.ZenithColor), light.Clouds);
         // Little of it gets into narrow lanes. Without help nobody could be seen in their shade, while others with a lower quality see everything.
-        m_Environment.SdfgiEnergy = BouncedEnergy;
+        // A map with a low sun asks for more light in its shade, and this has to give it, because the even light has no effect here.
+        float shade = Mathf.Max(1, light.Ambient / UsualAmbient);
+        m_Environment.SdfgiEnergy = BouncedEnergy * shade;
         m_Environment.SsaoIntensity = m_IsNight ? NightCorners : bounced ? BouncedCorners : DayCorners;
         m_Fill.Visible = bounced;
-        m_Fill.LightEnergy = FillEnergy;
+        m_Fill.LightEnergy = FillEnergy * shade;
         m_Fill.Rotation = new Vector3(Mathf.DegToRad(-50), m_Sun.Rotation.Y + Mathf.Pi, 0);
     }
 
@@ -210,9 +216,12 @@ public sealed partial class WorldView
             m_NightThings = new Node3D();
             m_Map.AddChild(m_NightThings);
             IReadOnlyList<NightLamp> lamps = NightLamps.Create(m_GameMap, m_MapModel?.Lamps ?? []);
+            m_NightLamps.Clear();
             foreach (NightLamp lamp in lamps)
             {
-                m_NightThings.AddChild(CreateLamp(ToGodot(lamp.Position), lamp.Color, lamp.Energy, lamp.Range));
+                OmniLight3D light = CreateLamp(ToGodot(lamp.Position), lamp.Color, lamp.Energy, lamp.Range);
+                m_NightThings.AddChild(light);
+                m_NightLamps.Add(light);
             }
 
             AddLanterns(m_NightThings, lamps.Where(lamp => lamp.Wall is not null).ToList());

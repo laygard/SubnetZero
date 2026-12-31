@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Godot;
@@ -24,7 +25,13 @@ public sealed class RayScene
     private const int MaxBodies = 40;
     private const int MaxLooks = 255;
 
+    /// <summary>Two for each triangle.</summary>
+    private const int MoreFaces = 1 << 18;
+
     private const RenderingDevice.BufferCreationBits Geometry = RenderingDevice.BufferCreationBits.DeviceAddressBit | RenderingDevice.BufferCreationBits.AccelerationStructureBuildInputReadOnlyBit;
+
+    /// <summary>Shapes that the game made itself. Asking the engine for one means waiting until the graphics card has nothing left to do, several times.</summary>
+    private static readonly ConditionalWeakTable<Mesh, List<(Vector3[] Places, Color[] Tints)>> m_Made = [];
 
     /// <summary>A shape of the engine, copied but not converted yet.</summary>
     private sealed record Raw(Vector3[] Places, int[] Order, Color[]? Tints, int Look, Transform3D Space);
@@ -54,6 +61,8 @@ public sealed class RayScene
     private readonly Array<RDAccelerationStructureInstance> m_Seen = [];
     private readonly List<RDAccelerationStructureInstance> m_Bodies = [];
     private readonly long m_Hit;
+    private int m_FacesWritten;
+    private int m_FacesFit;
     private readonly Rid m_World;
     private Task<Shape>? m_Work;
     private Rid m_BodyTree;
@@ -63,7 +72,7 @@ public sealed class RayScene
     private int m_BodiesSeen;
 
     /// <summary>Colors and pictures of the materials, in the order of their numbers.</summary>
-    public List<(Color Tint, Texture2D? Picture, Color Glow, float Thin)> Looks { get; } = [];
+    public List<(Color Tint, Texture2D? Picture, Color Glow, float Thin, bool IsLamp)> Looks { get; } = [];
 
     /// <summary>Two numbers for each triangle.</summary>
     public Rid Faces { get; private set; }
@@ -74,9 +83,6 @@ public sealed class RayScene
     /// <summary>Whether all of the map is in it.</summary>
     public bool IsReady { get; private set; }
 
-    /// <summary>Counts up whenever <see cref="Faces"/> is another buffer or there are more <see cref="Looks"/>.</summary>
-    public int Version { get; private set; }
-
     /// <param name="hit">What the engine wants to know for each piece, see <see cref="RayLight"/>.</param>
     public RayScene(RenderingDevice device, long hit)
     {
@@ -84,11 +90,14 @@ public sealed class RayScene
         m_World = Own(device.TlasCreate(MaxPieces + MaxBodies + 1, RenderingDevice.AccelerationStructureFlagBits.PreferFastTraceBit));
     }
 
-    /// <summary>Everything below the node that is seen and not known yet.</summary>
+    /// <summary>Remembers the surfaces of a shape that was made just now, three corners for each triangle.</summary>
+    public static void Keep(ArrayMesh made, List<(Vector3[] Places, Color[] Tints)> surfaces) => m_Made.AddOrUpdate(made, surfaces);
+
+    /// <summary>Everything of it that is seen and not known yet.</summary>
     /// <param name="moves">Whether it can move or disappear.</param>
-    public void Take(Node root, Func<MeshInstance3D, bool> moves)
+    public void Take(IEnumerable<MeshInstance3D> nodes, Func<MeshInstance3D, bool> moves)
     {
-        foreach (MeshInstance3D node in ModAssets.FindAll<MeshInstance3D>(root))
+        foreach (MeshInstance3D node in nodes)
         {
             if (node.Mesh is not Mesh mesh || (node.Layers & WorldView.WorldLayer) == 0 && (node.Layers & WorldView.MovingLayer) == 0 || node.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly || !m_KnownNodes.Add(node.GetInstanceId()))
             {
@@ -241,11 +250,19 @@ public sealed class RayScene
 
     private IEnumerable<Raw> Read(MeshInstance3D node, Mesh mesh, Transform3D space)
     {
+        m_Made.TryGetValue(mesh, out List<(Vector3[] Places, Color[] Tints)>? made);
         for (int i = 0; i < mesh.GetSurfaceCount(); i++)
         {
             Material? material = node.GetActiveMaterial(i);
             if (!IsSolid(material))
             {
+                continue;
+            }
+
+            if (made is not null)
+            {
+                (Vector3[] corners, Color[] colors) = made[i];
+                yield return new Raw(corners, [.. Enumerable.Range(0, corners.Length / 3 * 3)], material is BaseMaterial3D { VertexColorUseAsAlbedo: false } ? null : colors, LookOf(material), space);
                 continue;
             }
 
@@ -292,8 +309,7 @@ public sealed class RayScene
         m_Looks[id] = number = Looks.Count;
         // Awnings and washing shine when the sun is behind them.
         bool isThin = material is ShaderMaterial cloth && (cloth.Shader?.Code.Contains("BACKLIGHT", StringComparison.Ordinal) ?? false);
-        Looks.Add((tint, picture, glow, isThin ? 0.45f : 0));
-        Version++;
+        Looks.Add((tint, picture, glow, isThin ? 0.45f : 0, material?.ResourceName.StartsWith(WorldView.LampMaterial, StringComparison.Ordinal) ?? false));
         return number;
     }
 
@@ -420,14 +436,26 @@ public sealed class RayScene
     private void WriteFaces()
     {
         m_AreFacesChanged = false;
-        if (Faces.IsValid)
+        if (m_Faces.Count > m_FacesFit)
         {
-            m_Device.FreeRid(Faces);
+            if (Faces.IsValid)
+            {
+                m_Device.FreeRid(Faces);
+            }
+
+            // Room for walls that break later, so that only what is new has to be sent.
+            m_FacesFit = m_Faces.Count + Mathf.Max(m_Faces.Count / 4, MoreFaces);
+            m_FacesWritten = 0;
+            Faces = m_Device.StorageBufferCreate((uint)m_FacesFit * sizeof(uint));
         }
 
-        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(m_Faces));
-        Faces = m_Device.StorageBufferCreate((uint)bytes.Length, bytes.ToArray());
-        Version++;
+        ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(m_Faces)[m_FacesWritten..]);
+        if (bytes.Length > 0)
+        {
+            m_Device.BufferUpdate(Faces, (uint)m_FacesWritten * sizeof(uint), (uint)bytes.Length, bytes);
+        }
+
+        m_FacesWritten = m_Faces.Count;
     }
 
     // ---------- Moving ----------

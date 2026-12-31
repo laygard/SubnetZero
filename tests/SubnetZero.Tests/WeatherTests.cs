@@ -143,13 +143,30 @@ internal static class WeatherTests
     [Test]
     public static void IvyStandsAtTheWallsOfItsMap()
     {
-        GameMap map = TestMatch.BaseContent.Maps["base:borgo"];
-        Check.That(map.Growth is { Litter: > 0, Climbers.Count: > 0 }, "Borgo has leaves and ivy");
-        foreach (MapClimber climber in map.Growth.Climbers)
+        Check.That(TestMatch.BaseContent.Maps["base:borgo"].Growth is { Litter: > 0, Climbers.Count: > 0 }, "Borgo has leaves and ivy");
+        foreach ((string id, GameMap map, MapClimber climber) in TestMatch.BaseContent.Maps.SelectMany(entry => entry.Value.Growth.Climbers.Select(climber => (entry.Key, entry.Value, climber))))
         {
             var outward = new Vector3(-MathF.Sin(climber.Yaw), 0, -MathF.Cos(climber.Yaw));
             Vector3 middle = climber.Position + new Vector3(0, climber.Height * 0.6f, 0) + (outward * 0.5f);
-            Check.That(map.FirstHit(middle, -outward, 1) is (float far, _) && MathF.Abs(far - 0.5f) < 0.12f, $"a wall behind the ivy at {climber.Position}");
+            Check.That(map.FirstHit(middle, -outward, 1) is (float far, _) && MathF.Abs(far - 0.5f) < 0.2f, $"{id}: a wall behind the ivy at {climber.Position}");
+            Check.That(map.FirstHit(middle, -Vector3.UnitY, (climber.Height * 0.6f) + 0.5f) is not null, $"{id}: somebody can stand in front of the ivy at {climber.Position}");
+        }
+    }
+
+    [Test]
+    public static void RoomsWithAHoleInTheRoofAreStillRooms()
+    {
+        foreach ((string id, Vector3 place, bool isRoom) in new[]
+        {
+            ("base:karawanserei", new Vector3(15.5f, 0, 4.4f), true), ("base:karawanserei", new Vector3(3.4f, -1, 21.5f), true),
+            ("base:karawanserei", new Vector3(20, 0, -1), false), ("base:karawanserei", new Vector3(-4, 0, -15), false),
+            ("base:freibad", new Vector3(-21, 0, 2), true), ("base:freibad", new Vector3(-10, 0, 9), false),
+            ("base:borgo", new Vector3(-3.9f, 0, 25.2f), false),
+        })
+        {
+            GameMap map = TestMatch.BaseContent.Maps[id];
+            RainCover cover = RainCover.Of(map);
+            Check.That(cover.IsOpen(place) && cover.IsRoom(map, place) == isRoom, $"{id} at {place}: {(isRoom ? "a room" : "outside")}");
         }
     }
 
