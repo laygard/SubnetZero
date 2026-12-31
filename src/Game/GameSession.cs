@@ -227,6 +227,7 @@ public sealed partial class GameSession : Node3D
         AddChild(m_Announcer);
         m_Announcer.SoundOf = call => m_Settings.KillStreaks == StreakAnnouncer.Voice ? m_Assets?.Sound(StreakAnnouncer.FileOf(call)) : null;
         m_Announcer.Called += m_Hud.ShowStreak;
+        m_Hud.Evening.Revealed += PlayAward;
         var layer = new CanvasLayer();
         AddChild(layer);
         layer.AddChild(m_Hud);
@@ -452,6 +453,12 @@ public sealed partial class GameSession : Node3D
                 case FieldClearedMessage:
                     m_World.ClearField();
                     m_Shards.Clear();
+                    break;
+                case EveningMessage evening:
+                    m_EveningTable = evening;
+                    break;
+                case EveningAwardsMessage awards:
+                    OnEvening(awards);
                     break;
                 case MenuMessage menu:
                     MenuRequested?.Invoke(menu);

@@ -206,6 +206,12 @@ public sealed partial class Main : Node
             return;
         }
 
+        if (pressed == KeyBindings.Menu && m_Session.CloseEvening())
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         Action? open = pressed == KeyBindings.Menu ? ShowGameMenu : m_Session.Client.Status != ClientStatus.Connected ? null
             : KeyBindings.All.Where(key => KeyBindings.IsSame(KeyInput.Of(key.Id), pressed)).Select(key => OpenedWith(key.Id)).FirstOrDefault(action => action is not null);
         if (open is not null)
@@ -720,7 +726,7 @@ public sealed partial class Main : Node
         m_Menu.Open(page);
     }
 
-    private void CloseMenu()
+    public void CloseMenu()
     {
         m_Menu.Close();
         m_OpenedBy = KeyBindings.None;

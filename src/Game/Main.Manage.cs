@@ -27,6 +27,7 @@ public sealed partial class Main
                     AskHost(server => server.Say(text));
                 }
             })),
+            new MenuItem(Loca.Text("evening.menu"), ShowEveningMenu),
             new MenuItem(Loca.Text("statistics.title"), ShowStatistics),
             new MenuItem(Loca.Text("main.mods"), () => ShowModsMenu()),
         ],

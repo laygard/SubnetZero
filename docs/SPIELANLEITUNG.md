@@ -104,6 +104,8 @@ So liegen die Tasten nach der Installation:
 | `X`, `C` | Funk ans Team: Befehle, Meldungen |
 | `T` | TTT: Rolle anzeigen, Prop Hunt: Geräusch machen |
 
+**Auszeichnungen des Abends:** Unter „Spiel verwalten“ kann der Host am Ende allen zeigen, wer sich am häufigsten selbst getroffen hat, wer am weitesten gelaufen ist und wer Champion des Abends ist. Gezählt wird über alle Matches, auch nach einem Wechsel von Map oder Modus.
+
 Alles außer `Esc` lässt sich unter **Optionen → Tasten** ändern: Eintrag anklicken, dann eine Taste oder Maustaste drücken oder das Mausrad drehen.
 
 - Ist die Taste schon vergeben, tauschen beide Aktionen. Liegt trotzdem etwas doppelt, ist es farbig markiert.

@@ -104,6 +104,13 @@ internal static class Texts
     public const string NoPlayers = "Nobody is here.";
     public const string NextRound = "It counts from the next round on.";
     public const string NextMapNow = "The next match begins.";
+    public const string EveningEmpty = "Nobody has played yet.";
+    public const string EveningShown = "Everybody sees the awards now.";
+    public const string EveningAfter = "Everybody sees the awards after this match.";
+    public const string EveningNew = "A new evening begins, everything counted so far is gone.";
+    public static string EveningLine(EveningSummary summary) => $"{summary.Matches} matches, {summary.Minutes} minutes";
+    public static string EveningRowLine(EveningRow row) => $"  {row.Name,-24} {row.Wins,3} wins {row.Matches,3} matches {row.Kills,5} kills {row.Deaths,5} deaths";
+    public static string AwardLine(EveningAward award) => $"  {award.Kind}: {award.Name}{(award.Other.Length > 0 ? $" by {award.Other}" : "")} ({award.Value})";
     public const string StopAsked = "The server stops.";
     public const string Said = "Sent.";
     public const string NobodyHears = "Nobody is here to read it.";

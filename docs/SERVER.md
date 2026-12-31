@@ -118,6 +118,9 @@ Einfach in das Fenster tippen. Bei Maps, Modi und Waffen genügt der Teil hinter
 | `map <Id> after` | erst nach diesem Match |
 | `next map` | beendet das Match, weiter mit der nächsten Map |
 | `mode <Id>`, `mode <Id> after` | anderer Modus, sofort oder nach dem Match |
+| `evening` | Tabelle und Auszeichnungen aller Matches seit dem Start |
+| `evening show`, `evening after` | zeigt sie allen, sofort oder nach dem Match |
+| `evening new` | beginnt einen neuen Abend, alles Gezählte ist weg |
 | `rules` | alle Regeln mit Wert, Standard und Grenzen |
 | `rule <Name> <Wert>` | ändert eine Regel ab der nächsten Runde. `default` setzt zurück, `on` und `off` gehen auch |
 | `weapons`, `weapons ban <Id>`, `weapons allow <Id>` | Waffen sperren und erlauben |

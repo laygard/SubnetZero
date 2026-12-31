@@ -309,6 +309,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "speed" => PlanSpeed,
                     "plates" => PlanPlates,
                     "streaks" => PlanStreaks,
+                    "evening" => PlanEvening,
                     _ when MapViews.ContainsKey(role) => PlanMap,
                     _ => Plan,
                 };
