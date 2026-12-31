@@ -49,6 +49,11 @@ public static class RainLight
         }
 
         bool storm = weather == Weather.Storm;
+        if (light.Snow > 0)
+        {
+            return InSnow(light, storm);
+        }
+
         NightLight night = light.Night ?? new NightLight();
         return light with
         {
@@ -71,6 +76,25 @@ public static class RainLight
                 Ambient = Math.Min(1, night.Ambient * 1.15f),
                 Haze = Math.Min(2, Math.Max(night.Haze * 1.6f, 1)),
             },
+        };
+    }
+
+    /// <summary>White ground throws the light back, so it stays brighter than in the rain, and the air is white.</summary>
+    private static MapLight InSnow(MapLight light, bool storm)
+    {
+        NightLight night = light.Night ?? new NightLight();
+        return light with
+        {
+            Sky = null,
+            Clouds = 1,
+            SunColor = "#e6ebf2",
+            SunEnergy = light.SunEnergy * (storm ? 0.3f : 0.42f),
+            Ambient = Math.Min(2, light.Ambient * (storm ? 1.35f : 1.4f)),
+            ZenithColor = storm ? "#767f8a" : "#8c96a2",
+            HorizonColor = storm ? "#a9b2bc" : "#bcc5cf",
+            HazeColor = storm ? "#b0b9c3" : "#bfc8d2",
+            Haze = Math.Clamp(light.Haze * 2, storm ? 2.6f : 2f, 3),
+            Night = night with { Clouds = 1, Stars = 0, MoonEnergy = night.MoonEnergy * 0.8f, Ambient = Math.Min(1, night.Ambient * 1.15f), Haze = Math.Min(2, Math.Max(night.Haze * 1.6f, 1)) },
         };
     }
 }

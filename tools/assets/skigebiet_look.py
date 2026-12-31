@@ -12,7 +12,7 @@ from map_kit import CONCRETE, DARK, GALVANIZED, METAL, WHITE, around, ground, me
 from map_scenery import RUBBLE, STUCCO
 from plants import land, own_numbers
 from skigebiet_parts import (BLUE, BROWN, CREAM, DARK_WOOD, FRESH, GREEN, GREY_WOOD, HONEY, RED, SHUTTERS, SNOW, STONE, TIMBER, TRODDEN, WARM, bare_tree, blanket, cabin, chimney,
-                             cushion, fir, hanger, snow_roof)
+                             cushion, fir, hanger, rock, snow_roof)
 
 WIDE, DEEP = 40, 34
 SNOWY = (SNOW, TRODDEN, "base:snow_road")
@@ -105,6 +105,14 @@ def near_forest():
             continue
         stood.append((x, z))
         fir(x, z, float(level(x, z)) - 0.1, rng.uniform(7.5, 14.5), away < 9)
+    # Rocks between the trees, half in the snow
+    for _ in range(34):
+        x, z = rng.uniform(-70, 70), rng.uniform(-70, 44)
+        away = max(abs(x) - WIDE, abs(z) - DEEP)
+        if away > 2.5 and forested(x, z) > 0.25 and all(math.hypot(x - a, z - b) > 2.2 for a, b in stood):
+            size = rng.uniform(0.5, 1.9)
+            stood.append((x, z))
+            rock(x, float(level(x, z)) - size * 0.3, z, (size, size * rng.uniform(0.9, 1.5), size * rng.uniform(0.7, 1.1)), rng.uniform(0, 6))
     for x, z in ((-30, 37.5), (12.6, 37), (35, 38), (-6, 39)):
         bare_tree(x, z, float(level(x, z)), 7.5)
 

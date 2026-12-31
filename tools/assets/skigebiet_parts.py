@@ -1,5 +1,6 @@
 """Parts of the map "Skigebiet": snow that lies on everything, alpine houses, slopes, a cable car, a snow groomer, firewood and trees in winter."""
 import math
+import os
 
 import numpy as np
 
@@ -83,11 +84,15 @@ def slope(plan, x0, z0, x1, z1, bottom, top, towards, material=SNOW, tint=FRESH)
         plan.boxes.append((np.array(low, dtype=float), np.array(high, dtype=float), "rim"))
     a = np.linspace(x0, x1, max(2, round((x1 - x0) / 0.7) + 1))
     b = np.linspace(z0, z1, max(2, round((z1 - z0) / 0.5) + 1))
-    x, z = np.meshgrid(a, b, indexing="ij")
+    # It runs into the snow in front of it and behind it, so that no edge is left.
+    longer = (lambda way: np.concatenate([[way[0] - 0.5, way[0] - 0.2], way, [way[-1] + 0.2, way[-1] + 0.5]]))
+    x, z = np.meshgrid(longer(a) if axis == 0 else a, b if axis == 0 else longer(b), indexing="ij")
     share = ((x if axis == 0 else z) - a0) / (a1 - a0)
     share = share if sign > 0 else 1 - share
     # A soft bend at both ends
-    y = bottom + (top - bottom) * share + 0.05 * np.sin(np.pi * share) + 0.03
+    over = np.maximum(np.maximum(share - 1, -share), 0) * (a1 - a0)
+    share = np.clip(share, 0, 1)
+    y = bottom + (top - bottom) * share + 0.05 * np.sin(np.pi * share) + 0.03 - 0.1 * over
     blanket(np.stack([x, y, z], -1), tint, material)
 
 
@@ -292,7 +297,7 @@ def chalet(plan, x0, z0, x1, z1, y0, y1, ground, shutters=None, along=None, tint
                     p, q = side.point(a - 0.55, 0, 0.0), side.point(a + 0.55, 0, 0.12)
                     cushion(min(p[0], q[0]), min(p[2], q[2]), max(p[0], q[0]), max(p[2], q[2]), level, 0.07, 0.0)
                 if rng.random() < 0.16:
-                    side.flat(a - 0.42, level + 0.06, a + 0.42, level + 1.14, 0.02, "glow", WHITE)
+                    side.flat(a - 0.42, level + 0.06, a + 0.42, level + 1.14, 0.02, "lamp", (150, 128, 96))
             level += 2.75
     if roof:
         ridge = snow_roof(x0, z0, x1, z1, y1, along, wall_tint=boards, boards=shade(boards, 0.95), icicles=icicles)
@@ -396,39 +401,36 @@ def bench(plan, x0, z0, x1, z1, y, high=1.1, tint=HONEY, snowy=True, cushions=No
         cushion(*(box if along == 0 else (box[1], box[0], box[3], box[2])), y + high, 0.08, 0.01)
 
 
-def boulder(plan, x0, z0, x1, z1, y, high, seed=3):
-    """Rock with snow on its top."""
+def boulder(plan, x0, z0, x1, z1, y, high, turn=0.4):
+    """Rock with snow on its top. It stands in the way, so it fills its place."""
     plan.hidden((x0, y, z0), (x1, y + high, z1), "rim")
-    turn, level = np.linspace(0, 2 * math.pi, 29), np.linspace(0, 1, 13)
-    t, v = np.meshgrid(turn, level, indexing="ij")
-    square = 1 / np.maximum(np.abs(np.cos(t)), np.abs(np.sin(t)))
-    square = np.minimum(square, 1.27)
-    wide = np.interp(v, [0, 0.75, 0.93, 1.0], [1.0, 0.97, 0.82, 0.0])
-    ring = np.stack([np.cos(t), v * 3, np.sin(t)], -1)
-    rough = kit.soft_noise(ring.reshape(-1, 3) + seed, 0.8, 73).reshape(t.shape) * 0.09 + kit.soft_noise(ring.reshape(-1, 3) + seed, 0.35, 74).reshape(t.shape) * 0.04
-    size = square * wide * (1 + rough - 0.03)
-    x = (x0 + x1) / 2 + np.cos(t) * size * (x1 - x0) / 2
-    z = (z0 + z1) / 2 + np.sin(t) * size * (z1 - z0) / 2
-    points = np.stack([x, y - 0.05 + v ** 0.9 * high, z], -1)
-    normal = np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0))
-    normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
-    outward = np.stack([np.cos(t), np.zeros_like(t), np.sin(t)], -1)
-    normal *= np.where((normal * outward).sum(-1, keepdims=True) + normal[..., 1:2] < 0, -1, 1)
-    normal[:, -1] = (0, 1, 0)
-    normal[-1] = normal[0]
-    mesh.add("base:rock", points.reshape(-1, 3), normal.reshape(-1, 3), quads(np.arange(t.size).reshape(t.shape)), (196, 196, 200))
-    top = points[:, 8:].copy()
-    top[..., 1] += np.interp(level[8:], [level[8], level[9], 1], [-0.05, 0.07, 0.11])
-    top[:, 0] -= normal[:, 8] * 0.04
-    faces = np.nan_to_num(np.cross(np.gradient(top, axis=1), np.gradient(top, axis=0)))
-    faces *= np.where(faces[..., 1:2] < 0, -1, 1)
-    faces = faces / np.maximum(np.linalg.norm(faces, axis=2, keepdims=True), 1e-9) + (0, 0.4, 0)
-    faces[:, -1] = (0, 1, 0)
-    faces /= np.linalg.norm(faces, axis=2, keepdims=True)
-    mesh.add(SNOW, top.reshape(-1, 3), faces.reshape(-1, 3), quads(np.arange(top.shape[0] * top.shape[1]).reshape(top.shape[:2])), FRESH)
+    rock((x0 + x1) / 2, y - 0.12, (z0 + z1) / 2, ((x1 - x0) * 0.56, high + 0.12, (z1 - z0) * 0.56), turn)
 
 
-# ---------- Machines ----------
+def rock(x, y, z, size, turn, tint=(206, 206, 210)):
+    """A scanned boulder. size: half the width, the height and half the depth."""
+    with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shapes", "boulder.npz")) as scan:
+        points, faces = scan["points"].astype(float), scan["faces"].astype(int)
+    c, s = math.cos(turn), math.sin(turn)
+    points = points @ np.array([(c, 0, -s), (0, 1, 0), (s, 0, c)])
+    reach = np.abs(points).max(0)
+    points = points / reach * size
+    corners = points[faces]
+    flat = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    normal = np.zeros_like(points)
+    for k in range(3):
+        np.add.at(normal, faces[:, k], flat)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+    place = np.array((x, y, z))
+    mesh.add("base:rock", points + place, normal, faces, tint)
+    # Snow holds where it is not too steep, thick in the middle and thin at the rim.
+    level = normal[:, 1] + 0.16 * kit.soft_noise(points + place, 0.5, 75)
+    thick = np.clip((level - 0.5) / 0.35, -0.6, 1) * 0.11
+    held = (level[faces] > 0.5).sum(1) >= 1
+    lifted = points + np.array((0, 1, 0)) * thick[:, None] + normal * np.minimum(thick, 0)[:, None] * 0.5
+    white = normal * 0.6 + (0, 0.6, 0)
+    mesh.add(SNOW, lifted + place, white / np.linalg.norm(white, axis=1, keepdims=True), faces[held], FRESH)
+
 
 def cabin(x, y, z, wide=1.5, deep=2.1, high=2.1, tint=RED, near=True):
     """Cabin of the cable car, x and z are its middle and y its floor. It hangs on a rope that runs along z."""

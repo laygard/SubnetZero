@@ -480,7 +480,7 @@ public sealed partial class WorldView : Node3D
         m_Sun.ShadowBlur = closed ? CloudBlur : SunBlur;
         Color haze = Read(light.HazeColor);
         Texture2D? photo = light.Sky is null ? null : m_Assets!.Picture(light.Sky);
-        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
+        m_Environment.Sky = photo is null ? CloudySky.Create(Read(light.ZenithColor), Read(light.HorizonColor), light.Clouds, gloom: Snow > 0 && m_Weather != Weather.Dry ? (m_Weather == Weather.Storm ? 0.8f : 1) : m_Weather switch { Weather.Rain => 0.58f, Weather.Storm => 0.2f, _ => 1 }) : PhotoSky.Create(photo, light.SunYaw, light.SunHeight, haze, light.SkyLight);
         m_Environment.AmbientLightColor = new Color(0.72f, 0.7f, 0.66f).Lerp(Read(light.HorizonColor), m_Weather != Weather.Dry ? 0.6f : 0.25f);
         m_Environment.AmbientLightEnergy = light.Ambient;
         m_Environment.FogLightColor = haze;

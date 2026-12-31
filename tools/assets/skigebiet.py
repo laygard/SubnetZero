@@ -167,7 +167,7 @@ def fireplace(x0, z0, x1, z1):
             way = np.array((math.sin(turn) * 0.3, 0.02 * k, math.cos(turn) * 0.3))
             place = np.array((x, 2.55 + 0.1 * (k == 2), middle + dz * 0.5))
             mesh.rod(place - way, place + way, 0.06, BARE, (70, 52, 42), 7)
-        mesh.box((x - 0.22, 2.46, middle - 0.36), (x + 0.22, 2.5, middle + 0.36), "glow", WHITE, 0)
+        mesh.box((x - 0.22, 2.46, middle - 0.36), (x + 0.22, 2.5, middle + 0.36), "lamp", (255, 128, 44), 0)
         front = x1 - 0.05 if s > 0 else x0 + 0.05
         for z in np.linspace(z0 + 0.38, z1 - 0.38, 7):
             mesh.rod((front, 2.45, z), (front, 2.75, z), 0.012, METAL, DARK, 5, False)
@@ -338,7 +338,7 @@ def forest_path():
     slope(plan, 35.6, 10, 40, 14, VALLEY, MIDDLE, "-z", TRODDEN)
     shell(plan, 34, -22, 34.4, -9, 2, 8.6, (), {"+x": [(0.0, 1.0, RUBBLE, STONE), (3.2, 6.6, TIMBER, BROWN)]}, snow=False)
     chalet(plan, 27.4, -22, 34, -9.4, 2, 8.6, {"-z": TOP}, GREEN, icicles=False)
-    boulder(plan, 37.6, -6.4, 39.4, -4.6, 2, 3)
+    boulder(plan, 37.3, -6.8, 39.7, -4.4, 2, 2.6)
     logs(plan, 35, 1.6, 37, 2.4, 2, 1.1)
     low_wall(34.4, 10, 35.6, 14, VALLEY, 5)
 

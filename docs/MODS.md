@@ -323,6 +323,7 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 | `hazeColor`, `haze` | Farbe und Stärke des Dunstes, 0 bis 5, ohne Angabe 1 |
 | `wet` | Nasse Stellen und Pfützen am Boden, 0 (Standard) ist trocken, 1 nach starkem Regen |
 | `weather` | Was ohne andere Vorgabe des Hosts vom Himmel kommt: `dry` (Standard), `rain` oder `storm` |
+| `snow` | Für eine Map im Winter: Dort schneit es, statt zu regnen, bei `storm` als Schneesturm ohne Blitze, und der Wind ist zu hören. Die Zahl sagt, wie viele Flocken auch bei `dry` fallen, von 0.05 (einzelne) bis 1. 0 (Standard) ist eine Map mit Regen |
 | `hasWeather` | `false` für einen Ort ohne Himmel. Dort regnet es auch dann nicht, wenn der Host es will |
 | `lamps` | Bis zu 64 Lampen für Innenräume: `{ "position": [4, 2.6, 7], "color": "#ffe2b8", "energy": 1, "range": 7 }`. Sie leuchten durch Wände, `range` (1 bis 20) sollte also kurz dahinter enden |
 | `indoors` | `true` für eine Map, die fast ganz in einem Gebäude liegt. Dann gibt es auch bei hoher Grafik kein zurückgeworfenes Sonnenlicht, das drinnen nur dunkler macht, und alle sehen gleich viel |

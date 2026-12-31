@@ -61,6 +61,12 @@ public sealed record MapLight
     /// <summary>Puddles and damp places on the ground, 0 is dry and 1 is after heavy rain.</summary>
     public float Wet { get; init; }
 
+    /// <summary>
+    /// For a map in winter: snow falls there instead of rain. The number is how much of it comes down in dry weather too, from 0.05 for single
+    /// flakes to 1. 0 is a map where it rains.
+    /// </summary>
+    public float Snow { get; init; }
+
     public IReadOnlyList<MapLamp> Lamps { get; init; } = [];
 
     /// <summary>
@@ -95,7 +101,7 @@ public sealed record MapLight
         foreach ((string name, float value, float min, float max) in new[]
         {
             ("sunHeight", SunHeight, 8f, 90f), ("sunYaw", SunYaw, -360f, 360f), ("sunEnergy", SunEnergy, 0f, 3f), ("skyLight", SkyLight, 0f, 4f),
-            ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f),
+            ("ambient", Ambient, 0.4f, 2f), ("clouds", Clouds, 0f, 1f), ("haze", Haze, 0f, 5f), ("wet", Wet, 0f, 1f), ("snow", Snow, 0f, 1f),
         })
         {
             if (!(value >= min && value <= max))
