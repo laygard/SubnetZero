@@ -1,4 +1,4 @@
-# Testanleitung Version 0.21.0
+# Testanleitung Version 0.21.0 und 0.21.1
 
 Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md).
 
