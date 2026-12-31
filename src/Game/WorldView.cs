@@ -346,7 +346,7 @@ public sealed partial class WorldView : Node3D
         }
 
         // Until here nothing of it was drawn.
-        foreach (LoadStep step in WarmUp.Run(GetViewport()))
+        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky))
         {
             yield return step;
         }

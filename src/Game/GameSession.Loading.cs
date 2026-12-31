@@ -50,7 +50,7 @@ public sealed partial class GameSession
     public bool IsPreparingGraphics { get; private set; }
 
     /// <summary>That takes unusually long, because it has never happened on this computer before.</summary>
-    public bool IsFirstOnThisCard => IsPreparingGraphics && m_World.WarmUp.IsLong;
+    public bool TakesLonger => m_World.WarmUp.IsLong || (m_World.WarmUp.IsNewCard && !WaitsForPlayer);
 
     /// <summary>For how long the graphics card has been at it.</summary>
     public int PreparingSeconds => (int)m_World.WarmUp.Seconds;
@@ -224,9 +224,9 @@ public sealed partial class GameSession
         job.Plan(files.Sum(file => file.Weight) + WorldView.WeightOf(map) + field + WeightOfRest + (RevealingPictures * WeightPerPicture));
         yield return LoadStep.Next;
 
-        m_Files = new BackgroundWork(files);
         if (first)
         {
+            // Before there is anything that the engine would have to translate once more.
             m_World.AddLight(m_Settings.Graphics);
             foreach (LoadStep step in m_World.WarmUp.LearnEffects(GetViewport(), m_Settings.Graphics))
             {
@@ -234,6 +234,7 @@ public sealed partial class GameSession
             }
         }
 
+        m_Files = new BackgroundWork(files);
         while (!m_Files.IsDone)
         {
             if (m_Files.TryStore(out double weight))
@@ -290,6 +291,8 @@ public sealed partial class GameSession
             job.Finish(WeightPerPicture);
             yield return step;
         }
+
+        m_World.WarmUp.RememberCard();
     }
 
     /// <summary>Vehicles that stand on the map or behind its border, and their windows. They are the largest models after the map itself.</summary>
