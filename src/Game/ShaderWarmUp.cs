@@ -24,17 +24,16 @@ public sealed partial class ShaderWarmUp : Node
     /// <summary>New things may ask for more. They get known in a few rounds.</summary>
     private const int MostRounds = 4;
 
-    /// <summary>The last ones are still at work when the first free thread reports that nothing is left to begin.</summary>
-    private const double SecondsForLast = 0.4;
-
     /// <summary>Reflections and the like need a few pixels.</summary>
     private const int Pixels = 128;
 
     /// <summary>Something of the engine that any of its threads may call.</summary>
     private static readonly RefCounted m_Marker = new();
 
-    /// <summary>Marks of loadings that were cancelled. The engine wants to hear that somebody saw the end of each.</summary>
-    private static readonly List<long> m_Abandoned = [];
+    /// <summary>Tasks that are of no more use. The engine wants to hear that somebody saw the end of each.</summary>
+    private static readonly List<(long Task, Semaphore Gate)> m_Abandoned = [];
+    private readonly List<long> m_Holding = [];
+    private Semaphore m_Gate = new();
 
     /// <summary>Next to what the engine has translated, so that both disappear together.</summary>
     private const string KnownCardFile = "user://shader_cache/known_card.txt";
@@ -212,40 +211,59 @@ public sealed partial class ShaderWarmUp : Node
         }
     }
 
-    /// <summary>The engine works through its list one by one. So everything before a mark has begun as soon as somebody reaches it.</summary>
+    /// <summary>
+    /// The engine works through its list one by one, but whoever took the last ones may need seconds for them. So all of its threads
+    /// except one are held as soon as they have nothing left to do. The mark behind them is only reached when that one is free, too.
+    /// </summary>
     private IEnumerable<LoadStep> WaitForThreads(ulong start)
     {
         Forget();
+        m_Gate = new Semaphore();
+        for (int i = 1; i < Threads; i++)
+        {
+            m_Holding.Add(WorkerThreadPool.AddTask(new Callable(m_Gate, Semaphore.MethodName.Wait), highPriority: true));
+        }
+
         m_Task = WorkerThreadPool.AddTask(new Callable(m_Marker, RefCounted.MethodName.GetReferenceCount), highPriority: true);
-        ulong began = Time.GetTicksMsec();
-        bool waited = false;
         while (!WorkerThreadPool.IsTaskCompleted(m_Task) && SecondsSince(start) < Patience)
         {
             Seconds = SecondsSince(start);
-            waited = SecondsSince(began) > SecondsForLast;
             yield return LoadStep.Wait;
         }
 
-        ulong reached = Time.GetTicksMsec();
-        while (waited && SecondsSince(reached) < SecondsForLast)
+        Forget();
+    }
+
+    /// <summary>How many the engine has. It decides that at the start.</summary>
+    private static int Threads
+    {
+        get
         {
-            yield return LoadStep.Wait;
+            int wanted = ProjectSettings.GetSetting("threading/worker_pool/max_threads", -1).AsInt32();
+            return wanted < 0 ? OS.GetProcessorCount() : wanted;
         }
     }
 
     private void Forget()
     {
+        foreach (long task in m_Holding)
+        {
+            m_Gate.Post();
+            m_Abandoned.Add((task, m_Gate));
+        }
+
+        m_Holding.Clear();
         if (m_Task >= 0)
         {
-            m_Abandoned.Add(m_Task);
+            m_Abandoned.Add((m_Task, m_Gate));
             m_Task = -1;
         }
 
         // Never waits: whoever cancels or closes the window wants to be gone at once.
-        foreach (long task in m_Abandoned.FindAll(WorkerThreadPool.IsTaskCompleted))
+        foreach ((long Task, Semaphore Gate) done in m_Abandoned.FindAll(entry => WorkerThreadPool.IsTaskCompleted(entry.Task)))
         {
-            WorkerThreadPool.WaitForTaskCompletion(task);
-            m_Abandoned.Remove(task);
+            WorkerThreadPool.WaitForTaskCompletion(done.Task);
+            m_Abandoned.Remove(done);
         }
     }
 }
