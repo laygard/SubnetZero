@@ -254,7 +254,7 @@ public sealed partial class WorldView
 
         // A wall that has just broken is told about in a moment.
         HashSet<MeshInstance3D> soon = [.. m_NewNodes.Select(fresh => fresh.Node)];
-        List<MeshInstance3D> missing = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(node => node.IsVisibleInTree() && !soon.Contains(node) && scene.Misses(node))];
+        List<MeshInstance3D> missing = [.. MapForRays().Where(node => node.IsVisibleInTree() && !soon.Contains(node) && scene.Misses(node))];
         int triangles = scene.StillTriangles;
         GD.Print($"The rays know {triangles} triangles that stay and {scene.Pieces} things.");
         return missing.Count > 0 ? $"{missing.Count} parts of the map, such as {missing[0].GetPath()} of {missing[0].GetParent().GetType().Name}" : triangles < 100 ? $"walls and floors, there are only {triangles} triangles" : null;
@@ -283,6 +283,9 @@ public sealed partial class WorldView
         m_Environment.SsrEnabled = m_RayShares.W <= 0 && m_Graphics[GraphicsParts.Reflections] > 0;
     }
 
+    /// <summary>Glass lets light through, whole or broken. Whole sheets are drawn all at once anyway and cannot be found here.</summary>
+    private IEnumerable<MeshInstance3D> MapForRays() => ModAssets.FindAll<MeshInstance3D>(m_Map!).Where(node => m_Glass?.IsAncestorOf(node) != true);
+
     private void FollowMap(float delta)
     {
         if (m_RayMap != m_Map)
@@ -301,7 +304,7 @@ public sealed partial class WorldView
 
             m_Rays.Scene = new RayScene(RenderingServer.GetRenderingDevice(), m_Rays.Hit);
             HashSet<Node> walls = m_MapModel is null ? [] : [.. m_MapModel.Walls.Rings.Cast<Node>().Where(ring => ring is not null)];
-            m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(m_Map!), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || node == m_Flood || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
+            m_Rays.Scene.Take(MapForRays(), node => node.GIMode != GeometryInstance3D.GIModeEnum.Static || node == m_Flood || walls.Contains(node) || (m_Breaks?.IsAncestorOf(node) ?? false) || (m_Things?.IsAncestorOf(node) ?? false));
             if (Loose is not null)
             {
                 m_Rays.Scene.Take(ModAssets.FindAll<MeshInstance3D>(Loose), _ => true);
