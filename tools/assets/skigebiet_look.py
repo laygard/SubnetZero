@@ -27,6 +27,17 @@ def border(x, z):
     return np.where(x < 0, west, east)
 
 
+def ridges(x, z):
+    """0 to about 1: sharp crests with ribs that run down from them, bent so that no line stays straight."""
+    x, z = x + 34 * fractal(x, z, 120, 88, 3), z + 34 * fractal(x, z, 120, 89, 3)
+    total, weight, above = 0, 0, 1
+    for step, size in enumerate((250, 118, 56, 27)):
+        crest = np.clip(1 - np.abs(1.55 * fractal(x, z, size, 90 + step, 1)), 0, 1) ** 1.15
+        share = 0.46 ** step
+        total, weight, above = total + share * crest * above, weight + share, np.clip(0.25 + crest, 0, 1)
+    return total / weight
+
+
 def height(x, z, r):
     """The valley runs down to the south, high mountains stand in the north."""
     away = np.maximum(np.maximum(np.abs(x) - WIDE, np.abs(z) - DEEP), 0)
@@ -37,9 +48,8 @@ def height(x, z, r):
     # The piste goes on up to the north west, so there the land rises evenly.
     hills = 0.30 * north + 0.0009 * north ** 1.7 + side * 0.32 * (1 - 0.45 * np.clip(south / 160, 0, 1))
     hills = 190 * np.tanh(hills / 190)
-    peaks = np.clip(1 - np.abs(1.5 * fractal(x, z, 260, 81, 3)), 0, 1) ** 1.35 * (0.86 + 0.5 * fractal(x, z, 60, 80, 5))
     far = np.clip((r - 170) / 330, 0, 1)
-    peaks = far ** 1.3 * 250 * peaks * np.interp(z, (-200, 100, 330, 420), (1.0, 0.75, 0.45, 0.75))
+    peaks = far ** 1.3 * 235 * ridges(x, z) * np.interp(z, (-200, 100, 330, 420), (1.0, 0.75, 0.45, 0.75))
     rough = near * (2.4 * fractal(x, z, 34, 82, 4) * np.clip(away / 60, 0.12, 1) + 0.3 * fractal(x, z, 6, 83, 2))
     return base - 0.06 + hills + peaks - 0.05 * south * (south < 200) - 10 * (south >= 200) + rough
 
@@ -60,9 +70,12 @@ def mountains():
         far = np.hypot(x, z)
         base = mix(SHADED, WHITE_LAND, np.clip(0.62 + 0.8 * fractal(x, z, 24, 85, 4), 0, 1))
         base = mix(base, (120, 136, 134), 0.62 * forested(x, z) * np.clip((far - 60) / 40, 0, 1) * np.clip((150 - y) / 50, 0, 1) * (far < 420))
-        return mix(base, (150, 146, 146), np.clip((slope - 0.2) * 3.2, 0, 0.85) * np.clip((far - 120) / 60, 0, 1))
+        # Snow does not hold on steep walls, there the bare rock looks out.
+        bare = np.clip((slope - 0.36 + 0.2 * fractal(x, z, 46, 94, 5, 0.75) + 0.05 * np.sin(y / 5 + 3 * fractal(x, z, 90, 96, 2))) * 6, 0, 1) * np.clip((far - 130) / 70, 0, 1)
+        stone = mix((78, 76, 80), (142, 136, 134), np.clip(0.5 + 1.1 * fractal(x, z, 40, 95, 5, 0.75), 0, 1))
+        return mix(base, stone, 0.92 * bare)
 
-    landscape((WIDE - 0.5, DEEP - 0.5), 760, height, color, 210, 76, 1.75)
+    landscape((WIDE - 0.5, DEEP - 0.5), 760, height, color, 260, 96, 1.6)
     rng = np.random.default_rng(86)
     level, places = land(), []
     for _ in range(9000):
