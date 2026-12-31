@@ -144,7 +144,12 @@ def beach_chair(m):
         for side in (0, 1):
             for i in range(n - 1):
                 bm.faces.new((top[i][side], top[i + 1][side], top[n + i + 1][side], top[n + i][side]))
+        # Closed at both ends: on an open tube the outside is a guess, and cloth that looks inwards is baked black.
+        for i in (0, n - 1):
+            bm.faces.new((top[i][0], top[i][1], top[n + i][1], top[n + i][0]))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if bm.calc_volume(signed=True) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
         mesh = bpy.data.meshes.new("cloth")
         bm.to_mesh(mesh)
         bm.free()
