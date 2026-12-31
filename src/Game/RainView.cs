@@ -112,6 +112,9 @@ public sealed partial class RainView : Node3D
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [DropCode, SplashCode];
+
     /// <summary>Drops near the camera, those in the distance and splashes, for each level of <see cref="GraphicsParts.Rain"/>.</summary>
     private static readonly (int Near, int Far, int Splashes)[] m_Amounts = [(2600, 2400, 500), (5200, 5200, 1100), (6800, 8000, 1900)];
 
@@ -175,7 +178,7 @@ public sealed partial class RainView : Node3D
 
     private static MeshInstance3D CreatePart(string code) => new()
     {
-        MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = code } },
+        MaterialOverride = new ShaderMaterial { Shader = ShaderPrograms.Get(code) },
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         GIMode = GeometryInstance3D.GIModeEnum.Disabled,
         // The shader puts it around the camera.

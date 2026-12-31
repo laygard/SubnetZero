@@ -36,7 +36,7 @@ public sealed partial class FilmLook : CanvasLayer
     public FilmLook()
     {
         Layer = -1;
-        var area = new ColorRect { MouseFilter = Control.MouseFilterEnum.Ignore, Material = new ShaderMaterial { Shader = new Shader { Code = Code } } };
+        var area = new ColorRect { MouseFilter = Control.MouseFilterEnum.Ignore, Material = new ShaderMaterial { Shader = ShaderPrograms.Get(Code) } };
         area.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(area);
     }

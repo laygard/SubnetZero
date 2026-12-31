@@ -322,6 +322,9 @@ public static class WorldSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Code];
+
     private static readonly List<System.WeakReference<ShaderMaterial>> m_All = [];
     private static Shader? m_Shader;
     private static ImageTexture? m_Grain;
@@ -335,7 +338,7 @@ public static class WorldSurface
     /// <param name="info">Depth of the picture and whether it may be scattered.</param>
     public static ShaderMaterial Create(StandardMaterial3D like, Texture2D stains, Texture2D? height, MaterialInfo info, float wet, StandardMaterial3D? worn = null)
     {
-        m_Shader ??= new Shader { Code = Code };
+        m_Shader ??= ShaderPrograms.Get(Code);
         var material = new ShaderMaterial { ResourceName = like.ResourceName, Shader = m_Shader };
         material.SetShaderParameter("tint", like.AlbedoColor);
         foreach ((string name, Texture2D? picture) in new[] { ("albedo_map", like.AlbedoTexture), ("normal_map", like.NormalTexture), ("orm_map", like.AOTexture), ("height_map", height) })

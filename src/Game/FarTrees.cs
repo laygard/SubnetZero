@@ -89,12 +89,17 @@ public static class FarTrees
 
     private static Shader? m_Shader;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Program];
+
+    private static string Program => RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility"
+        ? Code.Replace("{0}", ", alpha_to_coverage").Replace("{1}", "#define SMOOTH_EDGES\n") : Code.Replace("{0}", "").Replace("{1}", "");
+
     public static MultiMeshInstance3D Create(MapForest forest, Texture2D? albedo, Texture2D? normal)
     {
         if (m_Shader is null)
         {
-            bool smooth = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-            m_Shader = new Shader { Code = Code.Replace("{0}", smooth ? ", alpha_to_coverage" : "").Replace("{1}", smooth ? "#define SMOOTH_EDGES\n" : "") };
+            m_Shader = ShaderPrograms.Get(Program);
         }
 
         var material = new ShaderMaterial { ResourceName = "far trees", Shader = m_Shader };

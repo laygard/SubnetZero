@@ -40,6 +40,9 @@ public static class PhotoSky
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     /// <param name="light">See <see cref="Core.MapLight.SkyLight"/>.</param>
     /// <param name="sunYaw">Direction in which the light shines, in degrees like <see cref="Core.MapLight.SunYaw"/>.</param>
     public static Sky Create(Texture2D photo, float sunYaw, float sunHeight, Color haze, float light)
@@ -48,7 +51,7 @@ public static class PhotoSky
         const float top = 0.5f;
         float sun = Mathf.Clamp(sunHeight, 20, 75) / 180;
         float curve = ((PictureSun / 180 / sun) - 1) / (sun - top);
-        var material = new ShaderMaterial { Shader = new Shader { Code = Code } };
+        var material = new ShaderMaterial { Shader = ShaderPrograms.Get(Code) };
         material.SetShaderParameter("photo", photo);
         material.SetShaderParameter("haze", haze);
         material.SetShaderParameter("light", light);

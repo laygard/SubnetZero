@@ -152,6 +152,9 @@ internal static class EffectMaterials
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [PuffCode, FlashCode];
+
     private static Shader? m_PuffShader;
     private static Shader? m_FlashShader;
     private static ShaderMaterial? m_Explosion;
@@ -189,7 +192,7 @@ internal static class EffectMaterials
 
     private static ShaderMaterial Puffs(string picture, int columns, int rows, float softness, bool upright = false, bool clear = false, float ash = 0, float shaded = 0)
     {
-        var material = new ShaderMaterial { Shader = m_PuffShader ??= new Shader { Code = PuffCode } };
+        var material = new ShaderMaterial { Shader = m_PuffShader ??= ShaderPrograms.Get(PuffCode) };
         material.SetShaderParameter("picture", Picture(picture));
         material.SetShaderParameter("cells", new Vector2(columns, rows));
         material.SetShaderParameter("softness", softness);
@@ -221,7 +224,7 @@ internal static class EffectMaterials
 
     private static ShaderMaterial CreateFlash(bool clear)
     {
-        var material = new ShaderMaterial { Shader = m_FlashShader ??= new Shader { Code = FlashCode } };
+        var material = new ShaderMaterial { Shader = m_FlashShader ??= ShaderPrograms.Get(FlashCode) };
         material.SetShaderParameter("picture", Picture("muzzle"));
         material.SetShaderParameter("clear_middle", clear ? 1f : 0f);
         return material;

@@ -39,6 +39,9 @@ internal sealed class NumberPlates
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static IEnumerable<string> Programs => [Code];
+
     /// <summary>In millimeters: the frame with its round corners, and how far a plate stands out from the vehicle.</summary>
     private const float Frame = 7, Depth = 9;
 
@@ -61,7 +64,7 @@ internal sealed class NumberPlates
             m_Cells[cell.Name] = new Rect2(values[0], values[1], values[2], values[3]);
         }
 
-        m_Material = new ShaderMaterial { ResourceName = "number_plate", Shader = new Shader { Code = Code } };
+        m_Material = new ShaderMaterial { ResourceName = "number_plate", Shader = ShaderPrograms.Get(Code) };
         m_Material.SetShaderParameter("albedo_picture", albedo);
         m_Material.SetShaderParameter("normal_picture", normal ?? new Texture2D());
         m_Material.SetShaderParameter("stains", stains);

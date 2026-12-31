@@ -51,6 +51,9 @@ public static class TarpSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static readonly System.Threading.Lock m_Lock = new();
     private static readonly ThreadShared m_Held = new();
     private static Shader? m_Shader;
@@ -61,7 +64,7 @@ public static class TarpSurface
     {
         lock (m_Lock)
         {
-            m_Shader ??= m_Held.Hold(new Shader { Code = Code });
+            m_Shader ??= m_Held.Hold(ShaderPrograms.Get(Code));
         }
 
         var material = new ShaderMaterial { ResourceName = original.ResourceName, Shader = m_Shader };

@@ -30,6 +30,9 @@ internal static class VehiclePaint
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static Shader? m_Shader;
 
     public static void Apply(Node3D model, Color before, Color after)
@@ -54,7 +57,7 @@ internal static class VehiclePaint
                 continue;
             }
 
-            var material = new ShaderMaterial { ResourceName = "paint", Shader = m_Shader ??= new Shader { Code = Code } };
+            var material = new ShaderMaterial { ResourceName = "paint", Shader = m_Shader ??= ShaderPrograms.Get(Code) };
             material.SetShaderParameter("albedo_picture", usual.AlbedoTexture);
             material.SetShaderParameter("orm_picture", usual.MetallicTexture);
             material.SetShaderParameter("normal_picture", usual.NormalTexture);

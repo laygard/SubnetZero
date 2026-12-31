@@ -144,11 +144,14 @@ public static class ClothSurface
         }
         """;
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs => [Code];
+
     private static Shader? m_Shader;
 
     public static ShaderMaterial Create(Texture2D? albedo, Texture2D? normal, Texture2D? orm, Texture2D stains, MaterialInfo info)
     {
-        m_Shader ??= new Shader { Code = Code };
+        m_Shader ??= ShaderPrograms.Get(Code);
         var material = new ShaderMaterial { ResourceName = Name, Shader = m_Shader };
         foreach ((string name, Texture2D? picture) in new[] { ("albedo_map", albedo), ("normal_map", normal), ("orm_map", orm), ("stain_map", stains) })
         {

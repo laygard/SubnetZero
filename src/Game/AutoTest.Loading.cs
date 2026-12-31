@@ -132,7 +132,13 @@ public sealed partial class AutoTest
                 m_LoadingStep++;
                 break;
             case 9 when IsBackInMenu():
-                Finish(true, "start and change of the map measured, cancelled at every stage");
+                if (ModApi.ModContent.FindModsFolder(ProjectSettings.GlobalizePath("res://")) is string mods)
+                {
+                    ShaderPrograms.NoteModels(System.IO.Path.Combine(mods, "base"));
+                }
+
+                IReadOnlyList<string> missed = ShaderPrograms.Missed;
+                Finish(missed.Count == 0, missed.Count == 0 ? "start and change of the map measured, cancelled at every stage" : $"{missed.Count} shaders or materials are missing in {nameof(ShaderPrograms)}, see above");
                 m_LoadingStep++;
                 break;
         }

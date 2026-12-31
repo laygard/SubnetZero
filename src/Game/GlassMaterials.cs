@@ -288,9 +288,7 @@ public static class GlassMaterials
 
         if (!m_Sheets.TryGetValue((name, cracked), out ShaderMaterial? result))
         {
-            string code = name == Core.PaneFinder.Daylight ? BrickCode : WindowCode;
-            code = WithRoom(code);
-            result = new ShaderMaterial { Shader = new Shader { Code = cracked ? code.Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED\n") : code } };
+            result = new ShaderMaterial { Shader = ShaderPrograms.Get(SheetProgram(name == Core.PaneFinder.Daylight ? BrickCode : WindowCode, cracked)) };
             result.SetShaderParameter("lamp", name == Core.PaneFinder.Lit ? 1 : 0);
             Reflect(name, result);
             m_Sheets[(name, cracked)] = result;
@@ -324,6 +322,14 @@ public static class GlassMaterials
         material.SetShaderParameter("clouds", m_Reflection.Clouds);
     }
 
+    /// <summary>For <see cref="ShaderPrograms"/>.</summary>
+    public static System.Collections.Generic.IEnumerable<string> Programs =>
+        [ShardCode, RoomCode, WithRoom(HoleCode), TeethProgram, SheetProgram(WindowCode, false), SheetProgram(WindowCode, true), SheetProgram(BrickCode, false), SheetProgram(BrickCode, true)];
+
+    private static string TeethProgram => ShardCode.Replace("shader_type spatial;", "shader_type spatial;\n#define STILL\n");
+
+    private static string SheetProgram(string code, bool cracked) => cracked ? WithRoom(code).Replace("shader_type spatial;", "shader_type spatial;\n#define CRACKED\n") : WithRoom(code);
+
     private static string WithRoom(string code) => code.Replace("ROOM_WIDTH", GlassPanes.RoomWidth.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)).Replace("ROOM_HEIGHT", GlassPanes.RoomHeight.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
 
     private static Shader? m_ShardShader;
@@ -333,12 +339,12 @@ public static class GlassMaterials
     private static ShaderMaterial? m_Teeth;
 
     /// <summary>One for each window, because each of them has its own time.</summary>
-    public static ShaderMaterial CreateShards() => new() { Shader = m_ShardShader ??= new Shader { Code = ShardCode } };
+    public static ShaderMaterial CreateShards() => new() { Shader = m_ShardShader ??= ShaderPrograms.Get(ShardCode) };
 
-    public static ShaderMaterial Room => m_Room ??= new ShaderMaterial { Shader = new Shader { Code = RoomCode } };
+    public static ShaderMaterial Room => m_Room ??= new ShaderMaterial { Shader = ShaderPrograms.Get(RoomCode) };
 
     /// <summary>The same room for a sheet that brings only its place and size with it.</summary>
-    public static ShaderMaterial Hole => m_Hole ??= new ShaderMaterial { Shader = new Shader { Code = WithRoom(HoleCode) } };
+    public static ShaderMaterial Hole => m_Hole ??= new ShaderMaterial { Shader = ShaderPrograms.Get(WithRoom(HoleCode)) };
 
     /// <summary>White lines and crushed glass. The strength is the alpha of the corners.</summary>
     public static StandardMaterial3D Cracks => m_Cracks ??= new StandardMaterial3D
@@ -351,5 +357,5 @@ public static class GlassMaterials
     };
 
     /// <summary>What is left in the frame.</summary>
-    public static ShaderMaterial Teeth => m_Teeth ??= new ShaderMaterial { Shader = new Shader { Code = ShardCode.Replace("shader_type spatial;", "shader_type spatial;\n#define STILL\n") } };
+    public static ShaderMaterial Teeth => m_Teeth ??= new ShaderMaterial { Shader = ShaderPrograms.Get(TeethProgram) };
 }
