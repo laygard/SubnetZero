@@ -265,7 +265,7 @@ Mit `armor` schützt sie. Ohne ist es ein einfacher Gegenstand, den Skripte mit 
 
 **Kriechgänge:** Gänge unter 1,8 m Höhe gehen nur geduckt (mindestens 1,35 m hoch, 1,2 m breit). Mit `"crawlways": true` benutzen auch Bots sie.
 
-**Alarm:** Auf Maps mit `redAlert` im Licht blinken die Lampen rot, und eine Hupe läuft, solange die Ladung tickt. `"alarmButtons": [[35.3, 4.5, 3.4]]` nennt die Mitte jedes Knopfes an der Wand, mit dem man den Alarm für alle an- und ausschaltet. Den Knopf selbst zeigt das Modell der Map.
+**Alarm:** Auf Maps mit `redAlert` im Licht blinken die Lampen rot, und eine Hupe läuft, solange die Ladung tickt. `"alarmButtons": [[35.3, 4.5, 3.4]]` nennt die Mitte jedes Knopfes an der Wand, mit dem man den Alarm für alle an- und ausschaltet. Den Knopf selbst zeigt das Modell der Map. Mit der Regel `permanent_alarm` läuft der Alarm auf solchen Maps das ganze Match, nur ein Teil der Lampen bleibt als rote Notbeleuchtung an, und die Knöpfe schalten nichts ab.
 
 **Steigendes Wasser** steht in `water`. Es bedeckt immer die ganze Map, es zählt also nur die Höhe:
 
@@ -837,7 +837,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `permanent_alarm`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

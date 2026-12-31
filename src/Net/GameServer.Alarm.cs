@@ -21,21 +21,26 @@ public sealed partial class GameServer
     private const float HintPauseSeconds = 0.2f;
     private const string HintKey = "alarm";
     private const string HintText = "alarm.button";
+    private const string HintAlways = "alarm.always";
     private const string ClickSound = "base:assets/sounds/trap_click.wav";
     private const float ClickMeters = 12;
 
     private readonly HashSet<ushort> m_AtButton = [];
     private uint m_ButtonTick;
+    private bool m_ToldAlways;
 
     /// <summary>For tests.</summary>
     public bool Alarm { get; private set; }
+
+    /// <summary>Whether the host wants it to go on for the whole match.</summary>
+    private bool AlarmAlways => Settings.PermanentAlarm && m_Map.Light.RedAlert;
 
     private void SetAlarm(bool on)
     {
         if (on != Alarm)
         {
             Alarm = on;
-            SendToAll(new AlarmMessage(on));
+            SendToAll(new AlarmMessage(on, m_ToldAlways));
         }
     }
 
@@ -43,14 +48,14 @@ public sealed partial class GameServer
     {
         if (Alarm)
         {
-            SendTo(session, new AlarmMessage(true));
+            SendTo(session, new AlarmMessage(true, m_ToldAlways));
         }
     }
 
     /// <summary>Starts with the charge and ends with it.</summary>
     private void FollowCharge(string phase)
     {
-        if (m_Map.Light.RedAlert)
+        if (m_Map.Light.RedAlert && !AlarmAlways)
         {
             SetAlarm(phase == ChargePhase);
         }
@@ -67,7 +72,11 @@ public sealed partial class GameServer
         if (Tick >= m_ButtonTick)
         {
             m_ButtonTick = Tick + (uint)(ButtonPauseSeconds * Settings.TickRate);
-            SetAlarm(!Alarm);
+            if (!AlarmAlways)
+            {
+                SetAlarm(!Alarm);
+            }
+
             foreach (Session other in m_Sessions.Values)
             {
                 float away = Vector3.Distance(other.State.Position, session.State.Position);
@@ -87,6 +96,21 @@ public sealed partial class GameServer
         return session.Alive && m_Map.AlarmButtons.Any(button => Vector3.Distance(button, eye) < ButtonMeters && Vector3.Dot(Vector3.Normalize(button - eye), view) > ButtonView);
     }
 
+    /// <summary>In every tick, because the map and the rules can change at any time.</summary>
+    private void KeepAlarm()
+    {
+        if (AlarmAlways != m_ToldAlways)
+        {
+            m_ToldAlways = AlarmAlways;
+            Alarm = !m_ToldAlways;
+            SetAlarm(m_ToldAlways);
+        }
+        else if (m_ToldAlways)
+        {
+            SetAlarm(true);
+        }
+    }
+
     /// <summary>Whoever looks at a button reads what it does.</summary>
     private void ShowButtonHints()
     {
@@ -99,7 +123,7 @@ public sealed partial class GameServer
         {
             if (SeesButton(session) ? m_AtButton.Add(session.PlayerId) : m_AtButton.Remove(session.PlayerId))
             {
-                session.Hud(HintKey, m_AtButton.Contains(session.PlayerId) ? HintText : "");
+                session.Hud(HintKey, m_AtButton.Contains(session.PlayerId) ? AlarmAlways ? HintAlways : HintText : "");
             }
         }
     }

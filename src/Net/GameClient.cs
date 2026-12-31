@@ -150,6 +150,9 @@ public sealed partial class GameClient : IDisposable
     /// <summary>The red alarm runs, see <see cref="MapLight.RedAlert"/>.</summary>
     public bool Alarm { get; private set; }
 
+    /// <summary>True if the alarm never ends and only the emergency light is on.</summary>
+    public bool AlarmAlways { get; private set; }
+
     /// <summary>Until the water does something else, 0 if it stays like this.</summary>
     public float WaterSecondsLeft => m_WaterSeconds <= 0 ? 0 : MathF.Max(0, m_WaterSeconds - (float)Stopwatch.GetElapsedTime(m_WaterTold).TotalSeconds);
 
@@ -699,7 +702,7 @@ public sealed partial class GameClient : IDisposable
 
                 break;
             case AlarmMessage alarm:
-                Alarm = alarm.On;
+                (Alarm, AlarmAlways) = (alarm.On, alarm.Always);
                 break;
             case WaterMessage water:
                 (Water, m_WaterSeconds, m_WaterTold) = (water.Phase, water.Seconds, Stopwatch.GetTimestamp());

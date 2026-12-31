@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using SubnetZero.Core;
 using SubnetZero.ModApi;
@@ -51,5 +52,34 @@ internal static class AlarmTests
         a.Buttons = InputButtons.Use;
         match.Run(0.5);
         Check.That(match.Server.Alarm, "one has to look at the button");
+    }
+
+    [Test]
+    public static void ThePermanentAlarmNeverEnds()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { MapId = "base:uboot", Rules = new Dictionary<string, double> { ["permanent_alarm"] = 1 } });
+        TestPlayer a = match.Join("A");
+        match.RunUntil(() => a.Client.Alarm && a.Client.AlarmAlways, 2, "it runs from the start");
+        GameMap map = TestMatch.BaseContent.Maps["base:uboot"];
+        Vector3 button = map.AlarmButtons[0];
+        Vector3 place = new NavGrid(map).NearestPlace(button - new Vector3(0, 1.3f, 0))!.Value;
+        ((IScriptWorld)match.Server).Players[0].Position = place + new Vector3(0, 0.01f, 0);
+        Vector3 way = button - (place + new Vector3(0, a.Client.State.EyePosition.Y - a.Client.State.Position.Y, 0));
+        (a.Yaw, a.Pitch) = (MathF.Atan2(-way.X, -way.Z), MathF.Asin(way.Y / way.Length()));
+        match.Run(0.5);
+        a.Buttons = InputButtons.Use;
+        match.Run(1);
+        Check.That(match.Server.Alarm && a.Client.Alarm, "no button stops it");
+        TestPlayer late = match.Join("B");
+        match.RunUntil(() => late.Client.Alarm && late.Client.AlarmAlways, 2, "who comes later sees the same");
+    }
+
+    [Test]
+    public static void OtherMapsHaveNoPermanentAlarm()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { Rules = new Dictionary<string, double> { ["permanent_alarm"] = 1 } });
+        TestPlayer a = match.Join("A");
+        match.Run(0.5);
+        Check.That(!a.Client.Alarm && !match.Server.Alarm, "nothing to see on a map without red lamps");
     }
 }

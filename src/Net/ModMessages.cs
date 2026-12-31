@@ -153,7 +153,7 @@ public sealed record FieldClearedMessage : ServerMessage;
 /// <summary>What the water of the map does now. How high it is stands in every snapshot.</summary>
 /// <param name="Seconds">Until the next phase, 0 if none follows.</param>
 /// <summary>The red alarm of a map starts or ends, see <see cref="MapLight.RedAlert"/>.</summary>
-public sealed record AlarmMessage(bool On) : ServerMessage;
+public sealed record AlarmMessage(bool On, bool Always = false) : ServerMessage;
 
 public sealed record WaterMessage(WaterPhase Phase, float Seconds) : ServerMessage;
 
@@ -327,7 +327,7 @@ internal static class ModMessageFormat
                 writer.Byte(43).UShort(clip.Clip).UShort(clip.Part).UShort(clip.Parts).UShort((ushort)clip.Data.Length).Bytes(clip.Data);
                 break;
             case AlarmMessage alarm:
-                writer.Byte(90).Bool(alarm.On);
+                writer.Byte(90).Bool(alarm.On).Bool(alarm.Always);
                 break;
             case WaterMessage water:
                 writer.Byte(44).Byte((byte)water.Phase).Float(water.Seconds);
@@ -513,7 +513,7 @@ internal static class ModMessageFormat
                 message = new EveningAwardsMessage([.. awards.Where(award => Enum.IsDefined(award.Kind))], shown);
                 break;
             case 90:
-                message = new AlarmMessage(reader.Bool());
+                message = new AlarmMessage(reader.Bool(), reader.Bool());
                 break;
             case 44:
                 message = new WaterMessage((WaterPhase)reader.Byte(), reader.Float());

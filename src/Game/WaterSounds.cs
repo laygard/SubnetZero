@@ -9,6 +9,8 @@ namespace SubnetZero.Game;
 public sealed partial class WaterSounds : Node
 {
     private const string Siren = "base:assets/sounds/siren.ogg";
+    private const float HornVolume = -15;
+    private const float HornAlwaysVolume = -20;
     private const string Alarm = "base:assets/sounds/alarm.ogg";
     private const string Below = "base:assets/sounds/underwater.ogg";
     private const string Gasp = "base:assets/sounds/gasp.ogg";
@@ -25,7 +27,7 @@ public sealed partial class WaterSounds : Node
 
     private readonly AudioStreamPlayer m_Siren = new() { VolumeDb = -7 };
     // Quiet enough that steps and the ticking charge stay audible.
-    private readonly AudioStreamPlayer m_Horn = new() { VolumeDb = -15 };
+    private readonly AudioStreamPlayer m_Horn = new() { VolumeDb = HornVolume };
     private readonly AudioStreamPlayer m_Below = new() { VolumeDb = -10 };
     private readonly AudioStreamPlayer m_Own = new() { VolumeDb = -5 };
     private double m_NextStroke;
@@ -100,8 +102,10 @@ public sealed partial class WaterSounds : Node
     }
 
     /// <summary>On a map whose lamps turn red the horn sounds again and again until the alarm is over.</summary>
-    public void SoundAlert(ModAssets assets, bool on)
+    public void SoundAlert(ModAssets assets, bool on, bool always)
     {
+        // For a whole match it stays behind steps and shots.
+        m_Horn.VolumeDb = always ? HornAlwaysVolume : HornVolume;
         if (on && !m_Alert)
         {
             if (assets.Sound(Alarm) is AudioStreamOggVorbis horn)
