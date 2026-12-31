@@ -58,14 +58,14 @@ SURFACES = {
     "concrete_old_photo": ("concrete_wall_007", "concrete", 0.8, 0.9, 1.5, 0),
     "planks_photo": ("raw_plank_wall", "wood", 0.8, 0.8, 0.9, 0),
     # Winter: fresh snow, what is left of it on a cleared road, and slopes seen from the air. Nothing calculated came before them.
-    "snow": ("snow_02", (228, 233, 240), 0.0, 0.5, 0.8, 0),
+    "snow": ("snow_02", (228, 233, 240), 0.0, 0.5, 0.3, 0),
     "snow_road": ("asphalt_snow", (150, 152, 156), 0.35, 0.8, 0.8, 0),
     "snow_slopes": ("snow_field_aerial", (222, 227, 235), 0.6, 0.7, 0.45, 0),
 }
 # Snow lets light through, so its hollows are never as dark as the picture of the shadows says.
 BRIGHT_HOLLOWS = ("snow", "snow_slopes")
 # Light stones in the dark would glitter while walking: how much of what is brighter than the average stays, and how much of the relief
-CALM = {"dry_ground_photo": (0.5, 0.65), "asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
+CALM = {"snow": (1.0, 0.6), "dry_ground_photo": (0.5, 0.65), "asphalt_photo": (0.35, 0.65), "asphalt_old_photo": (0.6, 0.8), "ballast_photo": (0.6, 1.0)}
 # So smooth or so far away that half the size of the normals shows the same
 SMOOTH = ("cladding_photo", "metal_photo", "floor_photo", "floor_old_photo", "plaster_photo", "concrete_photo", "concrete_old_photo", "roof_tiles_photo", "rock_photo")
 RELIEF = ("brick_photo", "setts_photo", "roof_tiles_photo", "rubble_photo", "paving_photo", "ballast_photo")

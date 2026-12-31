@@ -23,6 +23,8 @@ public static class LandscapeSurface
         uniform sampler2D stain_map : filter_linear_mipmap, repeat_enable, hint_default_white;
         uniform float scale = 0.0111;
         uniform float rock_scale = 0.0111;
+        // 1 for land under snow, whose pale blue would pass for water otherwise
+        uniform float winter = 0.0;
         global uniform vec4 rain;
 
         varying vec3 place;
@@ -52,7 +54,7 @@ public static class LandscapeSurface
             vec3 tone = COLOR.rgb;
             // Water and houses in the distance have the same material, but nothing blue or grey grows.
             float strongest = max(tone.r, tone.g);
-            float land = smoothstep(0.1, 0.3, (strongest - tone.b) / max(strongest, 0.001));
+            float land = max(winter, smoothstep(0.1, 0.3, (strongest - tone.b) / max(strongest, 0.001)));
 
             float choice = smoothstep(0.7, 0.95, texture(stain_map, place.xz / 610.0).r);
             // Trees have the same material too. They are darker than any field and stand upright, stone on them would make them grey.
@@ -116,6 +118,7 @@ public static class LandscapeSurface
 
         material.SetShaderParameter("scale", 1 / Mathf.Max(ground.Info.Meters, 1));
         material.SetShaderParameter("rock_scale", 1 / Mathf.Max(rock.Info.Meters, 1));
+        material.SetShaderParameter("winter", ground.Info.StepKind == StepKind.Snow ? 1f : 0f);
         return material;
     }
 }

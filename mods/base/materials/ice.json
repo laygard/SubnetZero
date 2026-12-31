@@ -1,0 +1,7 @@
+{
+  "id": "base:ice",
+  "color": "#d3e4ee",
+  "roughness": 0.12,
+  "metallic": 0,
+  "surface": "glass"
+}
