@@ -18,9 +18,9 @@ public sealed partial class WorldView
     private const float PointLoss = 0.35f;
     private const float AreaShadow = 0.9f;
 
-    /// <summary>Glossy floors show the area and not also the point behind it.</summary>
+    /// <summary>Glossy floors show both the area and the point behind it, so the area gets less of it.</summary>
     private const float LampSpecular = 0.4f;
-    private const float AreaSpecular = 0.5f;
+    private const float AreaSpecular = 0.25f;
 
     /// <summary>
     /// For the lamps whose body is not known. A size would be more exact, but the engine then shows a ball of that size in glossy walls,
@@ -31,7 +31,7 @@ public sealed partial class WorldView
 
     private const int MostWindows = 3;
     /// <summary>"--window-light 8" tries another strength.</summary>
-    private static readonly float m_WindowEnergy = float.TryParse(AutoTest.Argument("--window-light"), System.Globalization.CultureInfo.InvariantCulture, out float energy) ? energy : 4;
+    private static readonly float m_WindowEnergy = float.TryParse(AutoTest.Argument("--window-light"), System.Globalization.CultureInfo.InvariantCulture, out float energy) ? energy : 5;
     private const float WindowFadeSeconds = 0.7f;
 
     /// <summary>One for each of <see cref="m_RoomLamps"/>, or null where no body is known.</summary>
@@ -133,7 +133,8 @@ public sealed partial class WorldView
             OmniLight3D lamp = m_RoomLamps[index];
             float left = 1 - (PointLoss * share);
             lamp.LightEnergy = m_LampEnergies[index] * left;
-            lamp.LightSpecular = LampSpecular * (1 - share);
+            // Glossy ceilings only shine because of it, the area looks away from them.
+            lamp.LightSpecular = LampSpecular / left;
             // The light that walls throw back stays the same.
             lamp.LightIndirectEnergy = 1 / left;
             area.LightEnergy = m_LampEnergies[index] * AreaShare * share;
