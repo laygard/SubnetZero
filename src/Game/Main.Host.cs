@@ -120,6 +120,7 @@ public sealed partial class Main
     [
         ("modifiers.surprises", ["power_ups", "power_up_time", "traps"]),
         (WeaponModifiers, ["funny_hits", "funny_hits_damage", "funny_hits_time", "headshot_only", "explosion_radius"]),
+        ("modifiers.light", ["pitch_dark"]),
         ("modifiers.movement", ["gravity", "gravity_change", "speed", "jump"]),
     ];
 

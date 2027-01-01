@@ -24,6 +24,9 @@ public enum InputButtons : ushort
 
     /// <summary>Throws the chosen grenade, whatever is in the hands, and goes back to that afterwards.</summary>
     ThrowGrenade = 8192,
+
+    /// <summary>The torch at the weapon is on. Not a key that is held, but what the player has chosen.</summary>
+    Torch = 16384,
 }
 
 /// <summary>

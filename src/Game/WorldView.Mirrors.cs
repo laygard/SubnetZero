@@ -28,7 +28,7 @@ public sealed partial class WorldView
 
     private readonly List<(ReflectionProbe Probe, float Due)> m_Mirrors = [];
     private GameMap? m_MirrorMap;
-    private bool m_MirrorNight;
+    private (bool, bool) m_MirrorNight;
     private bool m_MirrorAlert;
 
     /// <summary>Rays show all of this, and people as well.</summary>
@@ -52,9 +52,9 @@ public sealed partial class WorldView
             BuildMirrors(m_GameMap);
         }
 
-        if (m_MirrorNight != m_IsNight || m_MirrorAlert != m_Alert > 0.5f)
+        if (m_MirrorNight != (m_IsNight, m_IsDark) || m_MirrorAlert != m_Alert > 0.5f)
         {
-            (m_MirrorNight, m_MirrorAlert) = (m_IsNight, m_Alert > 0.5f);
+            (m_MirrorNight, m_MirrorAlert) = ((m_IsNight, m_IsDark), m_Alert > 0.5f);
             RenewMirrors(null);
         }
 
@@ -77,7 +77,7 @@ public sealed partial class WorldView
 
     private void BuildMirrors(GameMap map)
     {
-        (m_MirrorMap, m_MirrorNight, m_MirrorAlert) = (map.Original, m_IsNight, m_Alert > 0.5f);
+        (m_MirrorMap, m_MirrorNight, m_MirrorAlert) = (map.Original, (m_IsNight, m_IsDark), m_Alert > 0.5f);
         foreach (MeshInstance3D mesh in ModAssets.FindAll<MeshInstance3D>(m_Map))
         {
             if (mesh.Layers == WorldLayer)

@@ -121,6 +121,9 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>Looks like a thing at the moment.</summary>
     public bool IsDisguised => m_Object is not null;
 
+    /// <summary>In front of whatever is in the hand.</summary>
+    public Vector3 TorchPlace => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.Muzzle) : GlobalPosition + new Vector3(0, 1.4f, 0);
+
     public Vector3 NextMuzzle() => HeldWeapon is { } weapon && weapon.IsInsideTree() ? weapon.ToGlobal(weapon.NextMuzzle()) : GlobalPosition + new Vector3(0, 1.4f, 0);
 
     /// <summary>Only for pictures: this share of a blow, whatever the time says.</summary>
@@ -737,7 +740,8 @@ public sealed partial class PlayerFigure : Node3D
         }
         else if (m_Role == FigureRole.Shadow)
         {
-            ForEachPart(part => part.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
+            // On a layer of their own, because the own torch must not meet the own body.
+            ForEachPart(part => (part.CastShadow, part.Layers) = (GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, WorldView.FigureLayer));
         }
         else
         {

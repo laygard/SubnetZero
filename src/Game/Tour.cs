@@ -616,11 +616,28 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
 
         // Somebody in the dark at the lowest quality.
-        Step(1.5, MakeNight);
+        Step(1.5, () => MakeNight());
         Step(0.4, () =>
         {
             ShowFigure();
             screenshot("night-figure");
+        });
+
+        // Somebody with a torch while nothing else shines, and what the own one shows.
+        Step(1.5, () =>
+        {
+            MakeNight(dark: true);
+            main.Session!.SwitchTorch(true);
+        });
+        Step(1, () =>
+        {
+            ShowFigure();
+            screenshot("dark-figure");
+        });
+        Step(0.5, () =>
+        {
+            main.Session!.UseOwnEyes();
+            screenshot("dark-torch");
         });
     }
 
@@ -813,7 +830,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         }
 
         // The same match at night, last of all, so that a slow computer has all other pictures by then.
-        m_Steps.Enqueue((1.5, MakeNight));
+        m_Steps.Enqueue((1.5, () => MakeNight()));
         foreach ((string name, Godot.Vector3 from, Godot.Vector3 to) in MapViews[role].Take(AutoTest.Argument("--views") is null ? 2 : 0))
         {
             m_Steps.Enqueue((1, () => main.GetViewport().GetCamera3D().LookAtFromPosition(from, to, Godot.Vector3.Up)));
@@ -842,9 +859,9 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
     }
 
     /// <summary>By the same way as a host who changes the rules during the game.</summary>
-    private void MakeNight() => main.Session!.Host!.Ask(server =>
+    private void MakeNight(bool dark = false) => main.Session!.Host!.Ask(server =>
     {
-        server.ChangeSettings(server.Settings with { TimeOfDay = TimeOfDay.Night });
+        server.ChangeSettings(server.Settings with { TimeOfDay = TimeOfDay.Night, PitchDark = dark });
         server.ApplySettings();
         return true;
     });

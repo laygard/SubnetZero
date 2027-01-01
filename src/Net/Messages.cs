@@ -13,6 +13,9 @@ public readonly record struct PlayerSnapshot(
     /// <summary>What the others see of a shield.</summary>
     public ShieldLook Shield { get; init; } = ShieldLook.None;
 
+    /// <summary>Whether the torch at the weapon shines.</summary>
+    public bool Torch { get; init; }
+
     /// <summary>Of the figure. Only in replays, otherwise messages of their own tell it.</summary>
     public float Size { get; init; } = 1;
 
@@ -89,7 +92,10 @@ internal static class MessageFormat
         .UShort(player.PlayerId).Vector(player.Position)
         .Short(PackAngle(player.Yaw)).Short(PackAngle(player.Pitch))
         .Byte((byte)((player.Crouching ? 1 : 0) | (player.Alive ? 2 : 0) | (player.Protected ? 4 : 0) | ((player.Team & 15) << 3) | (player.Reloading ? 128 : 0)))
-        .Byte(player.Weapon).Byte(player.Shield.Weapon).Byte((byte)MathF.Round(player.Shield.Raised * 255)).Byte(player.Shield.Cracks);
+        .Byte(player.Weapon).Byte(player.Shield.Weapon).Byte((byte)MathF.Round(player.Shield.Raised * 255)).Byte((byte)(player.Shield.Cracks | (player.Torch ? TorchBit : 0)));
+
+    /// <summary>Next to the cracks of a shield, which are only a few.</summary>
+    private const int TorchBit = 128;
 
     public static PlayerSnapshot ReadPlayer(ref PacketReader reader)
     {
@@ -98,9 +104,11 @@ internal static class MessageFormat
         float yaw = reader.Short() / AngleScale;
         float pitch = reader.Short() / AngleScale;
         byte flags = reader.Byte();
+        byte cracks;
         return new PlayerSnapshot(id, position, yaw, pitch, (flags & 1) != 0, (flags & 2) != 0, (byte)((flags >> 3) & 15), (flags & 4) != 0, reader.Byte(), (flags & 128) != 0)
         {
-            Shield = new ShieldLook(reader.Byte(), reader.Byte() / 255f, reader.Byte()),
+            Shield = new ShieldLook(reader.Byte(), reader.Byte() / 255f, (byte)((cracks = reader.Byte()) & ~TorchBit)),
+            Torch = (cracks & TorchBit) != 0,
         };
     }
 
@@ -162,7 +170,7 @@ internal static class MessageFormat
         .Float(state.Modifiers.Speed).Float(state.Modifiers.Gravity).Float(state.Modifiers.Jump).Byte(state.Modifiers.AirJumps).Byte(state.AirJumpsUsed)
         .Byte(state.ActiveSlot).UShort(state.CooldownTicks).UShort(state.ReloadTicks).Float(state.RecoilShots).Byte(state.BurstLeft).UShort(state.SpinTicks)
         .Float(state.RecoilOffset.X).Float(state.RecoilOffset.Y).Float(state.RecoilGoal.X).Float(state.RecoilGoal.Y).Short(state.RecoilWait).Float(state.Heat).Float(state.AimShare)
-        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0) | (state.ReloadWaits ? 8 : 0)))
+        .Float(state.ShieldRaised).Byte((byte)((state.ShieldLowered ? 1 : 0) | (state.ShieldKeyHeld ? 2 : 0) | (water ? 4 : 0) | (state.ReloadWaits ? 8 : 0) | (state.Torch ? 16 : 0)))
         .Byte(state.Primary.Weapon).Short(state.Primary.Magazine).Short(state.Primary.Reserve).Byte(state.Primary.Mode)
         .Byte(state.Secondary.Weapon).Short(state.Secondary.Magazine).Short(state.Secondary.Reserve).Byte(state.Secondary.Mode)
         .Byte(state.Melee.Weapon).Byte((byte)state.Melee.Magazine)
@@ -215,6 +223,7 @@ internal static class MessageFormat
         state.ShieldRaised = reader.Float();
         byte shield = reader.Byte();
         (state.ShieldLowered, state.ShieldKeyHeld, state.ReloadWaits) = ((shield & 1) != 0, (shield & 2) != 0, (shield & 8) != 0);
+        state.Torch = (shield & 16) != 0;
         state.Primary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Secondary = new WeaponSlot(reader.Byte(), reader.Short(), reader.Short(), reader.Byte());
         state.Melee = new WeaponSlot(reader.Byte(), reader.Byte(), 0);

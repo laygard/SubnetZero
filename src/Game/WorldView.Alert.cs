@@ -23,6 +23,9 @@ public sealed partial class WorldView
     private const string RedMaterial = "lamp_red";
     internal const string LampMaterial = "lamp_";
 
+    /// <summary>See the part about the night in docs/MODS.md.</summary>
+    private const string NightLampMaterial = "lamp";
+
     private static readonly Color m_AlertColor = new(1, 0.2f, 0.13f);
     private static readonly Color m_AlertShade = new(1, 0.42f, 0.34f);
     private static readonly Color m_AlertGlass = new(0.3f, 0.12f, 0.1f);
@@ -72,7 +75,7 @@ public sealed partial class WorldView
             }
 
             float left = m_EmergencyLamps.Contains(i) ? Mathf.Lerp(EmergencyDark, EmergencyBright, wave) : EmergencyRest;
-            m_LampEnergies[i] = m_GameMap.Light.Lamps[i].Energy * Mathf.Lerp(swell, left, m_Emergency * m_Alert);
+            m_LampEnergies[i] = m_GameMap.Light.Lamps[i].Energy * RoomLampShare * Mathf.Lerp(swell, left, m_Emergency * m_Alert);
             ShareLampLight(i);
         }
 
@@ -89,13 +92,18 @@ public sealed partial class WorldView
 
         if (m_Alert <= 0)
         {
-            foreach ((MeshInstance3D mesh, int surface, Material? before, _, _) in m_LampGlass)
-            {
-                mesh.SetSurfaceOverrideMaterial(surface, before);
-            }
-
-            m_LampGlass.Clear();
+            PutLampGlassBack();
         }
+    }
+
+    private void PutLampGlassBack()
+    {
+        foreach ((MeshInstance3D mesh, int surface, Material? before, _, _) in m_LampGlass.Where(lamp => IsInstanceValid(lamp.Mesh)))
+        {
+            mesh.SetSurfaceOverrideMaterial(surface, before);
+        }
+
+        m_LampGlass.Clear();
     }
 
     /// <summary>Lamps that are red anyway, and as many others as it takes to have one every few meters on each deck.</summary>
@@ -114,13 +122,14 @@ public sealed partial class WorldView
     }
 
     /// <summary>As it is without an alarm, by day or at night.</summary>
-    private float CalmAmbient => m_IsNight ? (m_GameMap!.Light.Night ?? new NightLight()).Ambient * NightAmbient : m_GameMap!.Light.Ambient;
+    private float CalmAmbient => m_IsNight ? NightOfNow.Ambient * NightAmbient : m_GameMap!.Light.Ambient;
 
     private void ForgetAlert()
     {
         m_Emergency = 0;
         m_Rays.LampTint = Colors.White;
         m_LampGlass.Clear();
+        m_LampsAreOut = false;
         m_Alert = 0;
     }
 
@@ -130,7 +139,7 @@ public sealed partial class WorldView
         {
             for (int i = 0; i < (mesh.Mesh?.GetSurfaceCount() ?? 0); i++)
             {
-                if (mesh.GetActiveMaterial(i) is StandardMaterial3D usual && usual.ResourceName.StartsWith(LampMaterial, System.StringComparison.Ordinal))
+                if (mesh.GetActiveMaterial(i) is StandardMaterial3D usual && (usual.ResourceName == NightLampMaterial || usual.ResourceName.StartsWith(LampMaterial, System.StringComparison.Ordinal)))
                 {
                     var glass = (StandardMaterial3D)usual.Duplicate();
                     glass.AlbedoColor = m_AlertGlass;

@@ -370,6 +370,8 @@ Ziegel (`brick`) brechen entlang der Fugen: eine Reihe ist 7 cm hoch, ein Ziegel
 - Unter allem, was Kollision hat oder im Modell steht, bleibt es trocken, auch unter Vordächern und Markisen. Pflanzen halten keinen Regen ab.
 - Wo Regen hinkommt, wird aus der obersten Fläche an jeder Stelle berechnet. Unter einem Dach mit einem offenen Stockwerk darüber regnet es also nicht hinein.
 
+**Stockfinster:** Mit der Regel `pitch_dark` ist auf jeder Map Nacht, auch auf denen ohne Tageslicht. Mond, Lampen (`lamps`, `night.lamps`, Materialien `lamp` und `lamp_…`) und helle Fenster sind dann aus. `night` braucht dafür keine eigenen Angaben.
+
 **Nacht:** Der Host wählt mit der Regel `time_of_day`: 0 wie die Map, 1 Tag, 2 Nacht, 3 Zufall je Match. Jede Map funktioniert ohne eigene Angaben:
 
 - Flächen mit dem Material `lamp` im Modell leuchten und bekommen ein Licht. Liegen sie näher als 5 m zusammen, teilen sie sich eins.
@@ -699,7 +701,7 @@ game.on("ActionPressed", function(event)
 end)
 ```
 
-Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`, Maus `"MouseMiddle"`, `"MouseXbutton1"`. Nach der Installation vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `J` `H` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Alt`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
+Tasten heißen wie in Godot: `"F"`, `"F5"`, `"Shift"`, Ziffern `"Key5"`, Maus `"MouseMiddle"`, `"MouseXbutton1"`. Nach der Installation vom Spiel belegt sind `W` `A` `S` `D` `E` `R` `Q` `G` `J` `H` `L` `B` `M` `V` `F`, Ziffern, Leertaste, `Shift`, `Ctrl`, `Tab`, `Alt`, `Esc`, `F1` bis `F8`, vom Grundspiel als Mod `N`, `X`, `C` und `T`.
 
 Schreib Tasten nie fest in Texte, denn jeder kann sie ändern. In den Dateien unter `loca` setzt das Spiel für `{key:use}` die Taste ein, die der Spieler wirklich hat, und für `{key:meine_mod:haken}` die einer eigenen Aktion (Id der Mod, Doppelpunkt, Name). Die wichtigsten Namen: `use`, `fire`, `aim`, `reload`, `jump`, `crouch`, `drop`, `buy`, `team`, `score`. Alle stehen in `src/Core/KeyBindings.cs`.
 
@@ -871,7 +873,7 @@ Fertige Regelsätze liegen in `presets/`:
 { "id": "meine_mod:schnell", "nameKey": "preset.schnell", "mode": "base:tactical", "rules": { "win_rounds": 3 }, "bannedWeapons": [] }
 ```
 
-Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `permanent_alarm`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
+Ohne `mode` passt eine Voreinstellung zu allen Modi. `rules` nimmt die Einstellungen des Modus und die allgemeinen: `max_health`, `respawn_time`, `spawn_protection`, `friendly_fire`, `balance_teams`, `fall_damage`, `time_of_day`, `permanent_alarm`, `pitch_dark`, `weather`, `speed`, `gravity`, `jump`, `kill_cam` (0 aus, 1 wie der Modus es will, 2 immer), `kill_cam_time`, `mod_speed` und `mod_wait`.
 
 ### Geheimnisse
 

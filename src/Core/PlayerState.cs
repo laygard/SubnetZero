@@ -85,6 +85,9 @@ public struct PlayerState
     public bool ShieldLowered;
     public bool ShieldKeyHeld;
 
+    /// <summary>Whether the torch at the weapon is on.</summary>
+    public bool Torch;
+
     /// <summary>The player broke off a reload to raise the shield. An empty weapon is not reloaded by itself until the player asks for it.</summary>
     public bool ReloadWaits;
 

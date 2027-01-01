@@ -164,6 +164,7 @@ public sealed partial class GameSession
         m_World.FadeShotLine(clip.IsAfterKill ? 1 : ShotLineBefore * Mathf.SmoothStep(-ShotLineAhead, 0, clip.SecondsAfterKill));
         IReadOnlyList<PlayerSnapshot> players = clip.Players;
         m_World.ShowPlayers(players, m_Client, delta, disguiseOf: clip.DisguiseOf);
+        m_World.ShowTorches(m_Camera, state.Torch, players, delta);
         // The own body of somebody who has survived would stand in the picture.
         ShowOwnBody(delta, 1, hidden: true);
         ShowKillerHands(clip, state, weapon, delta);

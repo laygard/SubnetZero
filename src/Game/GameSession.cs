@@ -195,6 +195,15 @@ public sealed partial class GameSession : Node3D
     /// <summary>For pictures from another camera, in which the weapon and arms of the own view would hang in the air.</summary>
     public bool HidesHands { get; set; }
 
+    /// <summary>Stays as the player left it, also in the next life.</summary>
+    private bool m_Torch;
+
+    /// <summary>For automatic tests.</summary>
+    public void SwitchTorch(bool on) => m_Torch = on;
+
+    /// <summary>The same, after another camera was used.</summary>
+    public void UseOwnEyes() => m_Camera.MakeCurrent();
+
     /// <summary>A trick with the weapon is going on.</summary>
     public bool IsPlayingWithWeapon => m_ViewModel.IsPlaying;
 
@@ -310,6 +319,10 @@ public sealed partial class GameSession : Node3D
                 break;
             case KeyIds.Grenades:
                 SelectGrenade();
+                break;
+            case KeyIds.Torch:
+                m_Torch = !m_Torch;
+                Play(m_Feedback, m_Assets!.SoundOf(m_Client.ActiveWeapon, "dry") ?? SoundBank.Reload);
                 break;
             case KeyIds.Drop:
                 m_Client.DropWeapon();
@@ -544,7 +557,7 @@ public sealed partial class GameSession : Node3D
 
     private void UpdateGame(double delta)
     {
-        m_World.SetNight(m_Client.IsNight);
+        m_World.SetNight(m_Client.IsNight, m_Client.IsDark);
         m_World.SetWeather(m_Client.Weather);
         m_World.WorldSeconds = m_Client.WorldSeconds;
         m_World.FeelsBlasts = !Mode.Still;
@@ -642,6 +655,8 @@ public sealed partial class GameSession : Node3D
         m_LastMoney = m_Client.Own.Money;
         m_World.ShowPlayers(players, m_Client, (float)delta, hidden: watched);
         ShowOwnBody((float)delta, (float)(m_TickTime / tickSeconds));
+        bool torch = m_Client.Alive ? m_Torch && m_Disguise is null : players.Any(player => player.PlayerId == watched && player.Torch);
+        m_World.ShowTorches(m_Camera, torch, players, (float)delta);
         m_World.ShowEntities(m_Client.Entities, m_Client, (float)delta);
         m_World.ShowMarkers(m_Client.OtherMarkers, (float)delta);
         ShowDecor();
@@ -661,7 +676,7 @@ public sealed partial class GameSession : Node3D
         PlayerState state = m_Client.State;
         m_World.ShowFlood(state.WaterLevel, m_Client.Water, (GetViewport().GetCamera3D() ?? m_Camera).GlobalPosition, delta);
         bool alert = m_Client.Alarm && m_Client.Map.Light.RedAlert;
-        m_World.ShowAlert(alert, delta, m_Client.AlarmAlways);
+        m_World.ShowAlert(alert && !m_Client.IsDark, delta, m_Client.AlarmAlways);
         m_WaterSounds.SoundAlert(m_Assets!, alert, m_Client.AlarmAlways);
         m_WaterSounds.Update(m_Assets!, state, m_Client.Alive, m_World.IsUnderWater, m_Client.Own.Air, m_Client.Water, delta);
     }
@@ -1013,7 +1028,10 @@ public sealed partial class GameSession : Node3D
 
     private static float Approach(float speed, float delta) => 1f - Mathf.Exp(-speed * delta);
 
-    private InputButtons ReadButtons()
+    /// <summary>Also while a menu is open the torch stays as it is.</summary>
+    private InputButtons ReadButtons() => ReadHeldButtons() | (m_Torch ? InputButtons.Torch : InputButtons.None);
+
+    private InputButtons ReadHeldButtons()
     {
         if (InputOverride is not null)
         {

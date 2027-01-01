@@ -78,7 +78,7 @@ public sealed record ChatMessage(string Text) : ServerMessage;
 /// <param name="Night">Whether it is night. Everybody has to see the same.</param>
 /// <param name="Weather">Whether it rains, the same for everybody as well.</param>
 /// <param name="Shop">Whether weapons are bought. Only counts in modes that leave it to the host.</param>
-public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, Weather Weather, bool Shop, byte Grenades = 0) : ServerMessage
+public sealed record RulesMessage(string MapId, int MaxHealth, MovementSettings Movement, IReadOnlyList<byte> Banned, bool Night, Weather Weather, bool Shop, byte Grenades = 0, bool Dark = false) : ServerMessage
 {
     public MatchInfo? Match { get; init; }
 }
@@ -257,7 +257,7 @@ internal static class ModMessageFormat
                 break;
             case RulesMessage rules:
                 MessageFormat.Write(writer.Byte(18).Text(rules.MapId).Int(rules.MaxHealth), rules.Movement);
-                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Bool(rules.Night).Byte((byte)rules.Weather).Bool(rules.Shop).Byte(rules.Grenades);
+                writer.Byte((byte)rules.Banned.Count).Bytes(rules.Banned.ToArray()).Byte((byte)((rules.Night ? 1 : 0) | (rules.Dark ? 2 : 0))).Byte((byte)rules.Weather).Bool(rules.Shop).Byte(rules.Grenades);
                 rules.Match?.Write(writer, ReliableStream.MaxMessageSize);
                 break;
             case DisguiseMessage disguise:
@@ -423,7 +423,8 @@ internal static class ModMessageFormat
                 message = new ChatMessage(TextRules.Clean(reader.Text(), MaxText));
                 break;
             case 18:
-                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), reader.Bool(), (Weather)Math.Min(reader.Byte(), (byte)Weather.Storm), reader.Bool(), reader.Byte()) { Match = MatchInfo.Read(ref reader) };
+                byte sky;
+                message = new RulesMessage(reader.Text(), reader.Int(), MessageFormat.ReadMovement(ref reader), reader.Bytes(reader.Byte()), ((sky = reader.Byte()) & 1) != 0, (Weather)Math.Min(reader.Byte(), (byte)Weather.Storm), reader.Bool(), reader.Byte(), (sky & 2) != 0) { Match = MatchInfo.Read(ref reader) };
                 break;
             case 19:
                 message = new DisguiseMessage(reader.UShort(), reader.Text(), reader.Vector(), Math.Clamp(reader.Float(), ModApi.FormDescription.MinScale, ModApi.FormDescription.MaxScale));

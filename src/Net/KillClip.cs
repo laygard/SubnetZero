@@ -14,6 +14,7 @@ public readonly record struct KillClipView(
     Vector3 Position, float Yaw, float Pitch, bool Crouching, bool OnGround, bool Zoomed, byte Weapon, float AimShare, ushort ReloadTicks, float Spin, byte Magazine)
 {
     public ShieldLook Shield { get; init; } = ShieldLook.None;
+    public bool Torch { get; init; }
 }
 
 /// <summary>Somebody the killer could see.</summary>
@@ -98,7 +99,7 @@ public sealed record KillClip
             WriteVector(writer, view.Position);
             writer.Write(PackAngle(view.Yaw));
             writer.Write(PackAngle(view.Pitch));
-            writer.Write((byte)((view.Crouching ? 1 : 0) | (view.OnGround ? 2 : 0) | (view.Zoomed ? 4 : 0)));
+            writer.Write((byte)((view.Crouching ? 1 : 0) | (view.OnGround ? 2 : 0) | (view.Zoomed ? 4 : 0) | (view.Torch ? 8 : 0)));
             writer.Write(view.Weapon);
             writer.Write(PackShare(view.AimShare));
             writer.Write(view.ReloadTicks);
@@ -144,6 +145,7 @@ public sealed record KillClip
                 WriteShield(writer, moment.Shield);
                 writer.Write((byte)Math.Clamp(MathF.Round(moment.Size * SizeScale), 1, byte.MaxValue));
                 writer.Write((byte)(worn.IndexOf(moment.Worn) + 1));
+                writer.Write(moment.Torch);
             });
         }
 
@@ -208,7 +210,7 @@ public sealed record KillClip
             views[i] = new KillClipView(
                 position, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (state & 4) != 0, reader.Byte(), reader.Byte() / 255f, reader.UShort(), reader.Byte() / 255f, reader.Byte())
             {
-                Shield = ReadShield(ref reader),
+                Shield = ReadShield(ref reader), Torch = (state & 8) != 0,
             };
         }
 
@@ -238,7 +240,7 @@ public sealed record KillClip
                 byte state = reader.Byte();
                 moments[i] = new PlayerSnapshot(id, place, yaw, pitch, (state & 1) != 0, (state & 2) != 0, (byte)((state >> 3) & 15), (state & 4) != 0, reader.Byte(), (state & 128) != 0)
                 {
-                    Shield = ReadShield(ref reader), Size = reader.Byte() / SizeScale, Worn = reader.Byte() is byte set && set < worn.Count ? worn[set] : [],
+                    Shield = ReadShield(ref reader), Size = reader.Byte() / SizeScale, Worn = reader.Byte() is byte set && set < worn.Count ? worn[set] : [], Torch = reader.Bool(),
                 };
             }
 

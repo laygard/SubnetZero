@@ -109,6 +109,8 @@ public sealed class WaterSurface
                 EMISSION = ALBEDO * room.rgb * glow;
                 ALBEDO *= 0.15;
             }
+            vec3 mirror = vec3(0.0);
+            float share = 0.0;
             // Real rays know what is around it. The waves bend the picture, near ones more, and most of all up and down.
             bool in_lens = ray_lens_size.w > 0.0 && abs(VIEWPORT_SIZE.x - ray_lens_size.x) + abs(VIEWPORT_SIZE.y - ray_lens_size.y) < 0.5;
             if (in_lens || (ray_size.w > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5)) {
@@ -119,10 +121,19 @@ public sealed class WaterSurface
                     image = mirrored(SCREEN_UV, in_lens);
                 }
                 if (image.a > 1.5) {
-                    RADIANCE = vec4(image.rgb, 1.0);
+                    mirror = image.rgb;
+                    share = 0.05 + 0.95 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+                    share *= 1.0 - 0.7 * clamp(foam, 0.0, 1.0);
+                    // Whatever is not mirrored goes into the water, so its own color is weaker.
+                    ALBEDO *= 0.75 * (1.0 - share);
+                    EMISSION *= 1.0 - share;
+                    RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
                 }
             }
             ALPHA = clamp(mix(mix(0.38, 0.88, flat_view), mix(0.8, 0.95, flat_view), murk) + bright * 0.18 * (1.0 - murk) + foam * 0.35 + abs(drops - 1.0) * 0.5, 0.0, 0.96);
+            // Clear water mirrors as well as a murky one. Dividing takes away what the opacity would take.
+            ALPHA = mix(ALPHA, 1.0, share * 0.9);
+            EMISSION += mirror * share / ALPHA;
         }
         """;
 

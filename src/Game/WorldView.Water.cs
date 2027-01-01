@@ -133,7 +133,7 @@ public sealed partial class WorldView
         return layer;
     }
 
-    private void ShowRoom(GameMap map) => m_Flood?.SetInstanceShaderParameter("room", map.Light.Indoors ? m_IsNight ? m_RoomAtNight : m_RoomByDay : new Color(0, 0, 0, 0));
+    private void ShowRoom(GameMap map) => m_Flood?.SetInstanceShaderParameter("room", map.Light.Indoors ? m_IsDark ? Colors.Black : m_IsNight ? m_RoomAtNight : m_RoomByDay : new Color(0, 0, 0, 0));
 
     private void ShowAlarm(bool on, float level, float delta)
     {

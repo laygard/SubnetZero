@@ -139,6 +139,9 @@ public sealed partial class GameClient : IDisposable
 
     /// <summary>Decided by the server, so that nobody sees more than others.</summary>
     public bool IsNight { get; private set; }
+
+    /// <summary>No lamp shines anywhere.</summary>
+    public bool IsDark { get; private set; }
     public Weather Weather { get; private set; }
 
     /// <summary>Seconds since the start of the server at the moment that is on the screen, for everything that all players have to see at once.</summary>
@@ -715,7 +718,7 @@ public sealed partial class GameClient : IDisposable
             case RulesMessage rules:
                 m_Session = Session with { MapId = rules.MapId, MaxHealth = rules.MaxHealth, Movement = rules.Movement, Match = rules.Match };
                 BannedWeapons = rules.Banned;
-                IsNight = rules.Night;
+                (IsNight, IsDark) = (rules.Night, rules.Dark);
                 Weather = rules.Weather;
                 m_Shop = rules.Shop;
                 StartGrenades = rules.Grenades;

@@ -74,15 +74,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         float[] numbers = Numbers(string.Join(',', place.Skip(1)));
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
         m_Camera.RotationDegrees = new Vector3(numbers.Length > 4 ? numbers[4] : 0, numbers[3], 0);
-        m_World.SetNight(Value("--night") is not null);
-        if (Value("--torch") is not null)
-        {
-            m_Camera.AddChild(new SpotLight3D
-            {
-                Position = new Vector3(0.16f, -0.14f, -0.4f), LightColor = new Color("#fff1d6"), LightEnergy = 5, SpotRange = 30, SpotAngle = 19, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1, ShadowEnabled = true,
-            });
-        }
-
+        // "--night 2" is pitch dark.
+        m_World.SetNight(Value("--night") is not null, Value("--night") == "2");
         m_World.SetWeather((Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
         m_World.ShowAlert(Value("--alert") is not null, 1, Value("--emergency") is not null);
         // With "--flash 3" the third lightning stands in the sky.
@@ -94,11 +87,15 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     private ThingField? m_Field;
     private double m_Seconds;
 
+    private readonly System.Collections.Generic.Dictionary<PlayerFigure, Net.PlayerSnapshot> m_People = [];
+
     public override void _Process(double delta)
     {
         m_Seconds += delta;
         m_Field!.Move(m_Seconds);
         m_World.ShowThings(m_Field, m_Seconds);
+        // "--torch 1" is the own one, 2 those of the others, 3 all.
+        m_World.ShowTorches(m_Camera, Value("--torch") is "1" or "3", m_People.Select(entry => (entry.Key, entry.Value)), (float)delta);
         m_World.ShowWalls(m_Map!.WithPlaces(m_Field.Places));
     }
 
@@ -319,9 +316,10 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
                 float falls = (i - (pictures / 2)) * step;
                 place.Y += plan.Length > 9 && falls > 0 ? Mathf.Min(plan[9], falls * falls * 9.81f) : 0;
                 byte character = (byte)plan[3];
+                var person = new Net.PlayerSnapshot((ushort)plan[4], WorldView.ToCore(place), yaw, plan.Length > 11 ? Mathf.DegToRad(plan[11]) : 0, plan.Length > 7 && plan[7] > 0, true, (byte)(character == 0 ? 1 : 2), false, (byte)plan[5]) { Torch = Value("--torch") is "2" or "3" };
+                m_People[figure] = person;
                 figure.Show(
-                    new Net.PlayerSnapshot((ushort)plan[4], WorldView.ToCore(place), yaw, plan.Length > 11 ? Mathf.DegToRad(plan[11]) : 0, plan.Length > 7 && plan[7] > 0, true, (byte)(character == 0 ? 1 : 2), false, (byte)plan[5]),
-                    content.Weapons, new Net.Cosmetics(character, []), null, "", false, step);
+                    person, content.Weapons, new Net.Cosmetics(character, []), null, "", false, step);
                 if (plan.Length > 10 && i % 8 == 0)
                 {
                     figure.ShowShot(content.Weapons.All[(int)plan[5]]);

@@ -43,6 +43,7 @@ public static class KeyIds
     public const string FireMode = "fire_mode";
     public const string Inspect = "inspect";
     public const string Shield = "shield";
+    public const string Torch = "torch";
     public const string Primary = "primary";
     public const string Secondary = "secondary";
     public const string Melee = "melee";
@@ -115,6 +116,7 @@ public static partial class KeyBindings
         Create(KeyIds.Drop, KeyGroup.Weapons, "J", KeyTimes.Alive),
         Create(KeyIds.Inspect, KeyGroup.Weapons, "F", KeyTimes.Alive),
         Create(KeyIds.Shield, KeyGroup.Weapons, "H", KeyTimes.Alive),
+        Create(KeyIds.Torch, KeyGroup.Weapons, "L", KeyTimes.Alive),
 
         Create(KeyIds.Use, KeyGroup.Game, "E", KeyTimes.Alive, true),
         Create(KeyIds.Score, KeyGroup.Game, "Tab", KeyTimes.Always, true),
@@ -133,7 +135,7 @@ public static partial class KeyBindings
     ];
 
     /// <summary>Neither used by the game nor by the scripts of the base mod.</summary>
-    private static readonly string[] m_SpareKeys = ["G", "J", "K", "L", "U", "I", "O", "P", "MouseMiddle"];
+    private static readonly string[] m_SpareKeys = ["G", "J", "K", "U", "I", "O", "P", "MouseMiddle"];
 
     private static readonly Dictionary<string, GameKey> m_ById = All.ToDictionary(key => key.Id);
 
@@ -167,12 +169,12 @@ public static partial class KeyBindings
         Exchange(chosen, key, key.Standard, [.. Rivals(chosen, keys, key, key.Standard).Where(other => !IsStandard(chosen, other))]);
 
     /// <summary>
-    /// For settings from before the quick throw: the standard keys G and J mean something else now. Whatever the player has put there stays,
+    /// For settings from before the quick throw and the torch: the standard keys G, J and L mean something else now. Whatever the player has put there stays,
     /// and the new action moves to a free key instead of doing two things at once.
     /// </summary>
     public static void KeepChosen(Dictionary<string, string> chosen)
     {
-        foreach (GameKey key in new[] { Find(KeyIds.ThrowGrenade)!, Find(KeyIds.Drop)! }.Where(key => !chosen.ContainsKey(key.Id) && Rivals(chosen, All, key).Count > 0))
+        foreach (GameKey key in new[] { Find(KeyIds.ThrowGrenade)!, Find(KeyIds.Drop)!, Find(KeyIds.Torch)! }.Where(key => !chosen.ContainsKey(key.Id) && Rivals(chosen, All, key).Count > 0))
         {
             // Other actions may be on their standard keys, so all of them are checked.
             if (m_SpareKeys.FirstOrDefault(input => Rivals(chosen, All, key, input).Count == 0) is string free)

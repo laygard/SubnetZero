@@ -255,10 +255,10 @@ public sealed class UserSettings
         settings.PlayerKey = settings.PlayerKey == 0 ? (ulong)Random.Shared.NextInt64(1, long.MaxValue) : settings.PlayerKey;
         // Whatever is not a key would leave an action without one.
         settings.ActionKeys = (settings.ActionKeys ?? []).Where(entry => entry.Value is not null && KeyInput.Exists(entry.Value)).ToDictionary();
-        if (settings.KeyStandard < 1)
+        if (settings.KeyStandard < 2)
         {
             KeyBindings.KeepChosen(settings.ActionKeys);
-            settings.KeyStandard = 1;
+            settings.KeyStandard = 2;
         }
 
         settings.Grenades = (settings.Grenades ?? []).Where(id => id is not null).Take(Net.GrenadeSet.Most).ToList();

@@ -94,6 +94,8 @@ public sealed partial class WorldView
             m_LampEnergies.Add(lamp.LightEnergy);
         }
 
+        ShareRoomLamps();
+
         foreach (ShiningArea window in RoomLight.Windows(map))
         {
             AreaLight3D light = CreateArea(window);

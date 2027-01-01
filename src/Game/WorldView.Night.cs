@@ -53,17 +53,18 @@ public sealed partial class WorldView
     private GraphicsChoice m_Graphics = new(1);
 
     /// <summary>Spray has no shade of its own, by moonlight it would shine.</summary>
-    private float WaterLight => m_IsNight ? 0.14f : 1;
+    private float WaterLight => m_IsDark ? 0.02f : m_IsNight ? 0.14f : 1;
 
     /// <summary>Can change at any time. Nothing happens if it is already like that.</summary>
-    public void SetNight(bool night)
+    /// <param name="dark">Without any lamp, see <see cref="NightOfNow"/>.</param>
+    public void SetNight(bool night, bool dark = false)
     {
-        if (m_IsNight == night)
+        if (m_IsNight == night && m_IsDark == dark)
         {
             return;
         }
 
-        m_IsNight = night;
+        (m_IsNight, m_IsDark) = (night, dark);
         MuzzleFlash.Range = night ? NightFlashRange : MuzzleFlash.DayRange;
         if (m_GameMap is not null)
         {
@@ -72,6 +73,7 @@ public sealed partial class WorldView
             ShowRain();
             ShowRoom(m_GameMap);
             ShowNightThings();
+            ShareRoomLamps();
         }
     }
 
@@ -95,7 +97,7 @@ public sealed partial class WorldView
     /// <summary>The sun becomes the moon, so shadows stay as soft and reach as far as by day.</summary>
     private void SetNightLight(MapLight light)
     {
-        NightLight night = light.Night ?? new NightLight();
+        NightLight night = NightOfNow;
         m_Sun.RotationDegrees = new Vector3(-night.MoonHeight, night.MoonYaw ?? light.SunYaw, 0);
         m_Sun.LightColor = Color.FromHtml(night.MoonColor);
         m_Sun.LightEnergy = night.MoonEnergy * SunStrength;
@@ -211,7 +213,7 @@ public sealed partial class WorldView
     /// <summary>Lamps and lit windows. They are created when they are needed for the first time.</summary>
     private void ShowNightThings()
     {
-        if (m_IsNight && m_NightThings is null && m_GameMap is not null)
+        if (m_IsNight && !m_IsDark && m_NightThings is null && m_GameMap is not null)
         {
             m_NightThings = new Node3D();
             m_Map.AddChild(m_NightThings);
@@ -232,10 +234,10 @@ public sealed partial class WorldView
             }
         }
 
-        WindowSurface.SetLit(m_IsNight && m_GameMap is not null ? (m_GameMap.Light.Night ?? new NightLight()).Windows : 0);
+        WindowSurface.SetLit(m_IsNight ? NightOfNow.Windows : 0);
         if (m_NightThings is not null)
         {
-            m_NightThings.Visible = m_IsNight;
+            m_NightThings.Visible = m_IsNight && !m_IsDark;
         }
     }
 

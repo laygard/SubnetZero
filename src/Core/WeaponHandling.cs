@@ -337,6 +337,7 @@ public static class WeaponHandling
         }
 
         ShieldHandling.Step(ref state, input, weapons, tickRate);
+        state.Torch = input.Buttons.HasFlag(InputButtons.Torch);
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
         if (state.Effects.SingleShot && HasMagazine(weapon) && slot.Magazine > 1)

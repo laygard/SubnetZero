@@ -321,7 +321,12 @@ public sealed partial class WorldView
             Add(m_RoomLamps[i], m_LampEnergies[i]);
         }
 
-        if (m_IsNight && m_NightThings is not null)
+        if (m_TorchBounce is { Visible: true })
+        {
+            Add(m_TorchBounce, m_TorchBounce.LightEnergy);
+        }
+
+        if (m_IsNight && !m_IsDark && m_NightThings is not null)
         {
             foreach (OmniLight3D lamp in m_NightLamps)
             {

@@ -24,12 +24,16 @@ public sealed partial class GameServer
     /// <summary>At night bots see less far than by day, like people.</summary>
     private const float NightSight = 0.65f;
 
+    /// <summary>In pitch darkness in addition. About as far as the own torch reaches.</summary>
+    private const float DarkSight = 0.45f;
+
     /// <summary>The same for the haze of the rain.</summary>
     private const float RainSight = 0.85f;
 
     /// <summary>For the rule that lets chance decide, thrown again for each match.</summary>
     private bool m_RandomNight;
     private bool m_ToldNight;
+    private bool m_ToldDark;
     private Weather m_RandomWeather;
     private Weather m_ToldWeather;
 
@@ -135,6 +139,7 @@ public sealed partial class GameServer
     /// <summary>The same for everybody. Clients only draw what the server says.</summary>
     public bool IsNight => Settings.TimeOfDay switch
     {
+        _ when Settings.PitchDark => true,
         _ when !m_Map.Light.HasDaylight => m_Map.Light.IsNight,
         TimeOfDay.Day => false,
         TimeOfDay.Night => true,
@@ -145,14 +150,20 @@ public sealed partial class GameServer
     public Weather Weather => WeatherChoice.Of(Settings.Weather, m_Map.Light, m_RandomWeather);
 
     /// <summary>How far bots see.</summary>
-    public float BotSight => ViewMeters * (IsNight || AlarmAlways ? NightSight : 1) * (Weather != Weather.Dry ? RainSight : 1);
+    public float BotSight => Settings.PitchDark ? TorchSight * DarkSight : TorchSight;
+
+    /// <summary>How far they see somebody with a torch, which makes no difference unless it is pitch dark.</summary>
+    private float TorchSight => ViewMeters * (IsNight || AlarmAlways ? NightSight : 1) * (Weather != Weather.Dry ? RainSight : 1);
+
+    /// <summary>In usual nights only some of them, or the light would be everywhere.</summary>
+    private bool UsesTorch(Session bot) => Settings.PitchDark || (IsNight && bot.BotNumber % 2 == 0);
 
     private void ThrowSky() => (m_RandomNight, m_RandomWeather) = (m_Random.Next(2) == 0, WeatherChoice.Throw(m_Random.Next(100)));
 
     /// <summary>After everything that can change it.</summary>
     private void TellSky()
     {
-        if (m_ToldNight != IsNight || m_ToldWeather != Weather)
+        if (m_ToldNight != IsNight || m_ToldDark != Settings.PitchDark || m_ToldWeather != Weather)
         {
             SendToAll(DescribeRules());
         }
@@ -204,8 +215,8 @@ public sealed partial class GameServer
 
     private RulesMessage DescribeRules()
     {
-        (m_ToldNight, m_ToldWeather) = (IsNight, Weather);
-        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_ToldWeather, m_Mode.Shop, (byte)StartGrenades) { Match = OwnMatchInfo };
+        (m_ToldNight, m_ToldDark, m_ToldWeather) = (IsNight, Settings.PitchDark, Weather);
+        return new(m_Map.Id, Settings.MaxHealth, Movement, m_Banned.ToList(), m_ToldNight, m_ToldWeather, m_Mode.Shop, (byte)StartGrenades, m_ToldDark) { Match = OwnMatchInfo };
     }
 
     private MatchInfo OwnMatchInfo => MatchInfo.Of(Settings, m_Mode, IsNight, Weather);

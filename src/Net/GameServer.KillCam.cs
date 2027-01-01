@@ -297,7 +297,7 @@ public sealed partial class GameServer
     private KillClipView ViewOf(in PlayerState state) => new(
         state.Position, state.Yaw + state.RecoilOffset.X, state.Pitch + state.RecoilOffset.Y, state.Crouching, state.OnGround, state.Zoomed, state.Active.Weapon, state.AimShare,
         state.ReloadTicks, m_Weapons[state.Active.Weapon] is { SpinUpSeconds: > 0 } heavy ? state.SpinTicks / (float)heavy.SpinUpTicks(Settings.TickRate) : 0,
-        (byte)Math.Clamp((int)state.Active.Magazine, 0, byte.MaxValue)) { Shield = ShieldLook.Of(state, m_Weapons) };
+        (byte)Math.Clamp((int)state.Active.Magazine, 0, byte.MaxValue)) { Shield = ShieldLook.Of(state, m_Weapons), Torch = state.Torch };
 
     /// <param name="always">The victim is part of the story, even behind a wall.</param>
     private KillClipPlayer Watch(ushort id, List<ReplayFrame> frames, KillClipView[] views, bool always)
@@ -324,7 +324,7 @@ public sealed partial class GameServer
                 disguise = pose.Alive ? pose.Costume : disguise;
                 moments[i] = new PlayerSnapshot(id, state.Position, state.Yaw, state.Pitch, state.Crouching, pose.Alive, pose.Team, pose.Protected, state.Active.Weapon, pose.Alive && state.ReloadTicks > 0)
                 {
-                    Shield = ShieldLook.Of(state, m_Weapons), Size = state.Effects.Size, Worn = pose.Worn,
+                    Shield = ShieldLook.Of(state, m_Weapons), Size = state.Effects.Size, Worn = pose.Worn, Torch = pose.Alive && pose.Costume is null && state.Torch,
                 };
             }
         }

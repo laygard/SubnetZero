@@ -149,7 +149,7 @@ public sealed partial class GameServer
                 brain.SearchPath(bot.State, time);
             }
 
-            bot.Inputs.Enqueue(new PlayerInput(++bot.LastQueuedInput, Unconfused(bot, command.Buttons), command.Yaw, command.Pitch, Tick, command.Slot).Normalized());
+            bot.Inputs.Enqueue(new PlayerInput(++bot.LastQueuedInput, Unconfused(bot, command.Buttons) | (UsesTorch(bot) ? InputButtons.Torch : InputButtons.None), command.Yaw, command.Pitch, Tick, command.Slot).Normalized());
         }
     }
 
@@ -169,7 +169,7 @@ public sealed partial class GameServer
 
             Vector3 way = other.State.Position + new Vector3(0, SeenHeight(other) * 0.6f, 0) - eye;
             float distance = way.Length();
-            bool inView = distance < FeelMeters || (distance < BotSight && Vector3.Dot(view, way / distance) > limit);
+            bool inView = distance < FeelMeters || (distance < (other.State.Torch ? TorchSight : BotSight) && Vector3.Dot(view, way / distance) > limit);
             if (inView && (IsVisible(eye, other, 0.6f) || IsVisible(eye, other, 0.92f)))
             {
                 bot.Seen.Add(other);

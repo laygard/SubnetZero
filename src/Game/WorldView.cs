@@ -1531,6 +1531,7 @@ public sealed partial class WorldView : Node3D
         Wind.Step((float)delta);
         m_Swinging.Step((float)delta);
         UpdateViewLight((float)delta);
+        UpdateLampsOut();
         UpdateLampShadows((float)delta);
         UpdateWindows((float)delta);
         UpdateLens((float)delta);

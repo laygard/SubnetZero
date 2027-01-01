@@ -19,6 +19,7 @@ public static class ConnectTips
         ("tip.short_throw", [KeyIds.Aim], mode => mode.FreeWeapons || mode.Shop),
         ("tip.fire_mode", [KeyIds.FireMode], null),
         ("tip.inspect", [KeyIds.Inspect], null),
+        ("tip.torch", [KeyIds.Torch], null),
         ("tip.weapons", [KeyIds.Buy], mode => mode.FreeWeapons && !mode.Shop),
         ("tip.shop", [KeyIds.Buy, KeyIds.BuyAgain], mode => mode.Shop),
         ("tip.vest", [KeyIds.BuyVest], mode => mode.Shop),

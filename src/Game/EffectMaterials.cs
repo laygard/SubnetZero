@@ -120,6 +120,27 @@ internal static class EffectMaterials
         }
         """;
 
+    /// <summary>The bulb of a torch as others see it, larger the more it points at the eye.</summary>
+    private const string TorchCode = """
+        shader_type spatial;
+        render_mode unshaded, blend_add, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
+        instance uniform float towards = 0.0;
+
+        void vertex() {
+            vec3 middle = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+            // Far away it stays at least a point.
+            float size = max(mix(0.05, 0.75, pow(towards, 6.0)), -middle.z * mix(0.003, 0.02, pow(towards, 6.0)));
+            VERTEX = middle + vec3(VERTEX.xy * size, 0.0);
+            NORMAL = vec3(0.0, 0.0, 1.0);
+        }
+
+        void fragment() {
+            float way = length(UV - 0.5) * 2.0;
+            float glow = pow(clamp(1.0 - way, 0.0, 1.0), 3.0) * 0.9 + smoothstep(0.16, 0.06, way) * 2.0;
+            ALBEDO = vec3(1.0, 0.92, 0.78) * glow * mix(0.25, 1.0, towards);
+        }
+        """;
+
     /// <summary>INSTANCE_CUSTOM: number of the picture, turn, heat, 1 for a flame along its axis.</summary>
     private const string FlashCode = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;\n" + Clear + """
         uniform sampler2D picture : filter_linear_mipmap, repeat_disable;
@@ -153,7 +174,7 @@ internal static class EffectMaterials
         """;
 
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
-    public static System.Collections.Generic.IEnumerable<string> Programs => [PuffCode, FlashCode];
+    public static System.Collections.Generic.IEnumerable<string> Programs => [PuffCode, FlashCode, TorchCode];
 
     private static Shader? m_PuffShader;
     private static Shader? m_FlashShader;
@@ -185,6 +206,9 @@ internal static class EffectMaterials
 
     /// <summary>4 x 4 moments of burning gas.</summary>
     public static Texture2D Gas => Picture("fireball");
+
+    public static ShaderMaterial TorchGlow => m_TorchGlow ??= new ShaderMaterial { Shader = ShaderPrograms.Get(TorchCode) };
+    private static ShaderMaterial? m_TorchGlow;
 
     public static ShaderMaterial Flash => m_Flash ??= CreateFlash(clear: false);
 

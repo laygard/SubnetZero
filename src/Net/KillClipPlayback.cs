@@ -102,6 +102,7 @@ public sealed class KillClipPlayback
                 Crouching = from.Crouching,
                 OnGround = from.OnGround,
                 Zoomed = from.Zoomed,
+                Torch = from.Torch,
                 AimShare = from.AimShare + ((to.AimShare - from.AimShare) * blend),
                 ReloadTicks = from.ReloadTicks,
                 SpinTicks = (ushort)(from.Spin * m_Weapons[weapon].SpinUpTicks(m_Clip.TickRate)),

@@ -129,6 +129,9 @@ public sealed record GameSettings
     /// <summary>On a map with a red alarm it never ends: the usual lamps are off, only red emergency light is left, and no button stops it.</summary>
     public bool PermanentAlarm { get; init; }
 
+    /// <summary>Night on every map, and no lamp shines. Only torches, shots and explosions give light.</summary>
+    public bool PitchDark { get; init; }
+
     /// <summary>One of <see cref="WeatherChoice"/>. The server decides, so that everybody sees and hears the same.</summary>
     public int Weather { get; init; }
 
