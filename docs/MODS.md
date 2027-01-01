@@ -292,7 +292,7 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
 
 **Becken und Meer** stehen in `pools`: `"pools": [{ "center": [0, -0.73, -2], "size": [18, 1.14, 8] }]`. Die Oberseite ist die Wasserfläche, die Unterseite liegt knapp unter dem Grund. Das Wasser selbst zeichnet das Modell der Map. In einem Becken schwimmen nur lose Sachen, Spieler nicht. Was treiben soll, steht in `decor` auf dem Grund des Beckens, das Spiel hebt es an die Oberfläche.
 
-**Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in Stufen: erst Risse und ein Guckloch, dann ein schmaler Durchgang von etwa 1,4 m, und weitere oder stärkere Treffer machen ihn breiter, bis höchstens zur ganzen `size`. Unter etwa 2 m Breite gibt es nur zwei Größen, unter 1,65 m nur eine. Der schmale Durchgang liegt bis zu 25 cm neben der Mitte, damit Bots ihn benutzen können.
+**Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in Stufen: erst Risse und ein Guckloch, dann ein schmaler Durchgang von etwa 1,4 m, und weitere oder stärkere Treffer machen ihn breiter, bis höchstens zur ganzen `size`. Unter etwa 2 m Breite gibt es nur zwei Größen, unter 1,65 m nur eine. Ab 2,6 m Höhe bricht immer die ganze Höhe heraus. Der schmale Durchgang liegt bis zu 25 cm neben der Mitte, damit Bots ihn benutzen können.
 
 ```json
 "breaches": [

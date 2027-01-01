@@ -340,7 +340,8 @@ internal static class SpecialWeaponTests
     [Test]
     public static void StickyChargesHoldOnToPlayers()
     {
-        using TestMatch match = Start();
+        // With the usual radius it would still reach the one who threw it.
+        using var match = new TestMatch(TestMatch.Defaults with { KillLimit = 0, TimeLimitSeconds = 0, MaxHealth = 100, ExplosionRadius = 100 });
         (TestPlayer a, TestPlayer b) = FaceToFace(match, 3);
         IScriptWorld world = match.Server;
         Throw(match, a, "base:grenade_sticky", 0, release: 0.7);

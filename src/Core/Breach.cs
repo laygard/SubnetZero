@@ -57,6 +57,7 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
     private const float OpenHalfWidth = 0.7f;
     private const float OpenHeight = 2.3f;
     private const float WideHeight = 2.35f;
+    private const float HighWall = 1.3f;
 
     private Vector2[][]? m_Outlines;
 
@@ -238,7 +239,8 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
             half.Y = IsCeiling ? float.Lerp(MathF.Min(OpenHalfWidth, half.Y), half.Y, share) : half.Y;
         }
 
-        float lower = !open || IsCeiling || stage == Largest ? 0 : MathF.Max(0, (half.Y * 2) - (stage == BreachStage.Open ? OpenHeight : WideHeight));
+        // Walls that fall higher than usual have something on them that must not be cut in the middle.
+        float lower = !open || IsCeiling || stage == Largest || half.Y > HighWall ? 0 : MathF.Max(0, (half.Y * 2) - (stage == BreachStage.Open ? OpenHeight : WideHeight));
         if (!open)
         {
             left = right = MathF.Min(0.32f, half.X * 0.4f);
