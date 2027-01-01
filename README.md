@@ -12,7 +12,9 @@
 
 Terrorists against a counter-terror unit: every round you buy weapons, make a plan with your team and go in. And when nobody wants to plan any more, there are the party modes. All on your own network, without an account and without the internet.
 
-> **Early prototype.** You can host, find each other on the LAN and play all eleven modes. Maps, characters and weapons are still being refined.
+> **Early prototype.** You can host, find each other on the LAN and play all 13 modes. Maps, characters and weapons are still being refined.
+
+<img src="docs/bilder/szenen-en.jpg" alt="Pictures from matches: deathmatch, tactical, capture the flag, infection, together against bots, smoke, an explosion and fire" width="100%">
 
 ## Playing in three steps
 
@@ -22,13 +24,13 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 
 The game is not signed, so Windows warns at the first start: **More info**, then **Run anyway**. No server in the list? Everybody has to be in the same network, not in a guest Wi-Fi. More in the [player guide](docs/SPIELANLEITUNG.md) (German).
 
-## Eleven modes
+## 13 modes
 
 | | |
 |---|---|
 | **Tactical** | Two teams, two sites, little money. The first team with nine rounds wins. |
-| **Deathmatch** | Pick a weapon and go, alone or in teams. |
-| **Gun Game** | Every kill brings the next weapon, the last one takes the knife. Alone or in teams. |
+| **Deathmatch**, **Team Deathmatch** | Pick a weapon and go, alone or in teams. |
+| **Gun Game**, **Team Gun Game** | Every kill brings the next weapon, the last one takes the knife. |
 | **King of the Hill** | Hold the hill before it moves on. With bots. |
 | **Capture the Flag** | Steal the flag and get it home in one piece. With bots. |
 | **Infection** | Whoever is hit joins the zombies. The last survivor wins. With bots, best with many players. |
@@ -36,22 +38,35 @@ The game is not signed, so Windows warns at the first start: **More info**, then
 | **1 vs 1** | A tournament of short duels in a ring, everybody else watches. From 2 players, with bots. |
 | **TTT** | Who is the traitor? From 3 players, without bots. |
 | **Prop Hunt** | Hide as a waste bin, a chair or a potted plant. From 2 players, without bots. |
+| **Shooting range** | Try every weapon in peace. |
 
-Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill, capture the flag and infection. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened.
+Up to 32 players, including bots. They fill empty places in tactical, deathmatch, gun game, king of the hill, capture the flag and infection. The host can change everything, from the starting money to gravity, or pick a preset such as "Low Gravity", "Night" or "Funny hits", where every hit does something: the victim grows huge, slides as if on ice or talks like a chicken. After a death the kill cam shows how it happened, and at the end the awards of the evening tell who hit themselves most often.
 
-## Fourteen maps, all our own
+## 14 maps, all our own
 
-<img src="docs/bilder/maps-en.jpg" alt="Borgo, Freight yard, Water Tower, Wadi, Fishing village, Caravanserai, Lido, Power plant, Arena and Switch" width="100%">
+<img src="docs/bilder/maps-en.jpg" alt="Borgo, Fishing village, Submarine, Ski resort, Aircraft hangar, Wadi, Freight yard, Water Tower, Caravanserai, Lido, Power plant, Arena, Switch and Test hall" width="100%">
 
-In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. In the **Water Tower** the water rises: stay below and you have to dive. In the **Submarine** you fight on three decks and in crawlways while the alarm howls, the **Ski resort** has a mountain hotel with pistes and a warm outdoor bath, and in the **Aircraft hangar** a half-built airliner can be entered. Every map also exists at night. The small test hall is map number fourteen.
+In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. In the **Water Tower** the water rises: stay below and you have to dive. In the **Submarine** you fight on three decks and in crawlways while the alarm howls, the **Ski resort** has a mountain hotel with pistes and a warm outdoor bath, and in the **Aircraft hangar** a half-built airliner can be entered. Every map also exists at night.
+
+<img src="docs/bilder/einblicke-en.jpg" alt="A look inside: control room and torpedo room of the submarine, cabin of the airliner, fireplace hall of the ski resort, bazaar and church square" width="100%">
 
 Chairs, crates and gas bottles break, windows shatter, and the pool splashes. If the way through the door is too long, blast a way through the wall in many places. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
 
-## 41 weapons, a shield and a chicken
+## Light like in a film
 
-<img src="docs/bilder/waffen-en.png" alt="All 41 weapons" width="100%">
+<img src="docs/bilder/raytracing-en.jpg" alt="Two squares in Borgo without and with ray tracing" width="100%">
 
-No real manufacturers, but recoil, spread and penetration. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. Every key can be changed in the options, mouse buttons and wheel included. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, which is off by default.
+<img src="docs/bilder/stimmung-en.jpg" alt="Borgo at night and in the rain, the fishing village at night and the alarm in the submarine" width="100%">
+
+A low sun, ivy and fallen leaves, rain, storms and night. If your graphics card can do it, switch on **ray tracing** under **Options → Graphics**: walls and floors throw the light back, and the water mirrors what really stands around it. It is off at first. On weaker computers FSR and a long list of single settings help.
+
+## 42 weapons, a shield and a chicken
+
+<img src="docs/bilder/waffen-en.png" alt="All 42 weapons, the shield and the four weapons of the fun mod" width="100%">
+
+<img src="docs/bilder/waffen-nah-en.jpg" alt="Six weapons in the hand: Kestrel R5, Ocelot 38, Walrus M6, Mule 44, Horizon 50 and Dragonfly 10" width="100%">
+
+No real manufacturers, but recoil, spread and penetration. Through a scope only the lens magnifies, and in the magazine you see whether there are rounds left. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. Every key can be changed in the options, mouse buttons and wheel included. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken and its three friends belong to the fun mod, which is off by default.
 
 ## One has the mod, soon everybody has
 
@@ -69,7 +84,7 @@ Game mechanics are written in Lua. Mods in C# may do anything on your computer, 
 
 <img src="docs/bilder/ports.png" alt="" width="100%">
 
-Done: network, deathmatch, mods, tactical, bots, gun game, TTT and prop hunt, sharing of mods. In progress: weapons, maps and graphics. Then comes the polish. Tested on Windows and Linux, macOS is paused for now. For large rounds there is a [dedicated server](docs/SERVER.md), measured with [64 and 128 simulated players](docs/LASTTEST.md).
+Done: network, mods and their sharing, bots and all 13 modes. In progress: weapons, maps and graphics. Then comes the polish. Tested on Windows and Linux, macOS is paused for now. For large rounds there is a [dedicated server](docs/SERVER.md), measured with [64 and 128 simulated players](docs/LASTTEST.md).
 
 ## Join in
 
