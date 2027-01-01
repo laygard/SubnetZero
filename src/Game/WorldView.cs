@@ -468,6 +468,11 @@ public sealed partial class WorldView : Node3D
         }
 
         PrepareSight(turn: null);
+        foreach (LoadStep step in WarmUp.Finish())
+        {
+            yield return step;
+        }
+
         samples?.QueueFree();
         damaged.QueueFree();
         glass?.QueueFree();

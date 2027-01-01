@@ -21,6 +21,9 @@ public sealed partial class ShaderWarmUp : Node
     /// <summary>Something is wrong then, and a picture that stands still is better than waiting for ever.</summary>
     private const double Patience = 180;
 
+    /// <summary>The match also works without what is still missing then.</summary>
+    private const double PatienceForMore = 30;
+
     /// <summary>New things may ask for more. They get known in a few rounds.</summary>
     private const int MostRounds = 4;
 
@@ -245,6 +248,22 @@ public sealed partial class ShaderWarmUp : Node
         Mark("ready");
     }
 
+    /// <summary>
+    /// The first pictures of a map ask for faster forms of many programs, which the engine makes one after the other. Nobody has to wait
+    /// for them, but until they are finished they keep the processor and the driver busy, so the match would begin with a stutter.
+    /// </summary>
+    public IEnumerable<LoadStep> Finish()
+    {
+        ulong start = Time.GetTicksMsec();
+        foreach (LoadStep step in WorldView.HasEverything ? WaitForThreads(start, patience: PatienceForMore, all: true) : [])
+        {
+            yield return step;
+        }
+
+        Seconds = 0;
+        Mark("finished");
+    }
+
     /// <summary>A map is ready, so the next start will be a quick one.</summary>
     public void RememberCard()
     {
@@ -410,17 +429,18 @@ public sealed partial class ShaderWarmUp : Node
     /// The engine works through its list one by one, but whoever took the last ones may need seconds for them. So all of its threads
     /// except one are held as soon as they have nothing left to do. The mark behind them is only reached when that one is free, too.
     /// </summary>
-    private IEnumerable<LoadStep> WaitForThreads(ulong start)
+    /// <param name="all">Also for what the engine does without any hurry. That has a list of its own, and only some of the threads work on it.</param>
+    private IEnumerable<LoadStep> WaitForThreads(ulong start, double patience = Patience, bool all = false)
     {
         Forget();
         m_Gate = new Semaphore();
-        for (int i = 1; i < Threads; i++)
+        for (int i = 1; i < (all ? CalmThreads : Threads); i++)
         {
-            m_Holding.Add(WorkerThreadPool.AddTask(new Callable(m_Gate, Semaphore.MethodName.Wait), highPriority: true));
+            m_Holding.Add(WorkerThreadPool.AddTask(new Callable(m_Gate, Semaphore.MethodName.Wait), highPriority: !all));
         }
 
-        m_Task = WorkerThreadPool.AddTask(new Callable(m_Marker, RefCounted.MethodName.GetReferenceCount), highPriority: true);
-        while (!WorkerThreadPool.IsTaskCompleted(m_Task) && SecondsSince(start) < Patience)
+        m_Task = WorkerThreadPool.AddTask(new Callable(m_Marker, RefCounted.MethodName.GetReferenceCount), highPriority: !all);
+        while (!WorkerThreadPool.IsTaskCompleted(m_Task) && SecondsSince(start) < patience)
         {
             Seconds = SecondsSince(start);
             yield return LoadStep.Wait;
@@ -438,6 +458,9 @@ public sealed partial class ShaderWarmUp : Node
             return wanted < 0 ? OS.GetProcessorCount() : wanted;
         }
     }
+
+    /// <summary>How many of them may do what has no hurry, as the engine decides it.</summary>
+    private static int CalmThreads => Mathf.Clamp((int)(Threads * ProjectSettings.GetSetting("threading/worker_pool/low_priority_thread_ratio", 0.3f).AsSingle()), 1, Mathf.Max(1, Threads - 1));
 
     private void Forget()
     {
