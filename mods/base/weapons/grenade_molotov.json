@@ -11,7 +11,7 @@
   "damage": 28,
   "armorPenetration": 1,
   "fireRateRpm": 75,
-  "magazine": 1,
+  "magazine": 3,
   "range": 1,
   "speedFactor": 1.0,
   "loudness": 0.1,

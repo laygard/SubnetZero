@@ -157,8 +157,8 @@ Laufen kannst du dabei weiter. Ein Klick neben das Menü oder `Alt` gibt dir die
 
 Granaten gibt es überall außer in Prop Hunt und Gun Game.
 
-- **Waffen frei wählbar:** Jedes Leben beginnt mit drei Granaten, normalerweise Splitter, Blend und Rauch. Andere wählst du mit `B` unter „Granaten“. Ein Klick nimmt eine dazu, die älteste Wahl fällt dafür weg.
-- **Mit Shop** (Taktik, auf Wunsch auch Hügel und Flagge): Du kaufst sie mit `B`.
+- **Waffen frei wählbar:** Jedes Leben beginnt mit drei Granaten, normalerweise Splitter, Blend und Rauch. Andere wählst du mit `B` unter „Granaten“. Ein Klick nimmt eine dazu, die älteste Wahl fällt dafür weg. Dreimal dieselbe geht auch.
+- **Mit Shop** (Taktik, auf Wunsch auch Hügel und Flagge): Du kaufst sie mit `B`, bis zu drei von einer Art und höchstens fünf zusammen.
 - **TTT:** Rauch-, Blend- und Täuschgranaten liegen herum, je Spieler eine. Splittergranaten haben nur Verräter aus ihrem Laden.
 - **Schießstand:** Sie kommen von selbst nach.
 

@@ -442,7 +442,9 @@ def fittings(plan, rooms):
                     if build is cupboard:
                         p, q = face.point(a - 0.6, deck + 2.0, 0), face.point(a + 0.6, deck + 2.49, 0.316)
                         over.append((np.minimum(p, q), np.maximum(p, q)))
-                    build(face, a, deck + 1.45, tints.get(name, (190, 192, 184)))
+                    # The shelves of the galley stand here
+                    if not (build is handhold and x0 < -17 and abs(face.point(a, 0, 0)[2] + 9.6) < 1.4 and side == "+x" and deck == 3.2):
+                        build(face, a, deck + 1.45, tints.get(name, (190, 192, 184)))
                     last.append(a + half)
                     taken.append((a - half, a + half))
                     placed += 1

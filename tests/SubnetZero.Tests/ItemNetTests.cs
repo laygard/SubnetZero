@@ -70,13 +70,13 @@ internal static class ItemNetTests
     {
         using TestMatch match = Start();
         TestPlayer a = match.Join("A");
-        foreach (string id in new[] { "base:grenade_flash", "base:grenade_flash", "base:grenade_flash", "base:grenade_smoke" })
+        foreach (string id in new[] { "base:grenade_flash", "base:grenade_flash", "base:grenade_flash", "base:grenade_flash", "base:grenade_smoke" })
         {
             a.Client.Buy(id);
         }
 
         match.Run(0.3);
-        Check.That(a.Client.State.Grenade1.Magazine == 2 && a.Client.State.Grenade2.Magazine == 1 && a.Client.Own.Money == 4300, $"{a.Client.State.Grenade1} {a.Client.Own}");
+        Check.That(a.Client.State.Grenade1.Magazine == 3 && a.Client.State.Grenade2.Magazine == 1 && a.Client.Own.Money == 4100, $"{a.Client.State.Grenade1} {a.Client.Own}");
         a.Slot = 5;
         match.Run(0.6);
         Check.That(Holds(a) == "base:grenade_smoke", "in the hands");

@@ -221,7 +221,7 @@ def cable_car():
     for s, leg, t in ((-1.5, 0, 0.72), (1.5, 1, 0.45), (-1.5, 2, 0.3), (1.5, 2, 0.8), (-1.5, 3, 0.6)):
         p, q = stops[leg], stops[leg + 1]
         rope = p + (q - p) * t - (0, 4 * np.linalg.norm(q - p) * 0.022 * t * (1 - t), 0) + (s, 0, 0)
-        cabin(rope[0], rope[1] - 4.4, rope[2], 1.15, 1.6, 2.1, RED if leg % 2 == 0 else (214, 170, 50), False)
+        cabin(rope[0], rope[1] - 4.4, rope[2], 1.15, 1.6, 2.1, RED if leg % 2 == 0 else (214, 170, 50), leg == 0, True)
         hanger(rope[0], rope[1] - 2.3, rope[2], rope[1])
     # Station on the mountain
     far_house(-8, -238, 22, 12, end - 3, 11, WARM, "x", RED)

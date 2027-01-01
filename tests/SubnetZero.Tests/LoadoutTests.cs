@@ -23,8 +23,13 @@ public static class LoadoutTests
         Check.That(!loadout.Contains("base:rifle_heavy") && loadout.Contains("base:rifle_allround"), "the second rifle takes the place of the first one");
         Check.That(!loadout.Contains("base:vest") && loadout.Contains("base:vest_helmet"), "one protection");
         Check.That(loadout.Count == 5, string.Join(", ", loadout));
-        Loadouts.Toggle(loadout, "base:grenade_frag", m_Content.Weapons, m_Content.Items);
-        Check.That(loadout.Count == 4 && !loadout.Contains("base:grenade_frag"), "the second click takes it out again");
+        foreach (int expected in new[] { 2, 3, 0 })
+        {
+            Loadouts.Toggle(loadout, "base:grenade_frag", m_Content.Weapons, m_Content.Items);
+            Check.That(loadout.Count(id => id == "base:grenade_frag") == expected, $"three of a kind, then none: {string.Join(", ", loadout)}");
+        }
+
+        Check.That(loadout.Count == 4, string.Join(", ", loadout));
         foreach (Weapon grenade in m_Content.Weapons.All.Where(weapon => weapon.IsGrenade))
         {
             if (!loadout.Contains(grenade.Id))
@@ -63,6 +68,22 @@ public static class LoadoutTests
         Check.That(Loadouts.ForSide(loadout, weapons, _ => false).SequenceEqual(loadout), "nothing changes without sides");
         string[] alone = weapons.All.Where(weapon => weapon.Side is not null && weapon.Counterpart is null).Select(weapon => weapon.Id).ToArray();
         Check.That(alone.Length == 0, "without counterpart: " + string.Join(", ", alone));
+    }
+
+    [Test]
+    public static void ALoadoutCanHoldTheSameGrenadeThreeTimes()
+    {
+        string[] loadout = ["base:grenade_molotov", "base:grenade_molotov", "base:grenade_molotov"];
+        Check.That(Order(loadout, 16000).Buy.SequenceEqual(loadout), "three are bought");
+        Check.That(Loadouts.ForSide(loadout, m_Content.Weapons, weapon => weapon.Side == "attackers").SequenceEqual(Enumerable.Repeat("base:grenade_fire", 3)), "also for the other side");
+
+        PlayerState state = default;
+        WeaponHandling.Clear(ref state, m_Content.Weapons);
+        WeaponHandling.Give(ref state, m_Content.Weapons, m_Content.Weapons.NumberOf(loadout[0]));
+        LoadoutOrder rest = Loadouts.Order(loadout, m_Content.Weapons, m_Content.Items, state, new OwnStatus(100, 0, false, 16000, true), [], _ => false);
+        Check.That(rest.Buy.Count == 2 && rest.Skipped.Count == 0, "only what is missing");
+        LoadoutOrder many = Order([.. loadout, .. Enumerable.Repeat("base:grenade_frag", 3)], 16000);
+        Check.That(many.Buy.Count == GrenadeSet.MostBought && many.Skipped.Single().Reason == "shop.full", "not more than can be carried");
     }
 
     private static LoadoutOrder Order(string[] loadout, int money, Func<Weapon, bool>? otherSide = null)

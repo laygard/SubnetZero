@@ -451,11 +451,10 @@ def rock(x, y, z, size, turn, tint=(206, 206, 210)):
     mesh.add(SNOW, lifted + place, white / np.linalg.norm(white, axis=1, keepdims=True), faces[held], FRESH)
 
 
-def cabin(x, y, z, wide=1.5, deep=2.1, high=2.1, tint=RED, near=True):
+def cabin(x, y, z, wide=1.5, deep=2.1, high=2.1, tint=RED, near=True, hangs=False):
     """Cabin of the cable car, x and z are its middle and y its floor. It hangs on a rope that runs along z."""
-    skip = () if near else ("-y",)
     x0, x1, z0, z1 = x - wide, x + wide, z - deep, z + deep
-    mesh.box((x0, y, z0), (x1, y + 0.95, z1), METAL, tint, 0.12 if near else 0, 1.2 if near else None, skip)
+    mesh.box((x0, y, z0), (x1, y + 0.95, z1), METAL, tint, 0.12 if near else 0, 1.2 if near else None)
     mesh.box((x0 + 0.02, y + high - 0.22, z0 + 0.02), (x1 - 0.02, y + high, z1 - 0.02), METAL, shade(tint, 0.9), 0.08 if near else 0, None)
     mesh.box((x0 + 0.05, y + 0.9, z0 + 0.05), (x1 - 0.05, y + high - 0.2, z1 - 0.05), METAL, (30, 34, 38), 0)
     for face in around(np.array((x0, y, z0)), np.array((x1, y + high, z1))):
@@ -468,6 +467,14 @@ def cabin(x, y, z, wide=1.5, deep=2.1, high=2.1, tint=RED, near=True):
         if near:
             face.box(face.start + 0.1, y + 0.62, face.end - 0.1, y + 0.74, -0.03, 0.006, METAL, (232, 230, 222), 0)
     cushion(x0, z0, x1, z1, y + high, 0.12, 0.0)
+    if hangs:
+        # Whoever stands below the rope looks right at the floor: a dark tray with a frame, cross members and two buffers
+        mesh.box((x0 + 0.14, y - 0.07, z0 + 0.14), (x1 - 0.14, y + 0.01, z1 - 0.14), METAL, (74, 78, 84), 0, None, ("+y",))
+        for s in (-1, 1):
+            mesh.box((x + s * (wide - 0.42) - 0.06, y - 0.19, z0 + 0.06), (x + s * (wide - 0.42) + 0.06, y - 0.06, z1 - 0.06), METAL, GALVANIZED, 0, None, ("+y",))
+            mesh.box((x0 + 0.3, y + 0.1, z + s * deep - 0.07), (x1 - 0.3, y + 0.26, z + s * deep + 0.07), METAL, DARK, 0)
+        for dz in np.linspace(-deep + 0.45, deep - 0.45, 4):
+            mesh.box((x0 + 0.18, y - 0.14, z + dz - 0.05), (x1 - 0.18, y - 0.06, z + dz + 0.05), METAL, GALVANIZED, 0, None, ("+y",))
 
 
 def hanger(x, y, z, rope):

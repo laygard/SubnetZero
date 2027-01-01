@@ -235,7 +235,7 @@ internal static class HudTests
         foreach ((string id, string? expected) in new (string, string?)[]
         {
             ("base:rifle_budget", "shop.banned"), ("base:pistol_standard", "shop.owned"), ("base:rifle_heavy", null), ("base:sniper_heavy", "shop.no_money"),
-            ("base:grenade_flash", null), ("base:grenade_flash", null), ("base:grenade_flash", "shop.owned"), ("base:grenade_smoke", null), ("base:grenade_frag", null), ("base:grenade_decoy", null), ("base:grenade_molotov", "shop.full"),
+            ("base:grenade_flash", null), ("base:grenade_flash", null), ("base:grenade_flash", null), ("base:grenade_flash", "shop.owned"), ("base:grenade_smoke", null), ("base:grenade_decoy", null), ("base:grenade_smoke", "shop.full"), ("base:grenade_molotov", "shop.full"),
         })
         {
             string? advice = Advice(id);

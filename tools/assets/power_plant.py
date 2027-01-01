@@ -1583,7 +1583,7 @@ def main():
     mesh.weld = True
     import bpy  # noqa: F401
     check([(low, high, "wall" if kind == "border" else kind) for low, high, kind in boxes], ground=lambda x, z: np.zeros(np.shape(x)))
-    complete(boxes, samples, large=1.45, narrow=8.0, amount=0.008, high=0.012)
+    complete(boxes, samples, large=1.45, narrow=8.0, amount=0.008, high=0.012, things=data.get("things", []))
     split_groups()
     from map_plan import pictures, put_forest
     mesh.write(target, materials(), pictures())

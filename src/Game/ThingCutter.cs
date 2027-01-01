@@ -21,6 +21,9 @@ public static class ThingCutter
     /// <summary>The ground below a thing, and stains on it, stay where they are.</summary>
     private const float GroundMeters = 0.02f;
 
+    /// <summary>What lies this close to the edge of a thing and looks towards it is the wall behind it.</summary>
+    private const float WallMeters = 0.016f;
+
     private const int Nobody = int.MinValue;
 
     /// <summary>Dirt gathers on the ground along the foot of a thing. Without the thing there would be an empty frame of it.</summary>
@@ -130,6 +133,8 @@ public static class ThingCutter
         int[] order = list.VariantType == Variant.Type.PackedInt32Array ? list.AsInt32Array() : [.. Enumerable.Range(0, points.Length)];
         List<int> kept = new(order.Length);
         finds.NextSurface();
+        // Plants and tarpaulins look everywhere.
+        bool isSoft = material?.ResourceName is "fronds" or "leaves" or "wire" or "cloth";
         bool isMark = GlassCutter.IsMark(material?.ResourceName);
         Dictionary<int, int> hems = isMark ? HemsOf(points, order, things) : [];
         for (int i = 0; i + 2 < order.Length; i += 3)
@@ -179,6 +184,11 @@ public static class ThingCutter
                 }
 
                 if (high.Y < from.Y + Spare + GroundMeters && outward.Y > -0.5f)
+                {
+                    continue;
+                }
+
+                if (!isSoft && LooksInward(low, high, outward, from + spare, to - spare))
                 {
                     continue;
                 }
@@ -276,6 +286,20 @@ public static class ThingCutter
             parents[corner] = root;
             return root;
         }
+    }
+
+    /// <summary>The wall that a thing stands at stays when the thing flies away. The same rule as in tools/assets/map_finish.py.</summary>
+    private static bool LooksInward(Vector3 low, Vector3 high, Vector3 outward, Vector3 from, Vector3 to)
+    {
+        for (int axis = 0; axis < 3; axis += 2)
+        {
+            if ((outward[axis] < -0.5f && low[axis] > to[axis] - WallMeters) || (outward[axis] > 0.5f && high[axis] < from[axis] + WallMeters))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether something flat and upright is right on one of the sides of a thing.</summary>

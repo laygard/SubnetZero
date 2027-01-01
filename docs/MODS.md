@@ -405,6 +405,7 @@ Den letzten Schliff gibt allen großen Maps `map_finish.py`: feinere Netze, leic
 - **Pflanzen:** Bäume, Büsche und Gras baut `plants.py`, die Bilder ihrer Zweige `leaf_sheet.py`. Flächen mit dem Material `leaves` (Zweige, zwei Reihen auf dem Bild, unten der Ansatz) und `fronds` (Halme, die zweite Texturkoordinate ist 0 an der Wurzel und 1 an der Spitze) lassen im Spiel Licht durch und wiegen sich im Wind. Drähte heißen `wire`, damit sie stillstehen.
 - **Wasser:** Flächen mit dem Material `water` im Modell bewegen sich im Spiel. Sie haben keine Kollision, schwimmen kann man nicht. Becken deshalb höchstens etwa 1,20 m tief bauen, mit Treppen nach draußen.
 - **Rand:** Vier unsichtbare Quader um die ganze Fläche, deutlich höher als alles, worauf man stehen kann. Statt hoher Mauern stehen direkt dahinter Bauzäune, Betonleitwände, Schranken oder Schutt aus `map_outskirts.py`, danach geht die Welt weiter. Was hinter dem Rand steht, braucht keine Kollision.
+- **Kontrolle:** `check_behind.py` findet Löcher, die erst aufgehen, wenn eine Explosion eine Kiste wegwirft. `check_overlaps.py` findet Flächen, die an derselben Stelle liegen und deshalb zackig flimmern. Beide laufen mit `python tools/assets/check_behind.py mods/base borgo`.
 - **Für Bots:** Stufen bis 0,30 m werden gelaufen, bis 0,95 m gesprungen. Durchgänge mindestens 1,20 m breit, dünne Pfosten besser auf ein Raster von 0,50 m setzen.
 
 ### Foto für die Auswahl

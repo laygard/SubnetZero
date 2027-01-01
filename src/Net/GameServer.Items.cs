@@ -408,6 +408,12 @@ public sealed partial class GameServer
             return false;
         }
 
+        if (weapon is { IsGrenade: true } && GrenadeSet.Carried(session.State) >= GrenadeSet.MostBought)
+        {
+            session.Notice("shop.full");
+            return false;
+        }
+
         if (weapon is not null)
         {
             if (!weapon.IsGrenade && m_Mode.Drops)

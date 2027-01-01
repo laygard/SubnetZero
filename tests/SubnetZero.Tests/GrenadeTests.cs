@@ -19,7 +19,9 @@ internal static class GrenadeTests
     {
         Check.That(Names(Choose([], 3)) == "frag flash smoke", Names(Choose([], 3)));
         Check.That(Choose([], 0).Count == 0 && Choose([], 1).Count == 1 && Choose([], GrenadeSet.Most).Distinct().Count() == 4, "number of the host");
-        Check.That(Names(Choose(["fire", "flash", "flash", "flash"], 3)) == "flash flash fire", "never more of a kind than fit");
+        Check.That(Names(Choose(["fire", "flash", "flash", "flash"], 3)) == "flash flash fire", "the first wishes count");
+        Check.That(Names(Choose(["frag", "frag", "frag", "smoke"], 3)) == "frag frag frag", "three times the same");
+        Check.That(Choose(["frag", "frag", "frag", "frag"], 4).Count(number => number == Number("frag")) == 3, "never more of a kind than fit");
         Check.That(Names(Choose(["frag", "smoke"], 3, "frag")) == "flash smoke fire", $"a banned kind is replaced: {Names(Choose(["frag", "smoke"], 3, "frag"))}");
         Check.That(GrenadeSet.Choose([250, m_Weapons.NumberOf("base:rifle_heavy")], 2, m_Weapons, []).All(number => m_Weapons[number].IsGrenade), "nonsense from a client");
 

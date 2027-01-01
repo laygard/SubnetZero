@@ -315,7 +315,7 @@ def weathered(item, data, target, samples):
     time.weeds(0.1, (128, 138, 78), 0.2)
     for name, number, sizes, alpha in (("damp", 16, (1.6, 3.4), 0.85), ("crackle", 14, (1.4, 2.8), 0.7), ("litter", 14, (1.0, 1.8), 0.9), ("joints", 14, (0.9, 1.7), 0.7), ("dust", 8, (1.6, 3.0), 0.5)):
         time.scatter(name, number, sizes, alpha=alpha)
-    complete(boxes, samples, large=1.7, narrow=8.0, amount=0.006, high=0.008)
+    complete(boxes, samples, large=1.7, narrow=8.0, amount=0.006, high=0.008, things=data.get("things", []))
     kit.split_groups()
     kit.mesh.write(target, kit.materials(), pictures())
     print(target, kit.mesh.triangle_count(), "triangles,", round(os.path.getsize(target) / 1e6, 1), "MB")

@@ -121,7 +121,8 @@ def bridge(x0, x1, tint, shutters, top=7.4, closed=False):
         arch(plan, 2, 8.25, 11.25, MIDDLE + 2.1, under, d0, d1, STUCCO, tint)
     for x in np.arange(x0 + 0.9, x1 - 0.6, 0.75):
         mesh.rod((x, under - 0.05, 8), (x, under - 0.05, 11.5), 0.08, WOOD, shade(BEAM, random.uniform(0.7, 0.95)), 10, False)
-    pitched(x0, 7.8, x1, 11.7, top, (250, 240, 228), tint)
+    # Its roof ends at the wall of the palace, otherwise it would stick out into the parlour behind it.
+    pitched(x0, 7.8, x1 - (0.42 if closed else 0), 11.7, top, (250, 240, 228), tint)
     town.lamp((x0 + x1) / 2, under - 0.12, 9.75)
 
 
@@ -200,7 +201,9 @@ def palace():
     for low, high in (((15, slab, -20), (33.6, GALLERY, -16.85)), ((30.3, slab, -16.85), (33.6, GALLERY, 2))):
         plan.solid(low, high, STUCCO, STONE, 0, 1.0)
     plan.solid((28, HIGH, -21.4), (31, GALLERY, -20), RUBBLE, STONE, 0, skip=("-y",))
-    plan.solid((15, MIDDLE, -16.85), (17, GALLERY - 0.3, -16.55), RUBBLE, STONE, 0, skip=("-y",))
+    # The stone stands a little in front of the stairs, whose sides end in the same place.
+    plan.hidden((15, MIDDLE, -16.85), (17, GALLERY - 0.3, -16.55), RUBBLE)
+    mesh.box((15, MIDDLE, -16.88), (17.03, GALLERY - 0.3, -16.55), RUBBLE, STONE, 0, 0.95, ("-y",))
     corners = [(x, -17.05) for x in (17.25, 20.5, 23.75, 27.0)] + [(30.46, z) for z in (-17.05, -13.4, -9.7, -6.0, -2.3, 1.4)]
     for x, z in corners:
         column(plan, x, z, MIDDLE, slab, 0.2)

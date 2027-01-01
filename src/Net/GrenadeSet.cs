@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SubnetZero.Core;
@@ -9,6 +10,9 @@ public static class GrenadeSet
 {
     /// <summary>More do not fit into the rule of the host.</summary>
     public const int Most = 8;
+
+    /// <summary>So many can be carried out of a shop, no matter of which kinds.</summary>
+    public const int MostBought = 5;
 
     private const int Kinds = WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1;
 
@@ -23,7 +27,9 @@ public static class GrenadeSet
         List<byte> all = [.. weapons.All.Where(weapon => weapon.IsGrenade && !weapon.Party).OrderBy(weapon => weapon.MenuPosition).Select(weapon => weapons.NumberOf(weapon.Id))];
         var chosen = new List<byte>();
         int most = all.Count == 0 ? 0 : all.Max(number => weapons[number].Magazine);
-        foreach (byte number in wishes.Concat(Enumerable.Repeat(all, most).SelectMany(kinds => kinds)))
+        // Without a wish behind it, a kind only comes up to the number of its round, so nobody gets two of one and none of another.
+        IEnumerable<(byte Number, int Limit)> rest = Enumerable.Range(1, most).SelectMany(round => all.Select(number => (number, round)));
+        foreach ((byte number, int limit) in wishes.Select(number => (number, int.MaxValue)).Concat(rest))
         {
             if (chosen.Count >= count)
             {
@@ -32,13 +38,25 @@ public static class GrenadeSet
 
             // A wish can come from anywhere, so it is checked like everything else a client sends.
             bool possible = number < weapons.All.Count && weapons[number].IsGrenade && !banned.Contains(number);
-            if (possible && chosen.Count(other => other == number) < weapons[number].Magazine && (chosen.Contains(number) || chosen.Distinct().Count() < Kinds))
+            if (possible && chosen.Count(other => other == number) < Math.Min(limit, weapons[number].Magazine) && (chosen.Contains(number) || chosen.Distinct().Count() < Kinds))
             {
                 chosen.Add(number);
             }
         }
 
         return [.. chosen.OrderBy(number => weapons[number].MenuPosition).ThenBy(number => number)];
+    }
+
+    public static int Carried(in PlayerState state)
+    {
+        int count = 0;
+        for (int slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
+        {
+            WeaponSlot content = state.SlotAt(slot);
+            count += content.IsEmpty ? 0 : content.Magazine;
+        }
+
+        return count;
     }
 
     /// <summary>One more of a kind. The newest wish comes first, so the oldest one falls out as soon as the pockets are full.</summary>

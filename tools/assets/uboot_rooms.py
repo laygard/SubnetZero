@@ -30,7 +30,7 @@ def fore():
     room.put("canister", (-33.05, LOW, 12.7), -5)
     room.put("barrel", (-32.2, LOW, 12.55), 0)
     room.put("carton_stack", (-34.4, LOW, 11.4), 80)
-    room.put("extinguisher_stand", (-34.5, LOW, -7.0), EAST)
+    room.put("extinguisher_stand", (-34.5, LOW, -8.7), EAST)
     room.put("cable_drum", (-34.2, LOW, -10.5), 0)
     room.put("carton", (-34.4, LOW, -12.6), 12)
     room.put("crate_small", (-33.6, LOW, -12.6), 0)
@@ -88,11 +88,13 @@ def galley():
     room.prop("copper_pot", (-12.1, top + 0.014, -8.68), 20, 0.95)
     room.prop("copper_pan", (-11.45, top + 0.014, -8.5), 0, 0.9)
     set_table(room, -10.9, top, -8.55, NORTH, ("wood_bowl", 0, 0, 0), ("bottle", -0.3 - 0.05, -0.1, 0), ("tins", -0.6, 0.02, 8))
-    for z in (-12.6, -11.95):
-        shelf(room, -16.85, y, z - 0.0 if z < -12.2 else z + 0.35, EAST, 1 if z < -12.2 else 2)
-    room.put("crate_fruit", (-16.7, y, -8.6), 86)
-    room.put("crate_fruit", (-16.7, y + 0.27, -8.6), 93)
-    room.put("canister", (-15.3, y, -8.5), 0)
+    # Between the two doors: the one to the mess ends at -10.8, the one to the missile hall begins at -16.4.
+    for z, mix in ((-10.0, 1), (-9.0, 2)):
+        shelf(room, -16.85, y, z, EAST, mix)
+    # In the corner behind the stairs, where nobody walks
+    room.put("crate_fruit", (-13.5, y, -8.55), 4)
+    room.put("crate_fruit", (-13.5, y + 0.27, -8.55), -3)
+    room.put("canister", (-12.75, y, -8.5), 0)
     room.put("trash_bin", (-8.4, y, -8.7), NORTH)
     room.put("carton", (-6.8, y, -12.6), 80)
     room.put("carton_stack", (-6.75, y, -11.9), WEST)
@@ -147,8 +149,8 @@ def stores():
     room.put("carton", (-5.7, y, 12.65), 0)
     room.put("crate_fruit", (-14.4, y, 12.7), 0)
     room.put("crate_fruit", (-14.4, y + 0.27, 12.7), 6)
-    room.put("locker", (-13.6, y, 8.5), SOUTH)
-    room.put("locker", (-14.02, y, 8.5), SOUTH)
+    room.put("locker", (-13.1, y, 8.5), SOUTH)
+    room.put("locker", (-13.52, y, 8.5), SOUTH)
     room.put("tool_chest", (-3.4, y, 9.4), EAST)
     room.put("toolbox", (-3.4, y + 0.652, 9.4), EAST - 7)
     room.put("canister", (1.4, y, 8.45), SOUTH)
@@ -280,7 +282,7 @@ def workshop():
     set_table(room, 20.2, top, -12.35, SOUTH, ("vice", 0.9, 0.05, 0), ("toolbox", 0.2, -0.1, 8), ("oil_can", -0.35, 0.05, 40), ("tins", -0.8, -0.1, 0))
     room.put("stool", (20.6, y, -11.4), 0)
     room.put("tool_chest", (22.4, y, -12.75), SOUTH)
-    room.put("tool_cart", (19.0, y, -8.75), SOUTH + 180)
+    room.put("tool_cart", (19.6, y, -8.75), SOUTH + 180)
     room.put("cable_drum", (22.9 + 0.3, y, -8.8), 0)
     return room
 

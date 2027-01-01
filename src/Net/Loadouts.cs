@@ -11,30 +11,41 @@ public sealed record LoadoutOrder(IReadOnlyList<string> Buy, IReadOnlyList<(stri
 
 /// <summary>
 /// Lists of weapons and equipment that a player puts together once and then buys with one key.
-/// One weapon for each hand slot, one protection and as many kinds of grenades as fit into the pockets.
+/// One weapon for each hand slot, one protection and as many grenades as fit into the pockets, also several of a kind.
 /// </summary>
 public static class Loadouts
 {
     public const int Count = 5;
     private const int GrenadeKinds = WeaponHandling.LastSlot - WeaponHandling.FirstGrenadeSlot + 1;
 
-    /// <summary>Puts something in or takes it out. What needs the same place goes out for it.</summary>
+    /// <summary>Puts something in or takes it out. What needs the same place goes out for it. Of a grenade each click adds one, and after the last one that fits all of them go.</summary>
     public static void Toggle(List<string> loadout, string id, WeaponCatalog weapons, IReadOnlyList<ItemInfo> items)
     {
-        if (loadout.Remove(id))
+        Weapon? weapon = Find(weapons, id);
+        int present = loadout.Count(other => other == id);
+        if (present >= (weapon is { IsGrenade: true } ? weapon.Magazine : 1))
         {
+            loadout.RemoveAll(other => other == id);
             return;
         }
 
-        if (Find(weapons, id) is Weapon weapon)
+        if (weapon is not null)
         {
             if (!weapon.IsGrenade)
             {
                 loadout.RemoveAll(other => Find(weapons, other) is Weapon old && !old.IsGrenade && old.Slot == weapon.Slot);
             }
-            else if (loadout.Count(other => Find(weapons, other)?.IsGrenade == true) >= GrenadeKinds)
+            else
             {
-                loadout.Remove(loadout.First(other => Find(weapons, other)?.IsGrenade == true));
+                List<string> grenades = [.. loadout.Where(other => Find(weapons, other)?.IsGrenade == true)];
+                if (present == 0 && grenades.Distinct().Count() >= GrenadeKinds)
+                {
+                    loadout.RemoveAll(other => other == grenades[0]);
+                }
+                else if (grenades.Count >= GrenadeSet.MostBought)
+                {
+                    loadout.Remove(grenades.FirstOrDefault(other => other != id) ?? id);
+                }
             }
         }
         else if (items.FirstOrDefault(item => item.Id == id) is ItemInfo { Armor: > 0 })
@@ -47,8 +58,13 @@ public static class Loadouts
 
     /// <summary>The loadout as one side can buy it: weapons of the opponents give way to their counterparts.</summary>
     /// <param name="otherSide">Tells whether a weapon belongs to the opponents.</param>
-    public static List<string> ForSide(IEnumerable<string> loadout, WeaponCatalog weapons, Func<Weapon, bool> otherSide) =>
-        loadout.Select(id => Find(weapons, id) is { Counterpart: string counterpart } weapon && otherSide(weapon) ? counterpart : id).Distinct().ToList();
+    public static List<string> ForSide(IEnumerable<string> loadout, WeaponCatalog weapons, Func<Weapon, bool> otherSide)
+    {
+        // The second of a kind stays the second, so only what both sides share in the list falls together.
+        List<string> all = [.. loadout];
+        return all.Select((id, i) => (Id: Find(weapons, id) is { Counterpart: string counterpart } weapon && otherSide(weapon) ? counterpart : id, Turn: all.Take(i).Count(other => other == id)))
+            .Distinct().Select(entry => entry.Id).ToList();
+    }
 
     public static int PriceOf(IEnumerable<string> loadout, WeaponCatalog weapons, IReadOnlyList<ItemInfo> items) =>
         loadout.Sum(id => Find(weapons, id)?.Price ?? items.FirstOrDefault(item => item.Id == id)?.Price ?? 0);
@@ -61,13 +77,17 @@ public static class Loadouts
         var buy = new List<string>();
         var skipped = new List<(string, string)>();
         OwnStatus left = own;
+        PlayerState carried = state;
+        var seen = new Dictionary<string, int>();
         foreach (string id in loadout.OrderBy(id => RankOf(id, weapons, items)))
         {
             string? problem;
             int price;
             if (Find(weapons, id) is Weapon weapon)
             {
-                problem = weapon.Price <= 0 ? "shop.banned" : ShopAdvice.Problem(weapon, weapons, state, left, banned, otherSide(weapon));
+                int turn = seen[id] = seen.GetValueOrDefault(id) + 1;
+                problem = weapon.Price <= 0 ? "shop.banned" : weapon.IsGrenade && turn <= CountOf(weapons.NumberOf(id), state) ? "shop.owned"
+                    : ShopAdvice.Problem(weapon, weapons, carried, left, banned, otherSide(weapon));
                 price = weapon.Price;
             }
             else if (items.FirstOrDefault(item => item.Id == id && item.MenuPosition > 0) is ItemInfo item)
@@ -85,6 +105,10 @@ public static class Loadouts
             {
                 buy.Add(id);
                 left = left with { Money = left.Money - price };
+                if (Find(weapons, id) is { IsGrenade: true })
+                {
+                    WeaponHandling.Give(ref carried, weapons, weapons.NumberOf(id));
+                }
             }
             else if (problem != "shop.owned")
             {
@@ -93,6 +117,17 @@ public static class Loadouts
         }
 
         return new LoadoutOrder(buy, skipped);
+    }
+
+    private static int CountOf(byte number, in PlayerState state)
+    {
+        int count = 0;
+        for (int slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
+        {
+            count += state.SlotAt(slot).Weapon == number ? state.SlotAt(slot).Magazine : 0;
+        }
+
+        return count;
     }
 
     private static int RankOf(string id, WeaponCatalog weapons, IReadOnlyList<ItemInfo> items) =>

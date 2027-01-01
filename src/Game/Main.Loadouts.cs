@@ -43,11 +43,12 @@ public sealed partial class Main
                 : content.Items.Where(item => item.MenuPosition > 0).Select(item => (item.Id, Loca.Text(item.NameKey), item.Price, PreviewOf(item), item.MenuPosition));
             return all.OrderBy(entry => entry.Position).Select(entry =>
             {
-                bool chosen = loadout.Contains(entry.Id);
+                int count = loadout.Count(id => id == entry.Id);
+                bool chosen = count > 0;
                 string price = Loca.Text("game.money", Loca.Number(entry.Price));
-                return new MenuItem(chosen ? Loca.Text("weapons.chosen", entry.Name) : entry.Name, () => Loadouts.Toggle(loadout, entry.Id, content.Weapons, content.Items), entry.Preview with { Title = $"{entry.Name}   {price}" })
+                return new MenuItem(count > 1 ? Loca.Text("grenades.count", entry.Name, count) : chosen ? Loca.Text("weapons.chosen", entry.Name) : entry.Name, () => Loadouts.Toggle(loadout, entry.Id, content.Weapons, content.Items), entry.Preview with { Title = $"{entry.Name}   {price}" })
                 {
-                    Tile = new MenuTile(entry.Name, price, chosen ? TileState.Chosen : TileState.Ready, IconOf(entry.Id)),
+                    Tile = new MenuTile(entry.Name, count > 1 ? $"{count}x   {price}" : price, chosen ? TileState.Chosen : TileState.Ready, IconOf(entry.Id)),
                 };
             }).ToList();
         }
@@ -91,7 +92,7 @@ public sealed partial class Main
         ModContent content = LoadoutContent;
         IEnumerable<string> names = loadout.Select(id => content.Weapons.All.FirstOrDefault(weapon => weapon.Id == id)?.NameKey ?? content.Items.FirstOrDefault(item => item.Id == id)?.NameKey)
             .OfType<string>().Select(key => Loca.Text(key));
-        string text = string.Join(", ", names);
+        string text = string.Join(", ", names.GroupBy(name => name).Select(same => same.Count() > 1 ? Loca.Text("grenades.count", same.Key, same.Count()) : same.Key));
         return text.Length == 0 ? Loca.Text("loadouts.empty") : text;
     }
 

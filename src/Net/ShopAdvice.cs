@@ -57,6 +57,11 @@ public static class ShopAdvice
 
     private static bool HasRoom(byte number, in PlayerState state)
     {
+        if (GrenadeSet.Carried(state) >= GrenadeSet.MostBought)
+        {
+            return false;
+        }
+
         for (int slot = WeaponHandling.FirstGrenadeSlot; slot <= WeaponHandling.LastSlot; slot++)
         {
             WeaponSlot content = state.SlotAt(slot);

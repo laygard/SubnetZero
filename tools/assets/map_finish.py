@@ -61,10 +61,37 @@ def refine(large=0.7, narrow=2.2, groups=("map",), skip=PLAIN + SOFT):
             piece["faces"] = np.concatenate(result)
 
 
-def cull(boxes, groups=("map",)):
-    """Takes away what lies inside of walls and below houses. Nobody will ever see it."""
+def bounds(things):
+    """Lower and upper corners of the crates and the like that an explosion throws away, see things.py."""
+    middle, half = (np.array([thing[key] for thing in things], dtype=float).reshape(-1, 3) for key in ("center", "size"))
+    return middle - half / 2, middle + half / 2
+
+
+def owners(corners, normal, material, low, high, spare=0.08, skin=0.016):
+    """For every triangle the number of the thing that it goes along with, or -1. The same rule as in ThingCutter.cs.
+
+    What looks towards a thing from beside or below is the wall or the ground that it stands at, and that stays."""
+    least, most, owner = corners.min(1), corners.max(1), np.full(len(corners), -1)
+    for i, (a, b) in enumerate(zip(low, high)):
+        inside = (least >= a - spare).all(1) & (most <= b + spare).all(1)
+        rest = ((normal < -0.5) & (least > b - skin)) | ((normal > 0.5) & (most < a + skin))
+        rest[:, 1] = (normal[:, 1] > 0.5) & (most[:, 1] < a[1] + skin)
+        # Plants and tarpaulins look everywhere.
+        rest &= material not in SOFT + ("cloth",)
+        owner[inside & ~rest.any(1)] = i
+    return owner
+
+
+def cull(boxes, groups=("map",), things=()):
+    """Takes away what lies inside of walls and below houses. Nobody will ever see it.
+
+    things: crates that can fly away. They hide nothing but what is inside of themselves, otherwise there would be a hole behind them."""
     solid = [b for b in boxes if b[2] not in ("border", "canopy", "bench", "round", "rim")]
     lows, highs = np.array([b[0] for b in solid]), np.array([b[1] for b in solid])
+    thing_low, thing_high = bounds(things)
+    moves = np.full(len(solid), -1)
+    for i, (a, b) in enumerate(zip(thing_low, thing_high)):
+        moves[((lows >= a - 0.011) & (highs <= b + 0.011)).all(1)] = i
     # Two bodies that touch hide each other's sides, and nobody sees what is deep inside. In between lie parts that stand back a
     # little behind their box, such as boards of a fence, and those can be seen.
     least = np.minimum(0.03, (highs - lows).min(1) * 0.25)
@@ -76,8 +103,8 @@ def cull(boxes, groups=("map",)):
         faces, corners = piece["faces"], piece["positions"][piece["faces"]]
         normal = piece["normals"][faces].mean(1)
         normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
-        middle = corners.mean(1)
         hidden = np.ones(len(faces), dtype=bool)
+        owner = owners(corners, normal, piece["material"], thing_low, thing_high)
         low, high = corners.min((0, 1)) - 0.1, corners.max((0, 1)) + 0.1
         near = ((lows < high) & (highs > low)).all(1)
         if not near.any():
@@ -93,7 +120,9 @@ def cull(boxes, groups=("map",)):
             # be seen, not one that touches the next body.
             ahead = np.where(normal[:, None] > 0, highs[near][None] - point[:, None], point[:, None] - lows[near][None])
             leave = np.where(np.abs(normal[:, None]) > 0.5, ahead, 9).min(2)
-            inside = (((depth > least[near]) & (depth < 0.05) & (leave > 0.1)) | (depth > 0.16)).any(1)
+            # A crate closes its own bottom when it flies, see ThingCutter.cs, so what it stands on may hide that.
+            counts = (moves[near][None] == owner[:, None]) | ((moves[near][None] < 0) & (normal[:, 1:2] < -0.5))
+            inside = ((((depth > least[near]) & (depth < 0.05) & (leave > 0.1)) | (depth > 0.16)) & counts).any(1)
             hidden &= inside
         if hidden.any():
             keep = faces[~hidden]
@@ -104,6 +133,83 @@ def cull(boxes, groups=("map",)):
                     piece[key] = piece[key][used]
     mesh.pieces = [p for p in mesh.pieces if len(p["faces"])]
     print(f"   {before - mesh.triangle_count()} hidden triangles taken away")
+
+
+def apart(gap=0.012, close=0.005, reach=0.02, step=0.3, groups=("map",)):
+    """Two surfaces in the same place flicker, and after warp() they cut through each other in ragged pieces. One of them comes forward.
+
+    That is the one that already lies a little in front, otherwise the smaller one. Painted pictures on it come along."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    flat = PAINTED + SOFT + ("water", "pane", "cloth", "far", "weeds")
+    pieces = [p for p in mesh.pieces if p["group"] in groups and p["material"] not in flat]
+    planes, rows = {}, []
+    for number, piece in enumerate(pieces):
+        corners = piece["positions"][piece["faces"]]
+        cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+        size = np.linalg.norm(cross, axis=1)
+        for axis in range(3):
+            level = np.ptp(corners[:, :, axis], axis=1) < 1e-4
+            for side in (-1, 1):
+                chosen = np.flatnonzero(level & (size > 1e-6) & (cross[:, axis] * side > 0))
+                place = np.round(corners[chosen, 0, axis], 4)
+                for value in np.unique(place):
+                    own = chosen[place == value]
+                    key = len(planes)
+                    planes[key] = [number, axis, side, float(value), size[own].sum() / 2, piece["tint"][piece["faces"][own]].mean((0, 1))]
+                    rows.append((np.full(len(own), key), corners[own], size[own] / 2))
+    key, corners, size = (np.concatenate([row[i] for row in rows]) for i in range(3))
+    tree = BVHTree.FromPolygons(corners.reshape(-1, 3).tolist(), np.arange(len(corners) * 3).reshape(-1, 3).tolist())
+    # Places spread evenly over all of them
+    random = np.random.default_rng(3)
+    owner = np.repeat(np.arange(len(corners)), np.floor(size / step ** 2 + random.random(len(size))).astype(int))
+    a, b = random.random((2, len(owner)))
+    a, b = np.where(a + b > 1, 1 - a, a), np.where(a + b > 1, 1 - b, b)
+    c = corners[owner]
+    points = c[:, 0] + (c[:, 1] - c[:, 0]) * a[:, None] + (c[:, 2] - c[:, 0]) * b[:, None]
+    partners = {}
+    for mine, point in zip(key[owner], points):
+        number, axis, side, _, _, tint = planes[mine]
+        way = np.zeros(3)
+        way[axis] = -side
+        start, left = Vector(point - way * reach), 2 * reach
+        for _ in range(8):
+            hit, _, index, distance = tree.ray_cast(start, Vector(way), left)
+            if index is None:
+                break
+            other = planes[key[index]]
+            differs = pieces[number]["material"] != pieces[other[0]]["material"] or np.abs(tint - other[5]).max() > 0.1 * max(tint.max(), other[5].max())
+            if other[0] != number and other[1:3] == [axis, side] and differs:
+                for p, q in ((mine, int(key[index])), (int(key[index]), mine)):
+                    found = partners.setdefault(p, {})
+                    found[q] = found.get(q, 0) + 1
+            start, left = hit + Vector(way) * 1e-5, left - distance - 1e-5
+    # What looks the same and lies in one plane, such as the sides of all steps of a staircase, counts as one
+    alike = {k: (pieces[plane[0]]["material"], *np.round(plane[5], 2), *plane[1:4]) for k, plane in planes.items()}
+    area = {}
+    for k, plane in planes.items():
+        area[alike[k]] = area.get(alike[k], 0) + plane[4]
+    final, moved = {}, 0
+    pictures = [p for p in mesh.pieces if p["group"] in groups and p["material"] in PAINTED and not p.get("cling")]
+    for mine in sorted(partners, key=lambda k: (round(planes[k][3] * planes[k][2] / 0.001), -area[alike[k]], alike[k], k)):
+        number, axis, side, value, _, _ = planes[mine]
+        # What already lies in front by more than that keeps its distance. Panes of light stay straight in warp(), so they need more.
+        room = {q: 0.03 if {pieces[number]["material"], pieces[planes[q][0]]["material"]} & set(PLAIN) else gap for q in partners[mine]}
+        out = max([value * side] + [final[q] + (room[q] if value * side - planes[q][3] * side < close else min(room[q], value * side - planes[q][3] * side))
+                                    for q, count in partners[mine].items() if q in final and count > 1])
+        final[mine], shift = out, out - value * side
+        if shift < 1e-4:
+            continue
+        moved += 1
+        spot = pieces[number]["positions"]
+        own = np.abs(spot[:, axis] - value) < 2e-4
+        low, high = spot[own].min(0) - 0.01, spot[own].max(0) + 0.01
+        spot[own, axis] += side * shift
+        low[axis], high[axis] = value - 0.001 if side > 0 else value - 0.016, value + 0.016 if side > 0 else value + 0.001
+        for picture in pictures:
+            on = ((picture["positions"] > low) & (picture["positions"] < high)).all(1) & (picture["normals"][:, axis] * side > 0.7)
+            picture["positions"][on, axis] += side * shift
+    print(f"   {moved} surfaces that lay in another one brought forward")
 
 
 def drop_empty():
@@ -556,10 +662,11 @@ def tone(groups=("map",), strength=1.0):
         piece["tint"] = piece["tint"] * value[:, None] * (1 - warm * np.array((0.0, 0.03, 0.07)) * strength)
 
 
-def complete(boxes, samples=48, large=0.85, narrow=2.2, amount=0.02, size=4.5, high=0.03, dark=0.42, power=0.7):
+def complete(boxes, samples=48, large=0.85, narrow=2.2, amount=0.02, size=4.5, high=0.03, dark=0.42, power=0.7, things=()):
     """Everything that comes after the parts of a map are built and checked. samples = 0 leaves the light out, for quick tests."""
     refine(large, narrow)
-    cull(boxes)
+    cull(boxes, things=things)
+    apart()
     tone()
     warp(amount, size, high)
     cling()

@@ -375,7 +375,9 @@ class Plan:
         lowest = [box for box in self.boxes if box[2] in ("ground", "stairs")]
         check_body(solid, lowest, self)
         import map_finish
-        map_finish.complete(self.boxes, samples, **options)
+        with open(path, encoding="utf-8") as file:
+            things = json.load(file).get("things", [])
+        map_finish.complete(self.boxes, samples, things=things, **options)
         kit.split_groups(self.size)
         target = os.path.join(folder, "assets", "maps", f"{self.name}.glb")
         mesh.write(target, {**kit.materials(), **self.materials}, pictures() + self.pictures)
