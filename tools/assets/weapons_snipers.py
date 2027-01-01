@@ -14,7 +14,8 @@ def turn_bolt(m, y, axis, radius, x, reach=0.043, drop=0.03, knob=0.0092, knob_m
     way = (path[-1] - path[-2]).normalized()
     ball = lathe([(-0.004, 0.0042), (0.0, knob * 0.72), (knob * 0.6, knob), (knob * 1.5, knob * 0.95), (knob * 2.1, knob * 0.55), (knob * 2.2, knob * 0.2)], 0, m[knob_material], sides=20)
     parts.append(move(ball, Matrix.Translation(path[-1]) @ way.to_track_quat("Y", "Z").to_matrix().to_4x4()))
-    return parts
+    # Most of it is hidden in the receiver until the bolt opens.
+    return [keep(part) for part in parts]
 
 
 def sniper_light(m):

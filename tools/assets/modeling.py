@@ -309,7 +309,30 @@ def _lay_photos(parts):
         layer.data.foreach_set("uv", values.ravel())
 
 
-def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0):
+# Drawings of etch.py for the weapon that is built now: view: (picture, y0, y1, low, high, near, far).
+ETCHED = {}
+
+
+def use_etching(etching):
+    """The surfaces that are made afterwards carry these fine details. None ends it."""
+    ETCHED.clear()
+    for side in etching.sides() if etching else ():
+        drawn = np.asarray(side.picture(), "f4")[::-1] / 255
+        picture = bpy.data.images.new(f"etched_{side.view}", drawn.shape[1], drawn.shape[0], is_data=True)
+        picture.alpha_mode = "CHANNEL_PACKED"
+        picture.pixels.foreach_set(drawn.ravel())
+        picture.pack()
+        colors = None
+        if side.tint:
+            drawn = np.asarray(side.tint, "f4")[::-1] / 255
+            colors = bpy.data.images.new(f"tint_{side.view}", drawn.shape[1], drawn.shape[0], is_data=True)
+            colors.alpha_mode = "CHANNEL_PACKED"
+            colors.pixels.foreach_set(drawn.ravel())
+            colors.pack()
+        ETCHED[side.view] = (picture, side.y0, side.y1, side.low, side.high, side.near, side.far, colors)
+
+
+def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.5), grain=None, bump=0.0, bump_scale=600.0, pattern=None, rounding=0.0, touch=0.0, dusty=1.0):
     """Material whose values are read by the bake: base color with dirt, brighter worn edges, fine structure.
 
     grain is (second color, scale, stretch) for wood. pattern "checker" cuts small diamonds of the size 1 / bump_scale, "brushed" draws fine lines along the weapon,
@@ -357,6 +380,37 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     links.new(position, fine.inputs["Vector"])
     base = tuple(color)
     height = fine.outputs[0]
+    etched = None
+    if ETCHED:
+        place, facing = nodes.new("ShaderNodeSeparateXYZ"), nodes.new("ShaderNodeSeparateXYZ")
+        links.new(position, place.inputs[0])
+        links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], facing.inputs[0])
+        # Everywhere else: level, no paint, not scratched
+        etched, sunk = (128 / 255, 0.0, 0.0), 0.0
+        tints = []
+        for view, (picture, y0, y1, low, high, near, far, colors) in ETCHED.items():
+            along = math_node("DIVIDE", math_node("SUBTRACT", y1, place.outputs[1]) if view == "left" else math_node("SUBTRACT", place.outputs[0 if view == "back" else 1], y0), y1 - y0)
+            up = math_node("DIVIDE", math_node("SUBTRACT", high, place.outputs[0]) if view == "top" else math_node("SUBTRACT", place.outputs[2], low), high - low)
+            flat = nodes.new("ShaderNodeCombineXYZ")
+            links.new(along, flat.inputs[0])
+            links.new(up, flat.inputs[1])
+            drawing = nodes.new("ShaderNodeTexImage")
+            drawing.image, drawing.extension = picture, "REPEAT"
+            links.new(flat.outputs[0], drawing.inputs[0])
+            channel, sign = {"left": (0, -1.0), "right": (0, 1.0), "top": (2, 1.0), "back": (1, -1.0)}[view]
+            looks = math_node("GREATER_THAN", math_node("MULTIPLY", facing.outputs[channel], sign), 0.68)
+            third = place.outputs[2] if view == "top" else math_node("MULTIPLY", place.outputs[1], -1.0) if view == "back" else math_node("ABSOLUTE", place.outputs[0])
+            looks = math_node("MULTIPLY", looks, math_node("MULTIPLY", math_node("GREATER_THAN", third, near), math_node("LESS_THAN", third, far)))
+            etched = blend(etched, drawing.outputs[0], looks)
+            if colors:
+                tint = nodes.new("ShaderNodeTexImage")
+                tint.image = colors
+                links.new(flat.outputs[0], tint.inputs[0])
+                tints.append((tint.outputs[0], math_node("MULTIPLY", tint.outputs[1], looks)))
+            sunk = math_node("ADD", sunk, math_node("MULTIPLY", drawing.outputs[1], looks))
+        channels = nodes.new("ShaderNodeSeparateColor")
+        links.new(etched, channels.inputs[0])
+        etched = channels.outputs
     if grain and pattern in ("rings", "checker"):
         second, scale, stretch = grain
         mapping = nodes.new("ShaderNodeMapping")
@@ -373,6 +427,15 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         pore = node("ShaderNodeTexNoise", Scale=1.0, Detail=3.0, Roughness=0.7)
         links.new(pores.outputs[0], pore.inputs["Vector"])
         pore = math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", pore.outputs[0], 0.52), 0.0), 5.0)
+        if etched:
+            # Close to the eyes also the fine dark fibres between the rings
+            fibres = nodes.new("ShaderNodeMapping")
+            fibres.inputs["Scale"].default_value = (scale * 85, scale * 2.2, scale * 85)
+            links.new(position, fibres.inputs["Vector"])
+            fibre = node("ShaderNodeTexNoise", Scale=1.0, Detail=2.0, Roughness=0.6)
+            links.new(fibres.outputs[0], fibre.inputs["Vector"])
+            pore = math_node("ADD", pore, math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", fibre.outputs[0], 0.5), 0.0), 4.0))
+            lines = math_node("MULTIPLY", lines, 1.5)
         cloud = math_node("MULTIPLY_ADD", warp.outputs[0], 1.6, -0.45)
         base = blend(base, second, math_node("MINIMUM", math_node("MAXIMUM", math_node("ADD", math_node("ADD", math_node("MULTIPLY", lines, 0.5), math_node("MULTIPLY", pore, 0.45)), math_node("MULTIPLY", cloud, 0.45)), 0.0), 1.0))
         height = math_node("SUBTRACT", 1.0, math_node("ADD", math_node("MULTIPLY", pore, 0.7), math_node("MULTIPLY", lines, 0.15)))
@@ -402,7 +465,7 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         ways = []
         for sign in (1.0, -1.0):
             # Two sets of cuts across each other leave small pyramids.
-            along = math_node("ADD", math_node("MULTIPLY", split.outputs[1], bump_scale * 0.5), math_node("MULTIPLY", split.outputs[2], bump_scale * 0.87 * sign))
+            along = math_node("ADD", math_node("MULTIPLY", split.outputs[1], bump_scale * 0.5), math_node("MULTIPLY", math_node("ADD", split.outputs[0], split.outputs[2]), bump_scale * 0.87 * sign))
             ways.append(math_node("PINGPONG", along, 0.5))
         peak = math_node("MULTIPLY", math_node("MINIMUM", ways[0], ways[1]), 2.0)
         height = peak
@@ -417,8 +480,8 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
 
     # Edges: compare the real normal with one that is rounded off.
     soft = nodes.new("ShaderNodeBevel")
-    soft.samples = 8
-    soft.inputs["Radius"].default_value = 0.0015
+    soft.samples = 16 if ETCHED else 8
+    soft.inputs["Radius"].default_value = 0.001 if ETCHED else 0.0015
     normal = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
     dot = nodes.new("ShaderNodeVectorMath")
     dot.operation = "DOT_PRODUCT"
@@ -427,9 +490,9 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     edge = math_node("SUBTRACT", 1.0, dot.outputs["Value"])
     scratch = node("ShaderNodeTexNoise", Scale=130.0, Detail=5.0, Roughness=0.7)
     links.new(position, scratch.inputs["Vector"])
-    worn = math_node("MULTIPLY", edge, 13.0)
+    worn = math_node("MULTIPLY", edge, 22.0 if etched else 13.0)
     # Chipped, not blurred: bare metal shows in small spots with a clear border.
-    worn = math_node("MULTIPLY", worn, math_node("MULTIPLY_ADD", scratch.outputs[0], 5.0, -1.95))
+    worn = math_node("MULTIPLY", worn, math_node("MULTIPLY_ADD", scratch.outputs[0], 5.0, -1.7 if etched else -1.95))
     worn = math_node("MULTIPLY", math_node("MINIMUM", math_node("MAXIMUM", worn, 0.0), 1.0), wear)
     # Fine scratches along the weapon, only where it is touched and laid down often.
     lines = nodes.new("ShaderNodeMapping")
@@ -441,7 +504,18 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     hair = math_node("MULTIPLY", math_node("MAXIMUM", math_node("SUBTRACT", hair.outputs[0], 0.66), 0.0), 6.0)
     hair = math_node("MULTIPLY", hair, math_node("MAXIMUM", math_node("MULTIPLY_ADD", large.outputs[0], 3.0, -1.35), 0.0))
     worn = math_node("MINIMUM", math_node("ADD", worn, math_node("MULTIPLY", hair, wear * 0.55)), 1.0)
+    if etched:
+        worn = math_node("MINIMUM", math_node("ADD", worn, math_node("MULTIPLY", etched[2], min(1.0, wear * 1.3))), 1.0)
     final = blend(base, tuple(wear_color), worn)
+    if etched and metallic > 0.2:
+        # What is scratched deeply shines brighter than an edge that was rubbed bare slowly.
+        final = blend(final, (0.62, 0.61, 0.59), math_node("MAXIMUM", math_node("MULTIPLY_ADD", etched[2], 2.2, -1.2), 0.0))
+    if etched:
+        # Letters filled with paint that has rubbed off here and there
+        final = blend(final, (0.74, 0.74, 0.7), math_node("MULTIPLY", etched[1], math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY_ADD", scratch.outputs[0], 4.0, -1.1), 0.0), 1.0)))
+
+        for color_, strength in tints:
+            final = blend(final, color_, strength)
 
     occlusion = nodes.new("ShaderNodeAmbientOcclusion")
     occlusion.samples = 12
@@ -450,9 +524,23 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     corner = nodes.new("ShaderNodeAmbientOcclusion")
     corner.samples = 12
     corner.inputs["Distance"].default_value = 0.006
-    dirt = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, corner.outputs["AO"]), math_node("MULTIPLY_ADD", large.outputs[0], 1.5, 0.05))
+    # In the close pictures only narrow corners are dirty: below the teeth of a rail it looked like creased leather.
+    hidden = math_node("SUBTRACT", 0.66 if etched else 1.0, corner.outputs["AO"])
+    dirt = math_node("MULTIPLY", math_node("MAXIMUM", hidden, 0.0), math_node("MULTIPLY_ADD", large.outputs[0], 1.5, 0.05))
+    if etched:
+        # Dirt and old oil stay in what is cut in.
+        dirt = math_node("ADD", dirt, math_node("MULTIPLY", math_node("MULTIPLY", sunk, 0.8), math_node("SUBTRACT", 1.0, etched[1])))
     dirt = math_node("MINIMUM", math_node("MAXIMUM", dirt, 0.0), 0.7)
-    final = blend(final, tuple(0.35 * v + 0.022 * w for v, w in zip(color, (1.0, 0.85, 0.65))), dirt)
+    final = blend(final, tuple(0.35 * v + (0.009 * w if etched else 0.022 * w) for v, w in zip(color, (1.0, 0.92, 0.82) if etched else (1.0, 0.85, 0.65))), dirt)
+    if etched:
+        # Dry brown dust: in patches, strongest near corners, and a thin film on everything that is not wiped
+        patches = node("ShaderNodeTexNoise", Scale=34.0, Detail=7.0, Roughness=0.72)
+        links.new(position, patches.inputs["Vector"])
+        patch = math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY_ADD", patches.outputs[0], 4.0, -1.75), 0.0), 1.0)
+        near = math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY_ADD", corner.outputs["AO"], -2.2, 1.95), 0.0), 1.0)
+        dust = math_node("MULTIPLY", patch, math_node("MULTIPLY_ADD", near, 0.5 * dusty, 0.06 * dusty))
+        final = blend(final, (0.17, 0.115, 0.068), dust)
+        dirt = math_node("ADD", dirt, math_node("MULTIPLY", dust, 0.8))
     smears = node("ShaderNodeTexNoise", Scale=55.0, Detail=4.0, Roughness=0.65, Distortion=0.8)
     links.new(position, smears.inputs["Vector"])
     if touch > 0:
@@ -485,12 +573,12 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
     diffuse = nodes.new("ShaderNodeBsdfDiffuse")
     bumps = nodes.new("ShaderNodeBump")
     bumps.inputs["Strength"].default_value = 1.0
-    bumps.inputs["Distance"].default_value = bump
+    bumps.inputs["Distance"].default_value = bump * 1.7 if etched and not pattern else bump
     links.new(height, bumps.inputs["Height"])
     if rounding > 0:
         # Hard edges of the model get a small radius in the normal picture.
         edges = nodes.new("ShaderNodeBevel")
-        edges.samples = 6
+        edges.samples = 16 if ETCHED else 6
         edges.inputs["Radius"].default_value = rounding
         # Thin sheets have no room for a radius. There the plain normal stays.
         side = nodes.new("ShaderNodeVectorMath")
@@ -503,7 +591,15 @@ def surface(name, color, roughness, metallic, wear=0.0, wear_color=(0.5, 0.5, 0.
         links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], choice.inputs[4])
         links.new(edges.outputs[0], choice.inputs[5])
         links.new(choice.outputs[1], bumps.inputs["Normal"])
-    links.new(bumps.outputs[0], diffuse.inputs["Normal"])
+    relief = bumps
+    if etched:
+        relief = nodes.new("ShaderNodeBump")
+        relief.inputs["Strength"].default_value = 1.0
+        # The whole range from black to white
+        relief.inputs["Distance"].default_value = 0.0012
+        links.new(etched[0], relief.inputs["Height"])
+        links.new(bumps.outputs[0], relief.inputs["Normal"])
+    links.new(relief.outputs[0], diffuse.inputs["Normal"])
     output = nodes.new("ShaderNodeOutputMaterial")
     image = nodes.new("ShaderNodeTexImage")
     nodes.active = image
@@ -647,7 +743,7 @@ def bake(item, name, size, unfold=True):
         bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.003, margin_method="FRACTION")
     else:
         bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(margin=0.004 if unfold else 0.0012, margin_method="FRACTION", rotate=True)
+    bpy.ops.uv.pack_islands(margin=(0.0016 if size > 2048 else 0.004) if unfold else 0.0012, margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     scene = bpy.context.scene
     scene.render.bake.margin = 6

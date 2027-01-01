@@ -15,9 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
+import weapon_details  # noqa: E402
+import weapon_parts  # noqa: E402
 import weapon_split  # noqa: E402
-from modeling import anchor, bake, export, join, keep, plate, preview, reset, show, surface, touched, triangles  # noqa: E402
+from modeling import anchor, bake, export, join, keep, plate, preview, reset, show, surface, touched, triangles, use_etching  # noqa: E402
 from weapon_parts import *  # noqa: E402,F403
 from weapons import close_pictures, surfaces  # noqa: E402
 
@@ -31,7 +34,7 @@ PARTS = {
     "Cube.012": ("receiver", 1500), "Cube.007": ("receiver", 1100), "Cube.010": ("cover", 1500), "Plane.008": ("receiver", 350), "Plane.004": ("receiver", 900),
     "Cube.009": ("receiver", 200), "Circle.005": ("receiver", 350), "Circle.004": ("receiver", 560), "Circle.013": ("receiver", 200), "Circle.021": ("receiver", 380),
     "clip": ("magazine", 3600), "Cube.006": ("magazine", 160), "clip.001": ("receiver", 160), "clip.002": ("receiver", 120), "Cube.005": ("receiver", 160),
-    "Cube.016": ("bolt", 650), "Cube.011": ("steel", 320), "Circle.033": ("selector", 800), "Plane.001": ("receiver", 600), "Plane": ("blued", 260), "Plane.002": ("receiver", 160), "Cube.008": ("receiver", 80),
+    "Cube.016": ("bolt", 650), "Cube.011": ("selector", 320), "Circle.033": ("selector", 800), "Plane.001": ("receiver", 600), "Plane": ("blued", 260), "Plane.002": ("receiver", 160), "Cube.008": ("receiver", 80),
     "Circle.003": ("receiver", 120), "Circle.029": ("receiver", 1000), "Plane.005": ("receiver", 700), "Cube.014": ("receiver", 80), "Circle.039": ("receiver", 500), "Circle.030": ("receiver", 360), "Plane.006": ("dark", 80),
     "Circle.011": ("blued", 420), "Circle.006": ("receiver", 900), "Circle.023": ("receiver", 800), "Circle.022": ("receiver", 200), "Circle.017": ("receiver", 1100), "Circle.018": ("receiver", 140), "Circle.019": ("steel", 140), "Circle.020": ("receiver", 160),
     "Circle.025": ("steel", 260), "Circle.026": ("receiver", 160), "Circle.027": ("steel", 90), "Circle.016": ("receiver", 220), "Circle.015": ("receiver", 100),
@@ -102,6 +105,25 @@ def source(path, m):
     return result
 
 
+def pressed_ribs(cover, places, material, width=0.0052, height=0.0011, reach=62):
+    """Ribs across the cover that make its thin sheet stiff. They follow its shape, which is taken from the source."""
+    tree = BVHTree.FromPolygons([v.co for v in cover.data.vertices], [tuple(face.vertices) for face in cover.data.polygons])
+    middle, items = 0.056, []
+    for y in places:
+        rings = []
+        for i in range(23):
+            t = -1 + 2 * i / 22
+            way = Vector((math.sin(math.radians(reach * t)), 0, math.cos(math.radians(reach * t))))
+            hit = tree.ray_cast(Vector((0, y, middle)) + way * 0.07, -way)[0]
+            if hit is None:
+                continue
+            # Both ends run out flat.
+            end = min(1.0, (1 - abs(t)) * 5) ** 0.5
+            rings.append([hit + way * (height * max(end, 0.05) * math.sin(a) - 0.0003) + Vector((0, width / 2 * (0.35 + 0.65 * end) * math.cos(a), 0)) for a in (math.pi * k / 8 for k in range(9))])
+        items.append(loft(rings, material, "rib"))
+    return items
+
+
 def common(parts, m, black):
     """What both rifles have in addition to the source."""
     for part in MAGAZINE + BOLT:
@@ -117,7 +139,7 @@ def common(parts, m, black):
     # Steel plate at the end of the stock, black rubber at the plastic one
     paint(parts["Plane.010"], m["rubber" if black else "receiver"], lambda p, n: p.y < -0.2 and n.y < -0.85)
     # Bore, seen from the front
-    return [lathe([(0.560, 0.0066), (0.5985, 0.0066), (0.5988, 0.0042), (0.5950, 0.0039), (0.5600, 0.0039)], AXIS, m["dark"], sides=20), sling_eye(-0.215, -0.0635, m, turn=-22)]
+    return [*pressed_ribs(parts["Cube.010"], [0.03 + i * 0.0225 for i in range(7)], m["cover"]), lathe([(0.560, 0.0066), (0.5985, 0.0066), (0.5988, 0.0042), (0.5950, 0.0039), (0.5600, 0.0039)], AXIS, m["dark"], sides=20), sling_eye(-0.215, -0.0635, m, turn=-22)]
 
 
 def rifle_heavy(parts, m):
@@ -189,6 +211,18 @@ def main():
     path, folder, *names = arguments
     for name in names or BUILDERS:
         reset()
+        use_etching(None)
+        weapon_parts.DRAWN.clear()
+        if "--shapes" not in arguments_:
+            # First version only for the size and the places of the letters, see weapon_details.py
+            weapon_parts.MARKS.clear()
+            m = finishes(name != "rifle_heavy")
+            parts = source(os.path.abspath(path), m)
+            extra = list(flat(BUILDERS[name](parts, m)[0]))
+            etching = weapon_details.etching(name, join([*parts.values(), *extra]))
+            reset()
+            use_etching(etching)
+            weapon_parts.DRAWN.append(name)
         m = finishes(name != "rifle_heavy")
         parts = source(os.path.abspath(path), m)
         extra, muzzle = BUILDERS[name](parts, m)
@@ -202,8 +236,8 @@ def main():
         support = (0, 0.300, 0.0095)
         touched(m.values(), [(0, -0.01, -0.03), support])
         item.name = name
-        bpy.context.scene.cycles.samples = 3 if fast else 6
-        bake(item, name, 1024 if fast else 2048)
+        bpy.context.scene.cycles.samples = 2
+        bake(item, name, 1024 if fast else 4096)
         anchor("muzzle", muzzle, item)
         anchor("support_hand", support, item)
         close_pictures(os.path.abspath(folder), name)

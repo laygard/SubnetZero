@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using SubnetZero.Core;
 
 namespace SubnetZero.Game;
 
@@ -13,11 +13,24 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed class CloseUp
 {
+    private const int LargestPlain = 2048;
+
     private readonly Task<Image?[]> m_Reading;
     private readonly List<Texture2D?> m_Textures = [];
 
     /// <param name="files">Albedo, normal, orm.</param>
-    public CloseUp(IReadOnlyList<string> files) => m_Reading = BackgroundWork.Start(() => files.Select((file, index) => Read(file, isNormal: index == 1)).ToArray());
+    public CloseUp(IReadOnlyList<string> files)
+    {
+        // Older graphics cards cannot read packed pictures.
+        bool packs = RenderingServer.HasOsFeature("bptc") && RenderingServer.HasOsFeature("rgtc");
+        m_Reading = BackgroundWork.Start(() =>
+        {
+            var images = new Image?[files.Count];
+            // Packing takes about half a second for each of them.
+            Parallel.For(0, files.Count, index => images[index] = Read(files[index], index == 1, packs));
+            return images;
+        });
+    }
 
     /// <summary>One step per frame, because each picture also has to travel to the graphics card. True as soon as all are there.</summary>
     public bool Advance()
@@ -58,6 +71,8 @@ public sealed class CloseUp
                     return;
                 }
 
+                // Mostly seen from behind at a flat angle, where letters would blur otherwise.
+                copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
                 copy.AlbedoTexture = Larger(shown.AlbedoTexture, original.AlbedoTexture, 0);
                 copy.NormalTexture = Larger(shown.NormalTexture, original.NormalTexture, 1);
                 copy.AOTexture = Larger(shown.AOTexture, original.AOTexture, 2);
@@ -71,7 +86,36 @@ public sealed class CloseUp
 
     private Texture2D? Larger(Texture2D? shown, Texture2D? original, int kind) => shown is not null && shown == original ? m_Textures[kind] ?? shown : shown;
 
-    private static Image? Read(string file, bool isNormal)
+    /// <summary>The same picture in a quarter of the memory of the graphics card.</summary>
+    private static Image Packed(Image image, bool isNormal)
+    {
+        if (image.GetFormat() != Image.Format.Rgb8)
+        {
+            image.Convert(Image.Format.Rgb8);
+        }
+
+        byte[] plain = image.GetData();
+        int width = image.GetWidth(), height = image.GetHeight(), levels = image.GetMipmapCount() + 1;
+        int total = 0;
+        for (int level = 0; level < levels; level++)
+        {
+            total += PictureBlocks.SizeOf(Math.Max(1, width >> level), Math.Max(1, height >> level));
+        }
+
+        byte[] result = new byte[total];
+        int at = 0;
+        for (int level = 0; level < levels; level++)
+        {
+            int w = Math.Max(1, width >> level), h = Math.Max(1, height >> level);
+            PictureBlocks.Pack(plain.AsSpan((int)image.GetMipmapOffset(level), w * h * 3), w, h, result.AsSpan(at), isNormal);
+            at += PictureBlocks.SizeOf(w, h);
+        }
+
+        image.Dispose();
+        return Image.CreateFromData(width, height, true, isNormal ? Image.Format.RgtcRg : Image.Format.BptcRgba, result);
+    }
+
+    private static Image? Read(string file, bool isNormal, bool packs)
     {
         try
         {
@@ -81,8 +125,14 @@ public sealed class CloseUp
                 return null;
             }
 
+            // Without packing the largest pictures would need more memory than they are worth.
+            if (!packs && image.GetWidth() > LargestPlain)
+            {
+                image.Resize(LargestPlain, LargestPlain, Image.Interpolation.Trilinear);
+            }
+
             image.GenerateMipmaps(isNormal);
-            return image;
+            return packs ? Packed(image, isNormal) : image;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
