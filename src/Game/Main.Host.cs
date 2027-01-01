@@ -118,9 +118,9 @@ public sealed partial class Main
     /// <summary>What turns a normal match into a strange one, in groups.</summary>
     private static readonly (string Title, string[] Rules)[] m_Modifiers =
     [
+        ("modifiers.after_death", ["watcher", "watcher_effect_time", "watcher_time"]),
         ("modifiers.surprises", ["power_ups", "power_up_time", "traps"]),
         (WeaponModifiers, ["endless_ammo", "reloading", "funny_hits", "funny_hits_damage", "funny_hits_time", "headshot_only", "explosion_radius"]),
-        ("modifiers.after_death", ["watcher", "watcher_effect_time", "watcher_time"]),
         ("modifiers.movement", ["gravity", "gravity_change", "speed", "jump"]),
     ];
 

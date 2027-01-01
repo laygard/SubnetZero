@@ -346,7 +346,8 @@ internal sealed class ConfigReader
     private static MovementSettings ReadMovement(JsonElement value)
     {
         var movement = new MovementSettings();
-        PropertyInfo[] properties = typeof(MovementSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        // The others are not numbers. The server fills them in from its rules.
+        PropertyInfo[] properties = [.. typeof(MovementSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(property => property.PropertyType == typeof(float))];
         foreach (JsonProperty entry in value.EnumerateObject())
         {
             PropertyInfo property = properties.FirstOrDefault(property => property.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase))

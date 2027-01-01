@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using System.Collections.Generic;
 
 namespace SubnetZero.Core;
@@ -37,9 +38,11 @@ public sealed record MovementSettings
     public float ReloadTime { get; init; } = 1;
 
     /// <summary>The same for <see cref="GameSettings.EndlessAmmo"/>.</summary>
+    [JsonIgnore]
     public bool EndlessAmmo { get; init; }
 
     /// <summary>The same for <see cref="GameSettings.Reloading"/>.</summary>
+    [JsonIgnore]
     public ReloadRule Reloading { get; init; }
 }
 
@@ -147,8 +150,8 @@ public sealed record GameSettings
     /// <summary>The reserve of a weapon never gets less. Grenades and thrown knives always do.</summary>
     public bool EndlessAmmo { get; init; }
 
-    /// <summary>Whether weapons have to be reloaded, and how often.</summary>
-    public ReloadRule Reloading { get; init; }
+    /// <summary>Whether weapons have to be reloaded, and how often. A number of <see cref="ReloadRule"/>.</summary>
+    public int Reloading { get; init; }
 
     /// <summary>With <see cref="TacticalReload"/>: how much longer an empty weapon takes, as a share of the usual time.</summary>
     public float EmptyReloadExtra { get; init; } = 0.12f;
@@ -222,7 +225,7 @@ public sealed record GameSettings
             PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
             FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
             FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
-            Reloading = (ReloadRule)Math.Clamp((int)Reloading, 0, 2),
+            Reloading = Math.Clamp(Reloading, 0, (int)ReloadRule.OneRound),
             WatcherSeconds = Math.Clamp(WatcherSeconds, 10f, 120f),
             WatcherEffectSeconds = Math.Clamp(WatcherEffectSeconds, 3f, 30f),
             ReloadTime = Math.Clamp(ReloadTime, 50f, 200f),

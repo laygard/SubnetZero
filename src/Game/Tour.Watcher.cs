@@ -20,6 +20,7 @@ internal sealed partial class Tour
             Step(0.05, () => screenshot(name));
             Step(0.12, () => Godot.RenderingServer.RenderLoopEnabled = true);
             Step(0.02, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
+            Step(0.3, () => { });
         }
 
         void OnServer(Action<IScriptPlayer, IScriptPlayer[]> action)
@@ -28,18 +29,20 @@ internal sealed partial class Tour
             main.Session.Host!.Ask(server =>
             {
                 IScriptPlayer[] players = [.. ((IScriptWorld)server).Players];
+                Array.ForEach(players, player => player.Frozen = true);
                 action(players.First(player => player.Id == self), players);
                 return true;
             });
         }
 
         Step(0.1, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
-        Until(() => main.Session!.Client.Alive && main.Session.Client.GetRemotePlayers().Count >= 3);
-        Step(1, () => OnServer((self, players) =>
+        // Nobody may fight, a second death would spoil the plan.
+        Until(() =>
         {
-            Array.ForEach(players, player => player.Frozen = true);
-            self.Hurt(100000, null);
-        }));
+            OnServer((_, _) => { });
+            return main.Session!.Client.Alive && main.Session.Client.GetRemotePlayers().Count(player => player.Alive) >= 3;
+        });
+        Step(1, () => OnServer((self, _) => self.Hurt(100000, null)));
         Until(() => !main.Session!.Client.Alive);
         // Until the first one is possible.
         Step(5, () => { });

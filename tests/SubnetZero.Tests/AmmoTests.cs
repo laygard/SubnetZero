@@ -67,7 +67,7 @@ internal static class AmmoTests
     [Test]
     public static void PlayersLearnTheRules()
     {
-        using var match = new TestMatch(TestMatch.Defaults with { EndlessAmmo = true, Reloading = ReloadRule.Never });
+        using var match = new TestMatch(TestMatch.Defaults with { EndlessAmmo = true, Reloading = (int)ReloadRule.Never });
         TestPlayer anna = match.Join("Anna");
         int before = anna.Client.State.Active.Magazine;
         anna.Buttons = InputButtons.Fire;

@@ -86,11 +86,11 @@ public sealed partial class AutoTest : Node
             "waves" => new() { ["base:waves"] = new() { Values = new() { ["waves"] = 2, ["waves_boss"] = 2, ["waves_enemies"] = 2, ["waves_helpers"] = 3, ["waves_health"] = 30, ["waves_pause"] = 30, ["max_health"] = 10000 } } },
             // Six players, so two of them have no opponent at first. Bots fight as well, otherwise there would be nothing to watch.
             "duel" => new() { ["base:duel"] = new() { Values = new() { ["duel_wins"] = 1, ["duel_final_wins"] = 2, ["duel_bots"] = 0, ["duel_signup"] = 12, ["duel_pause"] = 12, ["duel_ready"] = 12, ["duel_reveal"] = 1 } } },
-            "watcher" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["watcher"] = 1, ["watcher_time"] = 120, ["watcher_effect_time"] = 30, ["endless_ammo"] = 1, ["reloading"] = 1, ["kill_cam"] = 0, ["spawn_protection"] = 0 } } },
+            "watcher" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["watcher"] = 1, ["watcher_time"] = 120, ["watcher_effect_time"] = 30, ["endless_ammo"] = 1, ["reloading"] = 1, ["kill_cam"] = 0, ["spawn_protection"] = 0, ["respawn_time"] = 15 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "fun" => 3, "watcher" => 3, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "fun" => 3, "watcher" => 4, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Role is "waves" or "duel" ? [] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
