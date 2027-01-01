@@ -16,7 +16,9 @@ game.on("WeaponFired", function(event)
     local player = event.player
     local eye, look = player:eye(), player:look()
     local target = game.raycast(eye, look, 45, player)
-    game.line({ x = eye.x + look.x * 0.6, y = eye.y + look.y * 0.6 - 0.12, z = eye.z + look.z * 0.6 }, target.position, BEAM, 0.18)
+    -- From the muzzle, which is below and to the right of the eye.
+    local muzzle = { x = eye.x + look.x * 0.6 - look.z * 0.15, y = eye.y + look.y * 0.6 - 0.14, z = eye.z + look.z * 0.6 + look.x * 0.15 }
+    game.line(muzzle, target.position, BEAM, 0.18)
 end)
 
 game.on("PlayerDamage", function(event)

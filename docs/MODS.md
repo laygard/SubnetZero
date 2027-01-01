@@ -168,6 +168,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
+| `harmless` | `true`: Die Waffe macht kaum Schaden, sie ist für etwas anderes da, wie der Laubbläser. Bots nehmen sie nicht, und Gun Game lässt sie aus |
 
 **Schilde** sind Waffen auf Platz 1 mit einem Block `shield`. Die Waffenwerte selbst (`damage`, `range`, `fireRateRpm`) gelten für den Stoß damit. Alle Längen in Metern, alles ist freiwillig:
 
@@ -649,6 +650,7 @@ end)
 | `PlayerDamage` | `victim`, `attacker`, `damage`, `weapon`, `headshot`. `event.damage = 10` ändert, `event.cancel = true` verhindert. `attacker` und `weapon` können leer sein |
 | `PlayerDeath` | `victim`, `killer`, `weapon`, `headshot`. `killer` und `weapon` sind leer, wenn niemand schuld war, zum Beispiel nach einem Sturz. Wer sich selbst trifft, ist beides: `victim` und `killer` |
 | `WeaponFired`, `WeaponDropped`, `WeaponPickup` | `player`, `weapon` |
+| `ProjectileLanded` | `player` (leer, wenn er gegangen ist), `weapon`, `position`, `victim` (leer bei Boden oder Wand), `distance` (Meter vom Start). Kommt bei Geschossen ohne Explosion. `event.cancel = true` lässt das Geschoss verschwinden, statt dass es stecken bleibt, dann kann das Skript etwas Eigenes daraus machen |
 | `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
 | `ItemBought` | `player`, `id`, `price` |
 | `WallBroken` | `player` (leer, wenn niemand schuld war), `id`, `kind`, `position`, `open` (falsch bei Rissen, wahr beim Durchgang) |
@@ -675,9 +677,10 @@ Eigene Ereignisse heißen `"meine_mod:name"`. Andere Mods empfangen sie mit `gam
 | `game.sound(datei, position, weite)` | Ton an einem Ort |
 | `game.line(von, nach, farbe, sekunden)` | Linie, zum Beispiel ein Seil |
 | `game.explode{…}` | Explosion: `position`, `radius`, `damage`, `owner` |
+| `game.push{…}` | Wind oder Sog in einem Kegel: bewegt Spieler, Granaten, Geschosse, Waffen am Boden und lose Dinge. `position`, `direction`, `range` (Meter), `angle` (Grad von Rand zu Rand), `speed` (Meter je Sekunde direkt davor, unter 0 zieht es heran, weiter Entferntes stärker), `lift` (nach oben), `most` (schneller wird davon niemand), `players = false` (nur Dinge), `owner` (bleibt stehen, sein Team auch, solange Eigenbeschuss aus ist). Wände halten es auf. Objekte aus `game.spawn` bewegt das Skript selbst. Gibt zurück, wie viel erreicht wurde |
 | `game.banner(text, sekunden)` | Großer Text für alle, ohne Angabe 4 s |
 | `game.clear_field()` | Waffen am Boden und Rauch entfernen |
-| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt) und `party` (Spaßwaffe), oder nichts, wenn es sie nicht gibt |
+| `game.weapon(id)` | Gibt `price`, `kill_reward`, `slot`, `class`, `name`, `banned` (gesperrt), `party` (Spaßwaffe) und `harmless` (macht kaum Schaden), oder nichts, wenn es sie nicht gibt |
 | `game.weapons()` | Liste mit den Ids aller Waffen, auch der aus anderen Mods |
 | `game.places(anzahl, abstand, zone)` | Zufällige erreichbare Stellen am Boden, möglichst mit diesem Abstand. Gut, um Dinge auf jeder Map zu verteilen. Mit dem Namen einer Zone nur Stellen in allen Zonen, die so heißen, dann auch weniger als gewünscht |
 | `game.zones(name)` | Alle Zonen mit diesem Namen als Liste, jede mit `position` und `size` |
@@ -834,7 +837,7 @@ player:effect("turbo", { seconds = 8, label = "meinmod.turbo", icon = "speed", c
 - Ein Effekt gehört zu deinem Mod. Gleiche Namen anderer Mods stören nicht.
 - `set_movement` gilt daneben weiter und hat keine Zeit.
 
-Vorlagen: [`power_ups.lua`](../mods/base/scripts/power_ups.lua) mit schwebenden Dingen zum Einsammeln und [`funny_hits.lua`](../mods/base/scripts/funny_hits.lua), wo jeder Treffer etwas auslöst.
+Vorlagen: [`power_ups.lua`](../mods/base/scripts/power_ups.lua) mit schwebenden Dingen zum Einsammeln und [`funny_hits.lua`](../mods/base/scripts/funny_hits.lua), wo jeder Treffer etwas auslöst. Waffen mit eigener Wirkung stehen in [`mods/fun/scripts`](../mods/fun/scripts): eine Falle zum Werfen, Wind, ein Seil und ein Strahl, der schrumpft.
 
 ### Bots
 
