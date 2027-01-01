@@ -132,7 +132,7 @@ jobs:
           name: example_streak
           path: examples/example_streak/bin/example_streak
       - name: Install what draws without a graphics card
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
       - name: Screenshots with software rendering
         timeout-minutes: 12
         env:
@@ -167,6 +167,10 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: warn
+      # The very first loading at home is about 20 seconds shorter with them.
+      - name: Translate all shaders for the packages
+        timeout-minutes: 8
+        run: tools/release/shaders.sh
       - name: Export for Windows and Linux
         run: |
           set -euo pipefail

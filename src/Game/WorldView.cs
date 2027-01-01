@@ -673,6 +673,17 @@ public sealed partial class WorldView : Node3D
     private const string SamplesSetting = "rendering/anti_aliasing/quality/msaa_3d";
 
     /// <summary>
+    /// Smooth edges for a small picture with a stage of its own. The number of samples is the one of the real picture, as everything is only
+    /// prepared for that one and somebody would wait for the others in the middle of a match. Without any, it is drawn twice as large instead.
+    /// </summary>
+    public static void Smooth(SubViewport stage, Viewport like)
+    {
+        stage.Msaa3D = like.Msaa3D;
+        stage.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear;
+        stage.Scaling3DScale = like.Msaa3D == Viewport.Msaa.Disabled ? 2 : 1;
+    }
+
+    /// <summary>
     /// The finest levels: reflections, corners and bounced light in full resolution and with more rays. The same light as
     /// on the level below, only cleaner, so nobody sees more with it. The other values are the usual ones of Godot.
     /// </summary>
