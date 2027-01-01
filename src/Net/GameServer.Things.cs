@@ -51,11 +51,11 @@ public sealed partial class GameServer
         for (int i = 0; i < m_Things.Count; i++)
         {
             ThingPiece piece = m_Things[i];
-            Vector3 near = ThingBlast.NearestPoint(piece.Thing, piece.Pose, origin), way = near - origin;
-            float distance = way.Length();
+            Vector3 near = ThingBlast.NearestPoint(piece.Thing, piece.Pose, origin);
+            float distance = Vector3.Distance(near, origin);
             // Something that lies askew has steps in its collision, those reach a little further than the thing.
             float spare = piece.WasPushed ? 0.3f : 0.05f;
-            if (distance >= radius || (distance > spare && !m_Map.IsFreeLine(origin, way * (1 - (spare / distance)))))
+            if (distance >= radius || !m_Map.IsOpenTo(piece.Thing, piece.Pose, origin, near, spare))
             {
                 continue;
             }

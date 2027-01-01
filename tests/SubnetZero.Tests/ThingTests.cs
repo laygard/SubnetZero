@@ -138,6 +138,98 @@ public static class ThingTests
         Check.That(stay * 15 < all, "nearly everything flies away");
     }
 
+    /// <summary>Fences stand in the invisible border, so an explosion has to reach them through it.</summary>
+    [Test]
+    public static void FencesFlyFromAnExplosionInsideTheMap()
+    {
+        int seen = 0;
+        System.Threading.Tasks.Parallel.ForEach(m_Maps, new() { MaxDegreeOfParallelism = 4 }, name =>
+        {
+            GameMap map = Map(name);
+            for (int i = 0; i < map.Things.Count; i++)
+            {
+                MapThing thing = map.Things[i];
+                if (thing.Kind is not (ThingKind.Fence or ThingKind.Foot))
+                {
+                    continue;
+                }
+
+                // Where a grenade comes to rest, one to three meters before it.
+                Vector3 middle = (thing.Bounds.Min + thing.Bounds.Max) / 2, body = new(0.15f);
+                Vector3[] places = [.. Enumerable.Range(0, 48).Select(step => (Turn: step * MathF.Tau / 16, Far: 1.3f + (step / 16 * 0.8f)))
+                    .Select(at => new Vector3(middle.X + (MathF.Cos(at.Turn) * at.Far), 0.2f, middle.Z + (MathF.Sin(at.Turn) * at.Far)))
+                    .Where(place => !map.IsOutside(place) && map.IsFree(new Aabb(place - body, place + body)))];
+                if (places.Length == 0)
+                {
+                    continue;
+                }
+
+                System.Threading.Interlocked.Increment(ref seen);
+                Check.That(places.Any(origin => map.IsOpenTo(thing, thing.Home, origin, ThingBlast.NearestPoint(thing, thing.Home, origin), 0.05f)
+                    && ThingBlast.On(thing, thing.Home, i, origin, 8.5f, 98) is ThingPush push
+                    && ThingPlan.Make(map, [], [push], null, float.NegativeInfinity).Ways is [var way, ..] && Vector3.Distance(way.Path.End.Center, thing.Pivot) > 0.3f), $"{name}: {thing.Kind} {i} at {thing.Pivot} moves");
+            }
+        });
+        Check.That(seen > 60, $"{seen} fences and feet were within reach");
+    }
+
+    [Test]
+    public static void AWallStillCoversWhatIsBehindIt()
+    {
+        GameMap map = Map("power_plant");
+        int car = Enumerable.Range(0, map.Things.Count).First(index => map.Things[index].Kind == ThingKind.Vehicle && Vector3.Distance(map.Things[index].Pivot, new Vector3(-16.1f, 0.55f, -12.5f)) < 0.2f);
+        MapThing thing = map.Things[car];
+        bool IsOpen(Vector3 origin) => map.IsOpenTo(thing, thing.Home, origin, ThingBlast.NearestPoint(thing, thing.Home, origin), 0.05f);
+        Check.That(!IsOpen(new Vector3(-12, 0.7f, -12.5f)), "the house is in between");
+        Check.That(IsOpen(new Vector3(-18.5f, 0.7f, -12.5f)), "the street is open");
+    }
+
+    [Test]
+    public static void ACrateDoesNotHoldDownTheOneBelow()
+    {
+        int seen = 0;
+        foreach (string name in m_Maps)
+        {
+            GameMap map = Map(name);
+            var before = new NavGrid(map);
+            ThingPlace[] home = [.. map.Things.Select(_ => new ThingPlace(ThingWhere.Home))];
+            for (int i = 0; i < map.Things.Count; i++)
+            {
+                MapThing thing = map.Things[i];
+                int[] load = [.. ThingField.LoadOf(map, home, i)];
+                if (thing.Kind != ThingKind.Crate || load.Length == 0)
+                {
+                    continue;
+                }
+
+                seen++;
+                float farthest = 0;
+                foreach (Vector3 way in new Vector3[] { new(1, 0, 0), new(-1, 0, 0), new(0, 0, 1), new(0, 0, -1) })
+                {
+                    Vector3 origin = (((thing.Bounds.Min + thing.Bounds.Max) / 2) + (way * ((thing.Size / 2) + new Vector3(0.7f)))) with { Y = thing.Bounds.Min.Y + 0.2f };
+                    if (!map.IsFree(new Aabb(origin - new Vector3(0.1f), origin + new Vector3(0.1f))) || ThingBlast.On(thing, thing.Home, i, origin, 8.5f, 98) is not ThingPush push)
+                    {
+                        continue;
+                    }
+
+                    ThingPlan plan = ThingPlan.Make(map, [], [push], before, float.NegativeInfinity);
+                    farthest = MathF.Max(farthest, plan.Ends[i].Where == ThingWhere.Moved ? Vector3.Distance(plan.Ends[i].Pose.Center, thing.Pivot) : 0);
+                    foreach (int upper in load)
+                    {
+                        bool moved = plan.Ends[i].Where == ThingWhere.Moved, fell = plan.Ends[upper].Where == ThingWhere.Moved;
+                        Check.That(!moved || fell || Vector3.Distance(plan.Ends[i].Pose.Center, thing.Pivot) < 0.3f, $"{name}: {upper} does not hang in the air above {i}");
+                        Check.That(!fell || ThingField.Intersect(thing, moved ? plan.Ends[i].Pose : thing.Home, plan.Ends[upper].Pose.Center, Vector3.UnitY) is not 0f, $"{name}: {upper} does not end inside of {i}");
+                    }
+                }
+
+                Console.WriteLine($"    {name}: crate {i} at {thing.Pivot} below {string.Join(", ", load)} goes {farthest:0.0} m");
+                Check.That(farthest > 0.5f, $"{name}: crate {i} at {thing.Pivot} moves although something stands on it");
+            }
+        }
+
+        Check.That(seen > 2, "there are stacks");
+    }
+
     [Test]
     public static void AnExplosionPushesCratesAndCarsForEverybody()
     {

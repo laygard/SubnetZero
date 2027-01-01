@@ -837,6 +837,28 @@ public sealed class GameMap
         return true;
     }
 
+    /// <summary>True if nothing is between an explosion and a thing.</summary>
+    /// <param name="near">The place on it that is nearest to the explosion.</param>
+    /// <param name="spare">How far before it the way may end.</param>
+    public bool IsOpenTo(MapThing thing, in ThingPose pose, Vector3 origin, Vector3 near, float spare)
+    {
+        if (thing.Boxes.Count > 0)
+        {
+            return IsOpen(near, float.PositiveInfinity);
+        }
+
+        // Fences stand in or behind the border. One cannot see it, so it must not shield them, and they look over a barrier.
+        Vector3 high = near with { Y = MathF.Max(near.Y, thing.Place(pose, (thing.Bounds.Min + thing.Bounds.Max) / 2).Y + (pose.Turn == Quaternion.Identity ? thing.Size.Y * 0.4f : 0)) };
+        return IsOpen(near, ToBorder(origin, Vector3.Normalize(near - origin))) || IsOpen(high, ToBorder(origin, Vector3.Normalize(high - origin)));
+
+        bool IsOpen(Vector3 to, float border)
+        {
+            Vector3 way = to - origin;
+            float distance = way.Length(), range = MathF.Min(distance - spare, border - 0.01f);
+            return distance <= spare || range <= 0 || IsFreeLine(origin, way * (range / distance));
+        }
+    }
+
     /// <summary>First surface on a way, with the direction it faces. Null if the way is free.</summary>
     public (float Distance, Vector3 Normal)? FirstHit(Vector3 origin, Vector3 direction, float range)
     {
