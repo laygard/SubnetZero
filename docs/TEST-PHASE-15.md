@@ -12,7 +12,7 @@ Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md
 | 6 | Voreinstellung „Power-ups und Flüche“ | Schwebende Käfige: helle helfen, schwarze mit Dornen schaden, die Anzeige zeigt die Restzeit |
 | 7 | Schild kaufen oder wählen, `H` drücken | Er hält von vorne Kugeln auf, Beine und Seiten nicht |
 | 8 | `G` drücken | Wirft sofort eine Granate, danach kommt die Waffe zurück. `J` lässt die Waffe fallen |
-| 9 | Bots auf „Pillermann“ | Sie reagieren sehr langsam und treffen fast nie |
+| 9 | Bots auf „Alte-Leute-Modus“ | Sie reagieren sehr langsam und treffen fast nie |
 | 10 | Regel „Taktisches Nachladen“ an, halbvolles Magazin wechseln | Die übrige Munition ist weg |
 | 11 | Kraftwerk oder Fischerdorf: auf ein Auto schießen | Scheiben brechen. Durch die Tür geht die Kugel, durch den Motor nicht |
 | 12 | Mehrere Waffen nachladen | Jede Art lädt anders, die Hände liegen an der Waffe an |
