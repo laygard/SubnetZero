@@ -109,7 +109,16 @@ public sealed partial class LooseParts : Node3D
     }
 
     /// <summary>One of everything that falls out of weapons, to get the graphics card ready.</summary>
-    public static IEnumerable<Node3D> Samples() => m_Meshes.Keys.Select(kind => (Node3D)CreateCartridge(kind)).Append(CreateGrenade());
+    public static IEnumerable<Node3D> Samples()
+    {
+        foreach (CaseKind kind in m_Meshes.Keys)
+        {
+            yield return CreateCartridge(kind);
+        }
+
+        // Only now, or nobody would free it if the game closes before.
+        yield return CreateGrenade();
+    }
 
     /// <summary>One case leaves the weapon at its right side, as soon as the weapon opens.</summary>
     /// <param name="carried">Speed of the one who shoots.</param>
