@@ -179,7 +179,6 @@ internal static class SpecialWeaponTests
             {
                 long start = System.Diagnostics.Stopwatch.GetTimestamp();
                 match.Server.Explode(spawn.Position + new Vector3(0, 0.5f, 0), 42.5f, 98, null);
-                Console.WriteLine($"  each {System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1}");
                 longest = Math.Max(longest, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                 match.Run(0.5);
             }
