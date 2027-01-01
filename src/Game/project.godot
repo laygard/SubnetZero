@@ -117,3 +117,8 @@ lights_and_shadows/multi_bounce_occlusion/enabled=true
 lights_and_shadows/contact_shadow/enabled=true
 lights_and_shadows/contact_shadow/shadow_length=0
 lights_and_shadows/contact_shadow/surface_thickness=0.004
+
+[threading]
+
+; Share of the threads that build the faster forms of the graphics programs. The very first loading waits for all of them.
+worker_pool/low_priority_thread_ratio=0.75
