@@ -36,9 +36,9 @@ public sealed partial class AutoTest
             (m_Main.ShowMaps, () => On("maps.title"), "maps-again"),
             (() => Choose("map", "wadi"), () => On("create.settings_title") && settings.HostMap == "base:wadi" && Shown.Contains(Setting("start_money")), "settings-tactical"),
             // The first entry leads on to the last step. What belongs to a modifier comes with it.
-            (() => Press(Key.Enter), () => On("create.modifiers_title") && !Shown.Contains(Loca.Text("rules.funny_hits_damage")) && Shown.Contains(Loca.Text("modifiers.not_in_mode")), "modifiers"),
-            (() => SelectLine(Loca.Text("rules.funny_hits")), () => On("create.modifiers_title") && Shown.Contains(Loca.Text("rules.funny_hits_damage")), "modifiers-more"),
-            (() => SelectLine(Loca.Text("rules.funny_hits")), () => !Shown.Contains(Loca.Text("rules.funny_hits_damage")), "modifiers-less"),
+            (() => Press(Key.Enter), () => On("create.modifiers_title") && !Shown.Contains(Loca.Text("rules.watcher_effect_time")) && Shown.Contains(Loca.Text("modifiers.not_in_mode")), "modifiers"),
+            (() => SelectLine(Loca.Text("rules.watcher")), () => On("create.modifiers_title") && Shown.Contains(Loca.Text("rules.watcher_effect_time")), "modifiers-more"),
+            (() => SelectLine(Loca.Text("rules.watcher")), () => !Shown.Contains(Loca.Text("rules.watcher_effect_time")), "modifiers-less"),
             (() => Press(Key.Escape), () => On("create.settings_title"), "back-to-settings"),
             // Back goes one step, not out of the menu.
             (() => Press(Key.Escape), () => On("maps.title"), "back-to-maps"),

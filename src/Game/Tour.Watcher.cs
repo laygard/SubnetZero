@@ -17,10 +17,10 @@ internal sealed partial class Tour
         {
             // Without a graphics card every picture takes long, so only those that are saved are drawn. They are saved a tenth of a second later.
             Step(0.5, () => { });
-            Step(0.05, () => screenshot(name));
-            Step(0.12, () => Godot.RenderingServer.RenderLoopEnabled = true);
-            Step(0.02, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
+            Step(0.3, () => Godot.RenderingServer.RenderLoopEnabled = true);
+            Step(0.3, () => screenshot(name));
             Step(0.3, () => { });
+            Step(0.02, () => Godot.RenderingServer.RenderLoopEnabled = !saves);
         }
 
         void OnServer(Action<IScriptPlayer, IScriptPlayer[]> action)
