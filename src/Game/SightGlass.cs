@@ -99,6 +99,9 @@ public sealed partial class SightGlass : CanvasLayer
         }
         """;
 
+    // Kept, because the engine would get a new name for each of them in every picture.
+    private static readonly StringName MiddleName = "middle", FacingName = "facing", RadiusName = "radius", SeenName = "seen", RestName = "rest", ShownName = "shown", MagnifiesName = "magnifies", ReachName = "reach", FineName = "fine", WorldName = "world";
+
     private readonly SubViewport m_View = new() { Size = new Vector2I(Smallest, Smallest), RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled, PositionalShadowAtlasSize = 2048 };
     private readonly Camera3D m_Eye = new() { Current = true, CullMask = WorldView.OverlayLayers & ~WorldView.LampLayer & ~WorldView.SunLayer };
     private readonly ShaderMaterial m_Material = new() { Shader = ShaderPrograms.Get(Code) };
@@ -122,6 +125,10 @@ public sealed partial class SightGlass : CanvasLayer
     /// <summary>Whether the scope calculates a picture of the world right now.</summary>
     public bool IsDrawn { get; private set; }
 
+    /// <summary>Half of the picture of the world, as a tangent on the screen.</summary>
+    /// <param name="rest">The same of the glass.</param>
+    public static float ReachOf(float rest) => rest * Margin;
+
     public Vector2I PictureSize => m_View.Size;
 
     public void SetEffects(Godot.Collections.Array<CompositorEffect> effects) => m_Eye.Compositor.CompositorEffects = effects;
@@ -131,7 +138,8 @@ public sealed partial class SightGlass : CanvasLayer
 
     /// <summary>For every picture. Without a sight nothing is drawn, and it costs nothing.</summary>
     /// <param name="scale">Share of the lines of the screen that is calculated for the world.</param>
-    public void Show(Camera3D? camera, in SightView? sight, Godot.Environment? air, float scale)
+    /// <param name="turn">Shows another direction than the camera, for what has to be made before somebody aims there.</param>
+    public void Show(Camera3D? camera, in SightView? sight, Godot.Environment? air, float scale, float turn = 0)
     {
         float shown = sight is SightView near ? Mathf.SmoothStep(From, Until, near.Share) : 0;
         Visible = shown > 0 && camera is not null;
@@ -159,24 +167,24 @@ public sealed partial class SightGlass : CanvasLayer
         float wide = (glass.Radius / -middle.Z * 1.1f / half * screen.Y / 2) + 2;
         m_Area.Position = center - new Vector2(wide, wide);
         m_Area.Size = new Vector2(wide, wide) * 2;
-        m_Material.SetShaderParameter("middle", middle);
-        m_Material.SetShaderParameter("facing", place.Basis.Z.Normalized());
-        m_Material.SetShaderParameter("radius", glass.Radius);
-        m_Material.SetShaderParameter("seen", new Vector2(half * screen.X / screen.Y, half));
-        m_Material.SetShaderParameter("rest", rest);
-        m_Material.SetShaderParameter("shown", shown);
-        m_Material.SetShaderParameter("magnifies", magnifies);
+        m_Material.SetShaderParameter(MiddleName, middle);
+        m_Material.SetShaderParameter(FacingName, place.Basis.Z.Normalized());
+        m_Material.SetShaderParameter(RadiusName, glass.Radius);
+        m_Material.SetShaderParameter(SeenName, new Vector2(half * screen.X / screen.Y, half));
+        m_Material.SetShaderParameter(RestName, rest);
+        m_Material.SetShaderParameter(ShownName, shown);
+        m_Material.SetShaderParameter(MagnifiesName, magnifies);
         if (!magnifies)
         {
             return;
         }
 
         // As large as it was when the scope still filled the screen
-        float larger = half / Mathf.Tan(Mathf.DegToRad(glass.ZoomFov) / 2), reach = rest * Margin;
-        m_Material.SetShaderParameter("reach", reach);
-        m_Material.SetShaderParameter("fine", glass.ZoomFov < 30);
-        m_Material.SetShaderParameter("world", m_View.GetTexture());
-        m_Eye.GlobalTransform = camera.GlobalTransform;
+        float larger = half / Mathf.Tan(Mathf.DegToRad(glass.ZoomFov) / 2), reach = ReachOf(rest);
+        m_Material.SetShaderParameter(ReachName, reach);
+        m_Material.SetShaderParameter(FineName, glass.ZoomFov < 30);
+        m_Material.SetShaderParameter(WorldName, m_View.GetTexture());
+        m_Eye.GlobalTransform = turn == 0 ? camera.GlobalTransform : new Transform3D(new Basis(Vector3.Up, turn) * camera.GlobalBasis, camera.GlobalPosition);
         (m_Eye.Fov, m_Eye.Near, m_Eye.Far) = (Mathf.RadToDeg(2 * Mathf.Atan(reach / larger)), camera.Near, camera.Far);
         Follow(camera.GetViewport(), air);
         // Real pixels, because the menus can have a scale of their own
@@ -214,6 +222,8 @@ public sealed partial class SightGlass : CanvasLayer
         m_Air.Sky = air.Sky;
         (m_Air.AmbientLightColor, m_Air.AmbientLightEnergy, m_Air.AmbientLightSkyContribution) = (air.AmbientLightColor, air.AmbientLightEnergy, air.AmbientLightSkyContribution);
         (m_Air.FogLightColor, m_Air.FogDensity, m_Air.FogAerialPerspective, m_Air.FogLightEnergy, m_Air.FogEnabled) = (air.FogLightColor, air.FogDensity, air.FogAerialPerspective, air.FogLightEnergy, air.FogEnabled);
+        // Under water these are others. Two different ones would make the engine calculate what the sky lights twice for every picture.
+        (m_Air.FogSunScatter, m_Air.FogSkyAffect) = (air.FogSunScatter, air.FogSkyAffect);
         (m_Air.AdjustmentContrast, m_Air.AdjustmentBrightness, m_Air.AdjustmentSaturation, m_Air.TonemapExposure) = (air.AdjustmentContrast, air.AdjustmentBrightness, air.AdjustmentSaturation, air.TonemapExposure);
     }
 }

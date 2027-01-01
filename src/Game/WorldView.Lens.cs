@@ -13,10 +13,12 @@ public sealed partial class WorldView
     private readonly SightGlass m_SightGlass = new();
     private float m_AimBlur;
 
+    private float SightScale => m_Graphics[GraphicsParts.Upscaling] == 0 || !HasEverything ? 1 : GraphicsParts.ScaleOf(m_Graphics[GraphicsParts.Scale]);
+
     /// <summary>What can be seen in the glass of the own sight. Has to be called for every picture.</summary>
     public void ShowSight(Camera3D camera, SightView? sight)
     {
-        m_SightGlass.Show(camera, sight, m_Environment, m_Graphics[GraphicsParts.Upscaling] == 0 || !HasEverything ? 1 : GraphicsParts.ScaleOf(m_Graphics[GraphicsParts.Scale]));
+        m_SightGlass.Show(camera, sight, m_Environment, SightScale);
         FollowSun(camera);
     }
 
@@ -48,13 +50,24 @@ public sealed partial class WorldView
         (m_LensSun.DirectionalShadowSplit2, m_LensSun.DirectionalShadowSplit3) = (m_Sun.DirectionalShadowSplit2, m_Sun.DirectionalShadowSplit3);
     }
 
-    /// <summary>While loading: what the glass of a scope needs is made now, or the first aimed shot would have to wait for it.</summary>
-    private void PrepareSight(bool isOn)
+    /// <summary>In how many directions the glass of a scope looks while loading.</summary>
+    private const int SightTurns = 4;
+
+    /// <summary>
+    /// While loading: what the glass of a scope needs is made now, or the first aimed shots would have to wait for it. It is the same
+    /// picture as later, but wide and once all around, so that it has drawn what stands there and the shadows of the lamps.
+    /// </summary>
+    /// <param name="turn">Which of the directions, null for the end.</param>
+    private void PrepareSight(int? turn)
     {
         if (GetViewport().GetCamera3D() is Camera3D camera && HasEverything && m_Graphics[GraphicsParts.Scopes] > 0)
         {
-            const float away = 0.1f;
-            ShowSight(camera, isOn ? new SightView(camera.GlobalTransform.TranslatedLocal(new Vector3(0, 0, -away)), 0.014f, away, camera.Fov / 2, 1) : null);
+            const float away = 0.08f, radius = 0.0142f;
+            // 100 degrees instead of a few
+            float larger = Mathf.Tan(Mathf.DegToRad(50)) / SightGlass.ReachOf(radius / away);
+            float fov = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2) * larger));
+            m_SightGlass.Show(camera, turn is null ? null : new SightView(camera.GlobalTransform.TranslatedLocal(new Vector3(0, 0, -away)), radius, away, fov, 1), m_Environment, SightScale, (turn ?? 0) * Mathf.Tau / SightTurns);
+            FollowSun(camera);
         }
     }
 

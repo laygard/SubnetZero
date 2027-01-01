@@ -263,6 +263,29 @@ public sealed partial class ShaderWarmUp : Node
         }
     }
 
+    private static ulong m_LastPicture;
+    private static double m_LastPause;
+
+    /// <summary>With "--marks", for every picture of a match: writes down the long ones with everything that could be the reason.</summary>
+    public static void MarkLongPicture(string what)
+    {
+        if (!AutoTest.Switch("--marks"))
+        {
+            return;
+        }
+
+        const ulong longest = 40000;
+        ulong now = Time.GetTicksUsec(), last = m_LastPicture;
+        double pause = System.GC.GetTotalPauseDuration().TotalMilliseconds;
+        if (last > 0 && now - last > longest)
+        {
+            ulong Of(RenderingServer.RenderingInfo info) => RenderingServer.GetRenderingInfo(info);
+            Mark(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"long picture {(now - last) / 1000.0:0} ms, {what}, collected {pause - m_LastPause:0} ms, draws {Of(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)}, memory {Of(RenderingServer.RenderingInfo.VideoMemUsed) >> 20} MB"));
+        }
+
+        (m_LastPicture, m_LastPause) = (now, pause);
+    }
+
     private static bool NeedsMovement(Viewport view) => view.UseTaa || view.Scaling3DMode == Viewport.Scaling3DModeEnum.Fsr2;
 
     private static double SecondsSince(ulong start) => (Time.GetTicksMsec() - start) / 1000.0;

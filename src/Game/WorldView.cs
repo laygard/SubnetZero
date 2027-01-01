@@ -444,7 +444,6 @@ public sealed partial class WorldView : Node3D
                 groups[visible].ForEach(mesh => mesh.Visible = true);
             }
 
-            PrepareSight(isOn: i >= pictures - 2);
             ulong start = Time.GetTicksMsec();
             yield return LoadStep.Wait;
             isSlow = Time.GetTicksMsec() - start > SlowPicture * 1000;
@@ -452,7 +451,15 @@ public sealed partial class WorldView : Node3D
             ShaderWarmUp.Mark("picture " + i);
         }
 
-        PrepareSight(isOn: false);
+        // Now that everything can be seen
+        for (int turn = 0; turn < (isSlow ? 1 : SightTurns) && m_Graphics[GraphicsParts.Scopes] > 0; turn++)
+        {
+            PrepareSight(turn);
+            yield return LoadStep.Wait;
+            ShaderWarmUp.Mark("glass of a scope " + turn);
+        }
+
+        PrepareSight(turn: null);
         samples?.QueueFree();
         damaged.QueueFree();
         glass?.QueueFree();
@@ -1486,6 +1493,7 @@ public sealed partial class WorldView : Node3D
 
     public override void _Process(double delta)
     {
+        ShaderWarmUp.MarkLongPicture(m_SightGlass.IsDrawn ? $"scope {m_SightGlass.PictureSize.X}" : "no scope");
         m_Time += delta;
         Wind.Step((float)delta);
         m_Swinging.Step((float)delta);
