@@ -381,7 +381,7 @@ public static class NetTests
         }
 
         using var scanner = new LanDiscoveryScanner();
-        ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8, PowerUps = 4 }, TestMatch.BaseContent);
+        using ServerHost first = ServerHost.Start(new GameSettings { ServerName = "Eins", MaxPlayers = 8, PowerUps = 4 }, TestMatch.BaseContent);
         using ServerHost second = ServerHost.Start(new GameSettings { ServerName = "Zwei", Password = "x" }, TestMatch.BaseContent);
         Check.That(first.Port != second.Port, "each server needs its own port");
         IReadOnlyList<FoundServer> found = [];

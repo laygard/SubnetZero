@@ -2,6 +2,14 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 25: Version 0.23.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Neue Spaßwaffen | Peitsche, Laubbläser, Schrumpfstrahler und Bananenschale liegen in der Mod „fun“ und arbeiten über Skripte | Wer keine will, hat sie nicht, und eigene Mods können dasselbe. |
+| Waffen ohne Schaden | Laubbläser und Bananenschale gibt es nicht in Gun Game, und Bots nehmen sie nicht | Dort käme man mit ihnen nicht weiter, und ein Bot würde damit nur herumstehen. |
+| Mitspieler mit 0.22.0 | Sie können nicht beitreten und bekommen gesagt, warum | Waffen und Skripte können mehr als vorher. Mit demselben Stand bei allen gibt es keine halben Fehler. |
+
 ## Phase 24: Version 0.22.0
 
 | Thema | Entscheidung | Grund |
