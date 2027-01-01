@@ -339,21 +339,22 @@ public static class WeaponHandling
         ShieldHandling.Step(ref state, input, weapons, tickRate);
         ref WeaponSlot slot = ref SlotOf(ref state, state.ActiveSlot);
         Weapon weapon = weapons[slot.Weapon];
-        if (state.Effects.SingleShot && HasMagazine(weapon) && slot.Magazine > 1)
+        if (HasOneRound(state, weapon, movement) && slot.Magazine > 1)
         {
             // Nothing is lost, the rest only has to be loaded again.
             slot.Reserve = (short)Math.Min(short.MaxValue, slot.Reserve + slot.Magazine - 1);
             slot.Magazine = 1;
         }
 
-        if (movement.Ammo != AmmoRule.Usual && Shoots(weapon))
+        if (movement.EndlessAmmo && Shoots(weapon))
         {
             slot.Reserve = Math.Max(slot.Reserve, Math.Max(weapon.FullReserve, (short)weapon.Magazine));
-            if (NeverEmpty(state, weapon, movement))
-            {
-                slot.Magazine = (short)Math.Max(slot.Magazine, weapon.Magazine);
-                state.ReloadTicks = 0;
-            }
+        }
+
+        if (NeverReloads(state, weapon, movement))
+        {
+            LoadAtOnce(ref slot, weapon);
+            state.ReloadTicks = 0;
         }
 
         UpdateReload(ref state, ref slot, weapon, input, tickRate, movement);
@@ -409,9 +410,14 @@ public static class WeaponHandling
         state.BurstLeft = (byte)((state.BurstLeft > 0 ? state.BurstLeft : mode == FireMode.Burst ? weapon.Burst : 1) - 1);
         state.CooldownTicks = (ushort)(state.BurstLeft > 0 ? weapon.BurstIntervalTicks(tickRate) : weapon.FireIntervalTicks(tickRate));
         Recoil.Kick(ref state, weapon, shot.Seed, mode == FireMode.Automatic || state.BurstLeft > 0, tickRate);
-        if (weapon.Magazine > 0 && !NeverEmpty(state, weapon, movement))
+        if (weapon.Magazine > 0)
         {
             slot.Magazine--;
+        }
+
+        if (NeverReloads(state, weapon, movement))
+        {
+            LoadAtOnce(ref slot, weapon);
         }
 
         if (state.QuickThrow == QuickThrow.Drawing)
@@ -487,12 +493,24 @@ public static class WeaponHandling
 
     private static bool Shoots(Weapon weapon) => weapon.Magazine > 0 && !weapon.IsThrown && !weapon.IsGrenade;
 
+    /// <summary>Somebody can have only one round because of an effect or because of the rule.</summary>
+    private static bool HasOneRound(in PlayerState state, Weapon weapon, MovementSettings rules) =>
+        (state.Effects.SingleShot || rules.Reloading == ReloadRule.OneRound) && HasMagazine(weapon);
+
     /// <summary>An effect that leaves only one shot is stronger than the rule, otherwise nobody would notice it.</summary>
-    private static bool NeverEmpty(in PlayerState state, Weapon weapon, MovementSettings rules) => rules.Ammo == AmmoRule.NoReload && HasMagazine(weapon) && !state.Effects.SingleShot;
+    private static bool NeverReloads(in PlayerState state, Weapon weapon, MovementSettings rules) =>
+        rules.Reloading == ReloadRule.Never && Shoots(weapon) && !HasOneRound(state, weapon, rules);
+
+    private static void LoadAtOnce(ref WeaponSlot slot, Weapon weapon)
+    {
+        short amount = (short)Math.Clamp(weapon.Magazine - slot.Magazine, 0, slot.Reserve);
+        slot.Magazine += amount;
+        slot.Reserve -= amount;
+    }
 
     private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate, MovementSettings rules)
     {
-        int size = state.Effects.SingleShot && HasMagazine(weapon) ? 1 : weapon.Magazine;
+        int size = HasOneRound(state, weapon, rules) ? 1 : weapon.Magazine;
         bool loses = rules.TacticalReload > 0 && DropsMagazine(weapon);
         if (state.ReloadTicks > 0)
         {

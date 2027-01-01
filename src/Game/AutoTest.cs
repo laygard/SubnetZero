@@ -12,9 +12,9 @@ namespace SubnetZero.Game;
 /// Plays the acceptance test of phase 1 with two real game instances:
 /// one hosts, the other finds it by LAN search, joins, walks and shoots.
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
-/// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
+/// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "watcher" that rule, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|skigebiet|flugzeughalle|uboot|manage|menus|infos|loading|shaders|speed [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|watcher|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|skigebiet|flugzeughalle|uboot|manage|menus|infos|loading|shaders|speed [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -50,7 +50,7 @@ public sealed partial class AutoTest : Node
         Protocol.PatienceForTests = double.Parse(Argument("--patience") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
         // It only measures. Without a graphics card drawing would hide everything else.
         RenderingServer.RenderLoopEnabled = role != "blast" || RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "ttt" or "prophunt" or "infection" or "waves" or "duel" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "damage" or "speed" or "plates" or "streaks" or "evening" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
+        m_Tour = role is "tour" or "tactical" or "gungame" or "armory" or "fun" or "watcher" or "ttt" or "prophunt" or "infection" or "waves" or "duel" or "hill" or "flag" or "effects" or "killcam" or "shield" or "grenades" or "walls" or "leftovers" or "glass" or "blast" or "damage" or "speed" or "plates" or "streaks" or "evening" || Tour.MapViews.ContainsKey(role) ? new Tour(main, isShort: Argument("--short") is not null, role) : null;
         m_Main = main;
         m_Hosting = role == "host";
         m_ScreenshotFolder = screenshotFolder;
@@ -86,10 +86,11 @@ public sealed partial class AutoTest : Node
             "waves" => new() { ["base:waves"] = new() { Values = new() { ["waves"] = 2, ["waves_boss"] = 2, ["waves_enemies"] = 2, ["waves_helpers"] = 3, ["waves_health"] = 30, ["waves_pause"] = 30, ["max_health"] = 10000 } } },
             // Six players, so two of them have no opponent at first. Bots fight as well, otherwise there would be nothing to watch.
             "duel" => new() { ["base:duel"] = new() { Values = new() { ["duel_wins"] = 1, ["duel_final_wins"] = 2, ["duel_bots"] = 0, ["duel_signup"] = 12, ["duel_pause"] = 12, ["duel_ready"] = 12, ["duel_reveal"] = 1 } } },
+            "watcher" => new() { ["base:team_deathmatch"] = new() { Values = new() { ["watcher"] = 1, ["watcher_time"] = 120, ["watcher_effect_time"] = 30, ["endless_ammo"] = 1, ["reloading"] = 1, ["kill_cam"] = 0, ["spawn_protection"] = 0 } } },
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "fun" => 3, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "fun" => 3, "watcher" => 3, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Role is "waves" or "duel" ? [] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],

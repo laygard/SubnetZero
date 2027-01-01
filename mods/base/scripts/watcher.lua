@@ -67,7 +67,8 @@ end
 local function effects_for(victim)
     local list = {}
     for _, effect in ipairs(EFFECTS) do
-        if not (effect.body and victim:disguised()) then list[#list + 1] = effect end
+        -- With one round per magazine for everybody nobody would notice that one.
+        if not (effect.body and victim:disguised()) and not (effect.name == "one_shot" and match.setting("reloading") == 2) then list[#list + 1] = effect end
     end
     return list
 end

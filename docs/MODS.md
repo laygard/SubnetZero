@@ -719,7 +719,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 ### match
 
-`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire`, `bot_skill` (was der Host gewählt hat: 0 leicht, 1 mittel, 2 schwer, 3 gemischt, 4 Hardcore, 5 Anfänger) `respawns` (1, wenn alle von selbst wieder starten), `secret` (1 in Modi mit geheimen Rollen) und allen Einstellungen des Modus.
+`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire`, `bot_skill` (was der Host gewählt hat: 0 leicht, 1 mittel, 2 schwer, 3 gemischt, 4 Hardcore, 5 Anfänger) `respawns` (1, wenn alle von selbst wieder starten), `secret` (1 in Modi mit geheimen Rollen), `endless_ammo`, `reloading` (0 normal, 1 nie, 2 eine Patrone je Magazin) und allen Einstellungen des Modus.
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.

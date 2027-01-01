@@ -358,6 +358,7 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
                     "gungame" => PlanGunGame,
                     "armory" => PlanArmory,
                     "fun" => PlanFun,
+                    "watcher" => PlanWatcher,
                     "ttt" => PlanTtt,
                     "prophunt" => PlanPropHunt,
                     "infection" => PlanInfection,

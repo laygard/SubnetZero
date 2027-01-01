@@ -84,7 +84,7 @@ public sealed partial class HudLoadout : HudPart
         Set(m_Name, Loca.Text(weapon.NameKey), HudTheme.Text);
         Set(m_Mode, reloading ? Loca.Text("game.reloading") : FireMode ?? ModeOf(weapon), reloading ? HudTheme.Accent : HudTheme.Dim);
         Set(m_Magazine, shoots ? $"{left}" : "", m_AmmoColor);
-        m_Reserve.Text = shoots ? client.Session.Movement.Ammo != AmmoRule.Usual && !weapon.IsThrown ? "/ ∞" : $"/ {state.Active.Reserve}" : "";
+        m_Reserve.Text = shoots ? client.Session.Movement.EndlessAmmo && !weapon.IsThrown ? "/ ∞" : $"/ {state.Active.Reserve}" : "";
         m_Money.Text = shop ? Loca.Text("game.money", Loca.Number(client.Own.Money)) : "";
         // Silhouettes arrive one after the other during the first seconds.
         int icons = m_Places.Sum(place => place.Count(entry => m_Icons.Of(entry.Weapon) is not null));
