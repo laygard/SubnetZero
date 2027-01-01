@@ -144,6 +144,7 @@ public sealed partial class WorldView
                 }
             }
 
+            ShaderPrograms.Keep(thing);
             hidden.AddChild(thing);
             yield return LoadStep.Next;
         }
@@ -155,7 +156,9 @@ public sealed partial class WorldView
     {
         Label3D name = PlayerFigure.CreateName();
         name.Text = "0";
-        return [name, Effects.Jet(Vector3.Zero, Vector3.Forward), DecorView.CreateDebrisSample(), .. new[] { m_TracerMaterial, m_SparkMaterial, LineMaterial(Colors.White), new StandardMaterial3D() }
+        // The last one is the dot of a sight.
+        return [name, Effects.Jet(Vector3.Zero, Vector3.Forward), Effects.Confetti(Vector3.Zero, Vector3.Up), DecorView.CreateDebrisSample(), MarkerView.CreateSample(), FlagCloth.CreateSample(),
+            .. new[] { m_TracerMaterial, m_SparkMaterial, LineMaterial(Colors.White), new StandardMaterial3D(), new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } }
             .Select(material => new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 0.004f }, MaterialOverride = material })];
     }
 

@@ -73,15 +73,8 @@ public sealed partial class MarkerView : Node3D
                 shown.Node.QueueFree();
             }
 
-            var material = new StandardMaterial3D
-            {
-                AlbedoColor = color,
-                VertexColorUseAsAlbedo = true,
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            };
-            var beam = new ShaderMaterial { Shader = m_BeamShader ??= ShaderPrograms.Get(BeamCode) };
+            StandardMaterial3D material = RingMaterial(color);
+            ShaderMaterial beam = BeamMaterial();
             beam.SetShaderParameter("tint", color);
             var node = new MeshInstance3D
             {
@@ -94,6 +87,27 @@ public sealed partial class MarkerView : Node3D
             AddChild(node);
             m_Shown[marker.Id] = (node, material, beam, marker);
         }
+    }
+
+    private static StandardMaterial3D RingMaterial(Color color) => new()
+    {
+        AlbedoColor = color,
+        VertexColorUseAsAlbedo = true,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+    };
+
+    private static ShaderMaterial BeamMaterial() => new() { Shader = m_BeamShader ??= ShaderPrograms.Get(BeamCode) };
+
+    /// <summary>To get the graphics card ready before a mode shows its first marker.</summary>
+    public static Node3D CreateSample()
+    {
+        // All shapes here send their corners in the same way.
+        ArrayMesh shape = BuildBeam();
+        var sample = new MeshInstance3D { Mesh = shape, MaterialOverride = RingMaterial(Colors.White) };
+        sample.AddChild(new MeshInstance3D { Mesh = shape, MaterialOverride = BeamMaterial() });
+        return sample;
     }
 
     private static ArrayMesh BuildRing(MarkerMessage marker, GameMap map)

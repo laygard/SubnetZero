@@ -49,6 +49,11 @@ public sealed partial class ModAssets
             }
         }
 
+        foreach (Node3D sample in LaterModels())
+        {
+            yield return sample;
+        }
+
         foreach (Weapon shield in content.Weapons.All.Where(weapon => weapon.Shield is not null && IsLoaded(weapon.Model)))
         {
             yield return ShieldModel.CreateSample(this, shield);
@@ -72,6 +77,33 @@ public sealed partial class ModAssets
                     }
 
                     yield return damaged;
+                }
+            }
+        }
+
+        // Flags and other things of a mode are only read when it needs them. They have the same pictures as weapons, but nobody sees them from so close,
+        // and that is another program. A plain sleeve behind short arms has no threads.
+        IEnumerable<Node3D> LaterModels()
+        {
+            HashSet<Mesh.ArrayFormat> known = [];
+            foreach (MeshInstance3D part in content.Weapons.All.Select(weapon => weapon.Model).Where(IsLoaded).SelectMany(model => FindAll<MeshInstance3D>(m_Models[model!]!)))
+            {
+                if (part.Mesh is not ArrayMesh shape || Enumerable.Range(0, shape.GetSurfaceCount())
+                    .FirstOrDefault(index => part.GetActiveMaterial(index) is StandardMaterial3D { NormalEnabled: true, AOEnabled: true, VertexColorUseAsAlbedo: false }, -1) is not (>= 0 and int first)
+                    || !known.Add(shape.SurfaceGetFormat(first)))
+                {
+                    continue;
+                }
+
+                var original = (StandardMaterial3D)part.GetActiveMaterial(first);
+                var far = (StandardMaterial3D)original.Duplicate();
+                far.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
+                yield return new MeshInstance3D { Mesh = shape, MaterialOverride = far };
+                if (known.Count == 1)
+                {
+                    var sleeve = (StandardMaterial3D)original.Duplicate();
+                    sleeve.NormalEnabled = false;
+                    yield return new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 0.004f }, MaterialOverride = sleeve };
                 }
             }
         }
