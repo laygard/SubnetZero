@@ -1040,6 +1040,12 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         foreach (StandardMaterial3D material in state.GetMaterials().OfType<StandardMaterial3D>())
         {
+            if (map is null && !standsAround)
+            {
+                // Weapons, arms and figures. The own ones have this anyway, and another filter would be a second set of programs for all of them.
+                material.TextureFilter = CloseUp.Filter;
+            }
+
             ShaderPrograms.Note(material, reference);
         }
 

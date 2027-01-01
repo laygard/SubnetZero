@@ -76,7 +76,7 @@ public sealed partial class RayLight : CompositorEffect
     public RayMemory Memory { get; }
 
     /// <summary>What the graphics card has to be able to do. Asked once.</summary>
-    public static bool IsPossible => m_IsPossible ??= RenderingServer.GetRenderingDevice() is RenderingDevice device
+    public static bool IsPossible => m_IsPossible ??= !AutoTest.Switch("--no-rays") && RenderingServer.GetRenderingDevice() is RenderingDevice device
         && device.HasFeature(RenderingDevice.Features.RayQuery) && device.HasFeature(RenderingDevice.Features.RaytracingPipeline) && WorldView.HasEverything;
 
     private static bool? m_IsPossible;

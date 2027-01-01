@@ -14,7 +14,7 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|skigebiet|flugzeughalle|uboot|manage|menus|infos|loading|speed [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|skigebiet|flugzeughalle|uboot|manage|menus|infos|loading|shaders|speed [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -142,7 +142,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading" or "infos") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading" or "infos" or "shaders") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}, connecting: {m_Main.Connecting.ShownText}");
             return;
@@ -180,6 +180,24 @@ public sealed partial class AutoTest : Node
         if (m_Role == "infos")
         {
             DriveInfos();
+            return;
+        }
+
+        // Fills the cache of the engine for the packages, see tools/release/shaders.sh.
+        if (m_Role == "shaders")
+        {
+            if (!m_Started && m_Time > 1)
+            {
+                m_Started = true;
+                m_Main.StartHosting();
+            }
+
+            m_DoneAt = m_Main.Session?.KnowsShaders == true ? Math.Min(m_DoneAt, m_Time + 1) : m_DoneAt;
+            if (m_Time > m_DoneAt)
+            {
+                Finish(true, "the cache has every program");
+            }
+
             return;
         }
 

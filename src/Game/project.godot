@@ -22,6 +22,10 @@ window/stretch/aspect="expand"
 project/assembly_name="SubnetZero"
 project/solution_directory="../.."
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/shader_cache/plugin.cfg")
+
 [shader_globals]
 
 ray_size={
