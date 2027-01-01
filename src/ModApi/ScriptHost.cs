@@ -589,6 +589,7 @@ public sealed partial class ScriptHost
         Command("set_health", (player, arguments) => player.Health = Math.Clamp(Whole(arguments, "set_health"), 1, 100000));
         Command("hurt", (player, arguments) => player.Hurt(Math.Clamp(Whole(arguments, "hurt"), 0, 100000), FindPlayer(mod, LuaLibrary.At(arguments, 2))));
         Command("respawn", (player, _) => player.Respawn());
+        Command("hold_respawn", (player, arguments) => player.HoldRespawn(Math.Clamp(LuaLibrary.Number(state, arguments, 1, "hold_respawn"), 0, 600)));
         Method("kills", (player, _) => (double)player.Kills);
         Method("deaths", (player, _) => (double)player.Deaths);
         Command("add_kills", (player, arguments) => player.Kills += Math.Clamp(Whole(arguments, "add_kills"), -10000, 10000));

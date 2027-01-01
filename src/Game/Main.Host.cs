@@ -119,7 +119,8 @@ public sealed partial class Main
     private static readonly (string Title, string[] Rules)[] m_Modifiers =
     [
         ("modifiers.surprises", ["power_ups", "power_up_time", "traps"]),
-        (WeaponModifiers, ["funny_hits", "funny_hits_damage", "funny_hits_time", "headshot_only", "explosion_radius"]),
+        (WeaponModifiers, ["endless_ammo", "funny_hits", "funny_hits_damage", "funny_hits_time", "headshot_only", "explosion_radius"]),
+        ("modifiers.after_death", ["watcher", "watcher_effect_time", "watcher_time"]),
         ("modifiers.movement", ["gravity", "gravity_change", "speed", "jump"]),
     ];
 
@@ -222,7 +223,7 @@ public sealed partial class Main
         List<GameMap> maps = [.. HostedMaps];
         return [.. ids.Where(Matters).Select(id => RuleItem(rules[id], changed))];
 
-        bool Matters(string id) => (id != "grenades" || mode.HasGrenades) && (id != "respawn_time" || mode.Respawn) && (id != "breakable_walls" || !mode.StillDecor)
+        bool Matters(string id) => (id != "grenades" || mode.HasGrenades) && (id is not ("respawn_time" or "watcher_time") || mode.Respawn) && (id != "breakable_walls" || !mode.StillDecor)
             && maps.Any(map => CommonRules.MattersOn(id, map))
             && (MatchFacts.NeededBy(id) is not string other || changed.GetValueOrDefault(other, rules[other].Default) > 0);
     }

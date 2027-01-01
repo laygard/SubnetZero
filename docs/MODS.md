@@ -719,7 +719,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 
 ### match
 
-`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire`, `bot_skill` (was der Host gewählt hat: 0 leicht, 1 mittel, 2 schwer, 3 gemischt, 4 Hardcore, 5 Anfänger) und allen Einstellungen des Modus.
+`match.phase(name, sekunden)`, `match.current_phase()`, `match.finish(sieger)`, `match.restart()`, `match.teams()`, `match.team_score(team)`, `match.add_team_score(team, punkte)`, `match.goal(zahl)` (Anzeige neben dem Punktestand), `match.attackers(team)` (dieses Team greift an, die Figuren folgen) und `match.setting(name)` mit `kill_limit`, `time_limit`, `respawn_time`, `max_health`, `friendly_fire`, `bot_skill` (was der Host gewählt hat: 0 leicht, 1 mittel, 2 schwer, 3 gemischt, 4 Hardcore, 5 Anfänger) `respawns` (1, wenn alle von selbst wieder starten), `secret` (1 in Modi mit geheimen Rollen) und allen Einstellungen des Modus.
 
 - `match.teams()` ist 0 oder 2. Die Teams haben die Nummern 1 (Blau) und 2 (Rot).
 - `match.finish(sieger)` nimmt die Id eines Spielers, bei zwei Teams die Nummer des Teams, 0 heißt unentschieden.
@@ -730,7 +730,7 @@ Objekte haben `id`, `position()`, `set_position(p)`, `velocity()`, `set_velocity
 ### Spieler
 
 - **Lesen:** `name()`, `team()`, `alive()`, `health()`, `kills()`, `deaths()`, `position()`, `velocity()`, `eye()`, `look()`, `on_ground()`, `crouching()`, `weapon()`
-- **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`, `face(p)` (Blick zu einem Punkt, wirkt bei Spielern nur in `PlayerSpawn`)
+- **Ändern:** `set_team(t)`, `set_health(h)`, `hurt(schaden, angreifer)`, `respawn()`, `hold_respawn(sekunden)` (wer tot ist, startet erst dann wieder, nur in Modi mit `respawn`), `add_kills(n)`, `set_position(p)`, `set_velocity(v)`, `give(waffe)`, `face(p)` (Blick zu einem Punkt, wirkt bei Spielern nur in `PlayerSpawn`)
 - **Ausrüstung und Geld:** `money()`, `set_money(n)`, `armor()`, `set_armor(n)`, `helmet()`, `set_helmet(b)`, `has_item(id)`, `give_item(id)`, `take_item(id)`, `set_shop(offen)`, `refill()` (Munition auffüllen, bei freier Waffenwahl auch die Granaten vom Start), `reset_inventory()`
 - **Rolle:** `set_loadout({ "base:zombie_claws" })` gibt ab dem nächsten Leben genau diese Waffen, ohne Granaten und ohne eigene Wahl, `set_loadout(nil)` hebt es auf. `set_figure(id)` gibt eine andere Figur, `set_figure(nil)` die normale. Beides gilt, bis das Skript es ändert, auch über den Tod hinaus.
 - **Können eines Bots:** `set_skill(2)` lässt nur diesen Bot so gut spielen, mit den Zahlen von `bot_skill`. `set_skill(nil)` nimmt wieder, was der Host gewählt hat.
@@ -837,7 +837,7 @@ player:effect("turbo", { seconds = 8, label = "meinmod.turbo", icon = "speed", c
 - Ein Effekt gehört zu deinem Mod. Gleiche Namen anderer Mods stören nicht.
 - `set_movement` gilt daneben weiter und hat keine Zeit.
 
-Vorlagen: [`power_ups.lua`](../mods/base/scripts/power_ups.lua) mit schwebenden Dingen zum Einsammeln und [`funny_hits.lua`](../mods/base/scripts/funny_hits.lua), wo jeder Treffer etwas auslöst. Waffen mit eigener Wirkung stehen in [`mods/fun/scripts`](../mods/fun/scripts): eine Falle zum Werfen, Wind, ein Seil und ein Strahl, der schrumpft.
+Vorlagen: [`power_ups.lua`](../mods/base/scripts/power_ups.lua) mit schwebenden Dingen zum Einsammeln und [`funny_hits.lua`](../mods/base/scripts/funny_hits.lua), wo jeder Treffer etwas auslöst, und [`watcher.lua`](../mods/base/scripts/watcher.lua), wo ein Toter sie mit einem Menü verteilt. Waffen mit eigener Wirkung stehen in [`mods/fun/scripts`](../mods/fun/scripts): eine Falle zum Werfen, Wind, ein Seil und ein Strahl, der schrumpft.
 
 ### Bots
 

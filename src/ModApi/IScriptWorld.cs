@@ -32,6 +32,9 @@ public interface IScriptPlayer
 
     void Respawn();
 
+    /// <summary>Whoever is dead comes back in so many seconds, in modes where that happens by itself.</summary>
+    void HoldRespawn(double seconds);
+
     int Armor { get; set; }
     bool Helmet { get; set; }
     int Money { get; set; }

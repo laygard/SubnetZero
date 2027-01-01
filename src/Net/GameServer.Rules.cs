@@ -115,6 +115,11 @@ public sealed partial class GameServer
         m_ScriptSettings["funny_hits"] = Settings.FunnyHits ? 1 : 0;
         m_ScriptSettings["funny_hits_damage"] = Settings.FunnyHitsDamage;
         m_ScriptSettings["funny_hits_time"] = Settings.FunnyHitsSeconds;
+        m_ScriptSettings["watcher"] = Settings.Watcher ? 1 : 0;
+        m_ScriptSettings["watcher_time"] = Settings.WatcherSeconds;
+        m_ScriptSettings["watcher_effect_time"] = Settings.WatcherEffectSeconds;
+        m_ScriptSettings["respawns"] = m_Mode.Respawn ? 1 : 0;
+        m_ScriptSettings["secret"] = m_Mode.Secret ? 1 : 0;
         m_ScriptSettings["animals"] = Settings.Animals ? 1 : 0;
         foreach (SettingInfo setting in m_Mode.Settings)
         {
@@ -166,8 +171,8 @@ public sealed partial class GameServer
             float tactical = Settings.TacticalReload ? Math.Max(Settings.EmptyReloadExtra, 0.001f) : 0;
             float time = Settings.ReloadTime / 100;
             MovementSettings usual = Settings.Movement;
-            return m_Gravity < 0 && usual.TacticalReload == tactical && usual.ReloadTime == time ? usual
-                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical, ReloadTime = time };
+            return m_Gravity < 0 && usual.TacticalReload == tactical && usual.ReloadTime == time && usual.Ammo == Settings.EndlessAmmo ? usual
+                : usual with { Gravity = usual.Gravity * (m_Gravity < 0 ? 1 : m_Gravities[m_Gravity].Factor), TacticalReload = tactical, ReloadTime = time, Ammo = Settings.EndlessAmmo };
         }
     }
 

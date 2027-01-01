@@ -346,6 +346,16 @@ public static class WeaponHandling
             slot.Magazine = 1;
         }
 
+        if (movement.Ammo != AmmoRule.Usual && Shoots(weapon))
+        {
+            slot.Reserve = Math.Max(slot.Reserve, Math.Max(weapon.FullReserve, (short)weapon.Magazine));
+            if (NeverEmpty(state, weapon, movement))
+            {
+                slot.Magazine = (short)Math.Max(slot.Magazine, weapon.Magazine);
+                state.ReloadTicks = 0;
+            }
+        }
+
         UpdateReload(ref state, ref slot, weapon, input, tickRate, movement);
         UpdateAim(ref state, weapon, input, tickRate);
         Recoil.Step(ref state, weapon, tickRate);
@@ -399,7 +409,7 @@ public static class WeaponHandling
         state.BurstLeft = (byte)((state.BurstLeft > 0 ? state.BurstLeft : mode == FireMode.Burst ? weapon.Burst : 1) - 1);
         state.CooldownTicks = (ushort)(state.BurstLeft > 0 ? weapon.BurstIntervalTicks(tickRate) : weapon.FireIntervalTicks(tickRate));
         Recoil.Kick(ref state, weapon, shot.Seed, mode == FireMode.Automatic || state.BurstLeft > 0, tickRate);
-        if (weapon.Magazine > 0)
+        if (weapon.Magazine > 0 && !NeverEmpty(state, weapon, movement))
         {
             slot.Magazine--;
         }
@@ -473,7 +483,12 @@ public static class WeaponHandling
     /// <summary>Whatever takes single rounds keeps those that are still inside.</summary>
     private static bool DropsMagazine(Weapon weapon) => weapon.ReloadStyle is ReloadStyle.Magazine or ReloadStyle.Belt;
 
-    private static bool HasMagazine(Weapon weapon) => weapon.Magazine > 1 && !weapon.IsThrown && !weapon.IsGrenade;
+    private static bool HasMagazine(Weapon weapon) => weapon.Magazine > 1 && Shoots(weapon);
+
+    private static bool Shoots(Weapon weapon) => weapon.Magazine > 0 && !weapon.IsThrown && !weapon.IsGrenade;
+
+    /// <summary>An effect that leaves only one shot is stronger than the rule, otherwise nobody would notice it.</summary>
+    private static bool NeverEmpty(in PlayerState state, Weapon weapon, MovementSettings rules) => rules.Ammo == AmmoRule.NoReload && HasMagazine(weapon) && !state.Effects.SingleShot;
 
     private static void UpdateReload(ref PlayerState state, ref WeaponSlot slot, Weapon weapon, in PlayerInput input, int tickRate, MovementSettings rules)
     {

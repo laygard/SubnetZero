@@ -1,0 +1,7 @@
+{
+  "id": "base:watcher",
+  "nameKey": "preset.watcher",
+  "rules": {
+    "watcher": 1
+  }
+}

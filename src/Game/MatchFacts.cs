@@ -19,7 +19,7 @@ public static class MatchFacts
     /// <summary>These mean nothing while the other rule is off.</summary>
     private static readonly Dictionary<string, string> m_Needs = new()
     {
-        ["power_up_time"] = "power_ups", ["funny_hits_damage"] = "funny_hits", ["funny_hits_time"] = "funny_hits", ["water_speed"] = "water", ["air_time"] = "water", ["kill_cam_time"] = "kill_cam",
+        ["power_up_time"] = "power_ups", ["funny_hits_damage"] = "funny_hits", ["funny_hits_time"] = "funny_hits", ["watcher_time"] = "watcher", ["watcher_effect_time"] = "watcher", ["water_speed"] = "water", ["air_time"] = "water", ["kill_cam_time"] = "kill_cam",
     };
 
     /// <summary>The rule without which this one means nothing, or null.</summary>
@@ -86,7 +86,7 @@ public static class MatchFacts
 
         bool Matters(string id) => (id != "friendly_fire" || mode?.HasTeams != false) && (id != "balance_teams" || mode?.ChoosesTeams != false)
             && (id != "grenades" || mode is null || (mode.StartsWithGrenades && ValueOf("shop") < 0.5) || (mode.HasGrenades && ValueOf("grenades") == 0))
-            && (id != "respawn_time" || mode?.Respawn != false)
+            && (id is not ("respawn_time" or "watcher_time") || mode?.Respawn != false)
             && (map is null ? id is not ("water_speed" or "air_time") : CommonRules.MattersOn(id, map))
             && (!m_Needs.TryGetValue(id, out string? other) || ValueOf(other) > 0);
     }

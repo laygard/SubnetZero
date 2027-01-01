@@ -1289,6 +1289,14 @@ public sealed partial class GameServer : IDisposable
             }
         }
 
+        public void HoldRespawn(double seconds)
+        {
+            if (!Alive)
+            {
+                RespawnTick = server.Tick + (uint)(seconds * server.Settings.TickRate);
+            }
+        }
+
         int IScriptPlayer.Armor
         {
             get => Armor;

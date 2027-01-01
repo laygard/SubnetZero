@@ -3,6 +3,18 @@ using System.Collections.Generic;
 
 namespace SubnetZero.Core;
 
+/// <summary>What happens to the rounds of a weapon.</summary>
+public enum AmmoRule : byte
+{
+    Usual,
+
+    /// <summary>The reserve never gets less, but magazines do.</summary>
+    EndlessReserve,
+
+    /// <summary>Not even the magazine gets less. Weapons that hold a single round are still loaded after every shot.</summary>
+    NoReload,
+}
+
 /// <summary>Movement values. The server sends them to clients so both sides simulate the same way.</summary>
 public sealed record MovementSettings
 {
@@ -23,6 +35,9 @@ public sealed record MovementSettings
 
     /// <summary>Factor for the time every reload takes. The server fills it in from <see cref="GameSettings.ReloadTime"/>, for the same reason.</summary>
     public float ReloadTime { get; init; } = 1;
+
+    /// <summary>The same for <see cref="GameSettings.EndlessAmmo"/>.</summary>
+    public AmmoRule Ammo { get; init; }
 }
 
 /// <summary>All rules of a match. 32 players is a default, not a technical limit.</summary>
@@ -93,6 +108,15 @@ public sealed record GameSettings
     /// <summary>How long one of these effects lasts.</summary>
     public float FunnyHitsSeconds { get; init; } = 6;
 
+    /// <summary>Whoever dies first may do funny things to those who still live.</summary>
+    public bool Watcher { get; init; }
+
+    /// <summary>How long the Watcher stays out in modes where everybody comes back.</summary>
+    public float WatcherSeconds { get; init; } = 25;
+
+    /// <summary>How long what the Watcher does lasts.</summary>
+    public float WatcherEffectSeconds { get; init; } = 10;
+
     /// <summary>Whether animals live on maps that have a place for them. They do not get in anybody's way.</summary>
     public bool Animals { get; init; } = true;
 
@@ -116,6 +140,9 @@ public sealed record GameSettings
 
     /// <summary>The rounds left in a dropped magazine are lost, and an empty weapon takes longer to reload than one with a round in the chamber.</summary>
     public bool TacticalReload { get; init; }
+
+    /// <summary>Whether rounds ever run out. Grenades and thrown knives always do.</summary>
+    public AmmoRule EndlessAmmo { get; init; }
 
     /// <summary>With <see cref="TacticalReload"/>: how much longer an empty weapon takes, as a share of the usual time.</summary>
     public float EmptyReloadExtra { get; init; } = 0.12f;
@@ -189,6 +216,9 @@ public sealed record GameSettings
             PowerUpSeconds = Math.Clamp(PowerUpSeconds, 3f, 60f),
             FunnyHitsDamage = Math.Clamp(FunnyHitsDamage, 1f, 100f),
             FunnyHitsSeconds = Math.Clamp(FunnyHitsSeconds, 1f, 30f),
+            EndlessAmmo = (AmmoRule)Math.Clamp((int)EndlessAmmo, 0, 2),
+            WatcherSeconds = Math.Clamp(WatcherSeconds, 10f, 120f),
+            WatcherEffectSeconds = Math.Clamp(WatcherEffectSeconds, 3f, 30f),
             ReloadTime = Math.Clamp(ReloadTime, 50f, 200f),
             WaterSpeed = Math.Clamp(WaterSpeed, 25f, 400f),
             AirSeconds = Math.Clamp(AirSeconds, 3f, 60f),

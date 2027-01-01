@@ -364,6 +364,10 @@ internal sealed class FakeWorld : IScriptWorld
 
         public void Hurt(int damage, IScriptPlayer? attacker) => Health -= damage;
 
+        public void HoldRespawn(double seconds)
+        {
+        }
+
         public void Respawn()
         {
             Alive = true;
