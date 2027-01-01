@@ -20,9 +20,10 @@ Auf Kraftwerk oder Arena, mit Granaten oder dem Granatwerfer.
 | 5 | Das Spiel nach dem Update zum ersten Mal starten, „Spaßwaffen“ einschalten und mit der Konfettikanone schießen | Das Bild bleibt nicht stehen |
 | 6 | Im selben Match sterben und die Kill-Cam ansehen | Das Bild steht höchstens einmal, und kürzer als eine Sekunde |
 | 7 | „Capture the Flag“ starten und zu einer Flagge laufen | Flaggen und Markierungen sehen aus wie in 0.23.0 |
+| 8 | Das U-Boot laden und das Fenster schließen, bevor es fertig ist | Das Spiel geht ohne Fehlermeldung zu |
 
 ## Beitreten
 
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
-| 8 | Mit 0.23.0 einem Spiel mit 0.24.0 beitreten | Das Spiel sagt, dass die Versionen nicht zusammenpassen |
+| 9 | Mit 0.23.0 einem Spiel mit 0.24.0 beitreten | Das Spiel sagt, dass die Versionen nicht zusammenpassen |
