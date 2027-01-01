@@ -8,7 +8,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// What a vehicle looks like after an explosion or with a flat tire: pushed in sheet metal, soot, bare metal where the paint is gone, and
-/// tires that lie on the ground. Only vehicles that have something get these materials.
+/// tires that lie on the ground. Later it is scratched all over, and in the end it burns out. Only vehicles that have something get these materials.
 /// </summary>
 public static class WreckedSurface
 {
@@ -38,6 +38,11 @@ public static class WreckedSurface
         uniform float sheet = 0.0;
         // Broken glass of lamps
         uniform bool gone = false;
+        // How much it has taken, and how far the fire has come: 1 is burnt out
+        uniform float worn = 0.0;
+        uniform float burnt = 0.0;
+        // Where the fire begins
+        uniform vec3 engine = vec3(0.0);
         uniform float height = 1.5;
         uniform float seed = 0.0;
         uniform int hit_count = 0;
@@ -118,6 +123,13 @@ public static class WreckedSurface
                 NORMAL = normalize(NORMAL - clamp(change, vec3(-1.2), vec3(1.2)));
             }
             VERTEX += way;
+            if (burnt > 0.0) {
+                // Hot sheet metal sags, the roof most of all.
+                float high = smoothstep(0.45, 1.0, place.y / height);
+                float weak = softness(place) * max(sheet, 0.3);
+                VERTEX.y -= burnt * weak * high * (0.02 + 0.09 * hills(place * 1.9 + seed));
+                VERTEX.x -= burnt * weak * sign(place.x) * smoothstep(0.1, 0.5, abs(place.x)) * 0.035 * hills(place.zxy * 2.6 + seed);
+            }
             for (int i = 0; i < wheel_count; i++) {
                 vec3 from = place - wheel_at[i].xyz;
                 float low = SINK - place.y;
@@ -177,6 +189,44 @@ public static class WreckedSurface
             color = mix(color, vec3(0.016, 0.014, 0.013) + color * 0.04, soot);
             shine = mix(shine, 0.92, soot);
             metallic *= 1.0 - soot;
+            if (worn > 0.0 && sheet > 0.5 && burnt < 1.0) {
+                // Long scratches through the paint, and grime around them
+                float scratch = 0.0;
+                for (int i = 0; i < 2; i++) {
+                    float turned = place.z * (i == 0 ? 0.55 : -0.9) + seed;
+                    vec2 along = vec2(place.z * 3.1 + place.y * 1.9 + place.x * 1.3, (place.y * 1.3 + place.x + turned) * 85.0);
+                    float line = smoothstep(0.80, 0.95, noise(vec3(along, float(i) * 9.0)));
+                    scratch = max(scratch, line * smoothstep(0.66 - 0.28 * worn, 0.78 - 0.28 * worn, noise(place * 2.9 + seed + float(i) * 17.0)));
+                }
+                float chips = smoothstep(0.0, 0.05, noise(place * 58.0 + seed) * 0.65 + wide * 0.45 - (1.0 - 0.2 * worn));
+                float off = max(scratch * 0.75, chips) * (1.0 - soot);
+                color = mix(color, vec3(0.42, 0.40, 0.38) * (0.6 + 0.5 * fine), off);
+                shine = mix(shine, 0.5, off);
+                color *= 1.0 - 0.35 * worn * smoothstep(0.35, 0.8, coarse * 0.5 + wide * 0.5);
+                shine = mix(shine, 0.85, worn * 0.5 * wide);
+            }
+            if (burnt > 0.0) {
+                // The fire goes from the engine to the back. Behind it lies what is left: bare steel, ash and the first rust.
+                float front = burnt * 1.35 - length((place - engine) * vec3(0.7, 0.5, 1.0)) / 4.6 * 0.95 + (wide - 0.5) * 0.3 + (coarse - 0.5) * 0.12;
+                float charred = smoothstep(-0.02, 0.10, front);
+                float ash = smoothstep(0.12, 0.45, front);
+                vec3 coal = vec3(0.022, 0.020, 0.019) * (0.7 + 0.8 * fine);
+                float up = smoothstep(-0.1, 0.9, facing.y);
+                // Large soft fields, torn up only at their edges
+                float field = noise(place * 1.7 + seed) * 0.6 + noise(place * 4.1 + seed + 3.0) * 0.28 + coarse * 0.12;
+                float other = noise(place * 2.3 + seed + 11.0) * 0.65 + noise(place * 9.0 + seed) * 0.2 + fine * 0.15;
+                float open = smoothstep(0.30, 0.62, field + 0.16 * up + 0.08 * smoothstep(0.2, 0.7, place.y / height));
+                vec3 rust = mix(vec3(0.075, 0.036, 0.021), vec3(0.19, 0.088, 0.044), smoothstep(0.3, 0.8, coarse * 0.6 + fine * 0.4));
+                vec3 pale = vec3(0.155, 0.143, 0.133) * (0.75 + 0.4 * fine + 0.25 * coarse);
+                vec3 left = mix(rust, pale, smoothstep(0.38, 0.68, other + 0.12 * up));
+                left = mix(coal, left, open * sheet * 0.92);
+                color = mix(color, mix(coal, left, ash), charred);
+                shine = mix(shine, 0.94, charred);
+                metallic *= 1.0 - charred;
+                float torn = front + (fine - 0.5) * 0.05;
+                float glow = burnt < 1.0 ? smoothstep(0.0, 0.02, torn) * (1.0 - smoothstep(0.02, 0.07, torn)) * smoothstep(0.3, 0.75, fine * 0.5 + coarse * 0.5) : 0.0;
+                EMISSION = vec3(1.0, 0.22, 0.03) * glow * 1.1 * (1.0 - smoothstep(0.85, 1.0, burnt));
+            }
             ALBEDO = color;
             AO = orm.r;
             ROUGHNESS = shine;
@@ -190,7 +240,17 @@ public static class WreckedSurface
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
     public static IEnumerable<string> Programs => [m_Code];
 
-    private static readonly StringName m_CountName = "hit_count", m_PlacesName = "hit_at", m_WaysName = "hit_way", m_WheelsName = "wheel_state";
+    private static readonly StringName m_CountName = "hit_count", m_PlacesName = "hit_at", m_WaysName = "hit_way", m_WheelsName = "wheel_state", m_WornName = "worn", m_BurntName = "burnt";
+
+    public static void Burn(ShaderMaterial material, float burnt) => material.SetShaderParameter(m_BurntName, burnt);
+
+    /// <summary>Above the engine, where smoke and fire come out. Everything is seen from the origin of the model, its front is at -Z.</summary>
+    public static Vector3 EngineOf(DecorInfo type)
+    {
+        float z = type.Extent.Z * -0.33f;
+        float top = (type.Solids ?? []).Where(part => MathF.Abs(part.Center[2] - z) < part.Size[2] / 2 && MathF.Abs(part.Center[0]) < 0.3f).Select(part => part.Center[1] + (part.Size[1] / 2)).DefaultIfEmpty(type.Extent.Y / 2).Max();
+        return new Vector3(0, MathF.Min(top, 1.15f), z);
+    }
 
     /// <summary>The same surface, ready for damage. Null for what cannot show any.</summary>
     /// <param name="toShape">From the model to the shape with this material.</param>
@@ -231,6 +291,7 @@ public static class WreckedSurface
 
         material.SetShaderParameter("sheet", isPaint ? 1 : 0);
         material.SetShaderParameter("height", type.Extent.Y);
+        material.SetShaderParameter("engine", toShape * EngineOf(type));
         material.SetShaderParameter("seed", number * 7.3f % 50);
         var plates = new Vector4[MostPlates];
         foreach ((PlateInfo plate, int index) in (type.Plates ?? []).Take(MostPlates).Select((plate, index) => (plate, index)))
@@ -262,8 +323,9 @@ public static class WreckedSurface
     }
 
     /// <param name="hits">Seen from the shape.</param>
-    public static void Show(ShaderMaterial material, IReadOnlyList<(Vector3 At, Vector3 Way, float Strength)> hits, byte flatTires, IReadOnlyList<WheelInfo> wheels)
+    public static void Show(ShaderMaterial material, IReadOnlyList<(Vector3 At, Vector3 Way, float Strength)> hits, byte flatTires, IReadOnlyList<WheelInfo> wheels, float worn)
     {
+        material.SetShaderParameter(m_WornName, worn);
         var places = new Vector4[ThingPiece.MaxHits];
         var ways = new Vector4[ThingPiece.MaxHits];
         for (int i = 0; i < Math.Min(hits.Count, places.Length); i++)

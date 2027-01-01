@@ -18,6 +18,7 @@ namespace SubnetZero.Game;
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
 /// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
 /// [--people x,z,yaw,character,person,weapon,speed[,crouched[,turn[,fall[,shoots[,pitch]]]]]/…]: figures that have just walked to these places, weapons by their number in the list, turn in degrees per second, a fall in meters, 1 to shoot, look up in degrees; [--film 6]: a picture of it every so many frames
+/// [--vehicle 0 [--looks-from 3.2,1.5,-4] [--stages whole,damaged,smoking,burning,burning2,burnt]]: one of the vehicles of the map in every stage of its damage
 /// [--flood 10.6]: how high the water stands on a map where it rises
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
@@ -69,7 +70,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         var things = new DecorView();
         m_View.AddChild(things);
         m_World.Loose = things;
-        things.ShowField(new DecorField(map, content.Decor), m_Assets);
+        (m_Loose, m_LooseView) = (new DecorField(map, content.Decor), things);
+        things.ShowField(m_Loose, m_Assets);
 
         float[] numbers = Numbers(string.Join(',', place.Skip(1)));
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
@@ -84,6 +86,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
     }
 
     private ThingField? m_Field;
+    private DecorField? m_Loose;
+    private DecorView? m_LooseView;
     private double m_Seconds;
 
     public override void _Process(double delta)
@@ -132,6 +136,11 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         if (Value("--turning") is string degrees)
         {
             await ShowTurn(Numbers(degrees)[0]);
+        }
+
+        if (Value("--vehicle") is string vehicle)
+        {
+            await ShowVehicle(int.Parse(vehicle, System.Globalization.CultureInfo.InvariantCulture));
         }
 
         bool early = Value("--weapons") is not null;

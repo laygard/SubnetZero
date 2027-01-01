@@ -280,7 +280,7 @@ public static class ThingTests
         match.Server.Explode(new Vector3(-7.6f, 0.1f, 1), 8.5f, 200, null);
         match.Run(0.6);
         Check.That(match.Server.ThingsAreStill && match.Server.CurrentMap == match.Server.CurrentMap.Original, "the server moves nothing");
-        Check.That(Enumerable.Range(0, 3).All(i => !player.Client.Things[i].WasPushed && player.Client.Things[i].Hits.Count + player.Client.Things[i].FlatTires == 0), "no push, no dent and no flat tire");
+        Check.That(Enumerable.Range(0, 3).All(i => !player.Client.Things[i].WasPushed && player.Client.Things[i].Hits.Count + player.Client.Things[i].FlatTires + match.Server.LargeThings[i].Damage == 0), "no push, no dent and no flat tire");
     }
 
     [Test]
@@ -309,6 +309,71 @@ public static class ThingTests
         }
 
         Check.That(BitOperations.PopCount(match.Server.LargeThings[2].FlatTires) == 1 && player.Client.Things[2].FlatTires == match.Server.LargeThings[2].FlatTires, $"one tire is flat: {match.Server.LargeThings[2].FlatTires}");
+    }
+
+    [Test]
+    public static void AVehicleSmokesThenBurnsAndIsTheSameForEverybody()
+    {
+        using TestMatch match = Yard();
+        TestPlayer early = match.Join("A");
+        ThingPiece car = match.Server.LargeThings[2];
+        VehicleStage Stage() => car.StageAt(match.Server.Tick / (double)match.Server.Settings.TickRate);
+        void Explode()
+        {
+            Vector3 center = car.Pose.Center;
+            match.Server.Explode(new Vector3(center.X + 1.3f, 0.3f, center.Z), 8.5f, 98, null);
+            match.Run(0.3);
+            Settle(match);
+        }
+
+        Check.That(Stage() == VehicleStage.Whole, "nothing has happened yet");
+        Explode();
+        Check.That(Stage() == VehicleStage.Damaged && car.Damage is > 0.1f and < ThingPiece.SmokesFrom, $"one grenade only damages it: {car.Damage}");
+        List<VehicleStage> seen = [];
+        for (int i = 0; i < 9 && car.BurnsFrom is null; i++)
+        {
+            Explode();
+            seen.Add(Stage());
+        }
+
+        Check.That(seen.Count is >= 2 and <= 6 && seen[^1] == VehicleStage.Burning && seen.Contains(VehicleStage.Smoking), $"it smokes before it burns: {string.Join(", ", seen)}");
+        Check.That(car.FlatTires == 15 && early.Client.Decor.PanesOf(early.Client.Map, 0).All(pane => pane.Gone), "the fire takes tires and windows");
+        TestPlayer late = match.Join("B");
+        match.Run(0.3);
+        foreach (TestPlayer player in new[] { early, late })
+        {
+            ThingPiece there = player.Client.Things[2];
+            Check.That(there.Damage == 1 && Math.Abs(there.BurnsFrom!.Value - car.BurnsFrom!.Value) < 0.02 && there.FlatTires == 15, "everybody sees the same fire");
+        }
+
+        Check.That(car.StageAt(car.BurnsFrom!.Value + ThingPiece.BurnSeconds) == VehicleStage.BurntOut, "it burns out");
+        Check.That(!car.Harm(1, 99), "a wreck takes no more damage");
+        match.Server.LargeThings.Reset();
+        Check.That(Stage() == VehicleStage.Whole, "the next round has a new one");
+    }
+
+    [Test]
+    public static void OnlyShotsThatHitAVehicleDamageIt()
+    {
+        using TestMatch match = Yard();
+        TestPlayer player = DecorTests.Shooter(match, "base:pistol_standard", 0);
+        ((IScriptWorld)match.Server).Players[0].Position = new Vector3(0, 0.01f, 0);
+        player.Yaw = MathF.PI / 2;
+        player.Pitch = 0.1f;
+        match.Run(0.3);
+        DecorTests.Fire(match, player);
+        match.Run(0.4);
+        Check.That(match.Server.LargeThings[2].Damage == 0, "over the roof");
+        player.Pitch = -MathF.Atan2(player.Client.State.EyePosition.Y - 0.6f, 5.2f);
+        match.Run(0.1);
+        for (int i = 0; i < 4; i++)
+        {
+            DecorTests.Fire(match, player);
+            match.Run(0.4);
+        }
+
+        float damage = match.Server.LargeThings[2].Damage;
+        Check.That(damage is > 0.04f and < 0.3f && MathF.Abs(player.Client.Things[2].Damage - damage) < 0.06f, $"into the door: {damage}");
     }
 
     private static void Settle(TestMatch match) => match.RunUntil(() => match.Server.ThingsAreStill, 9, "everything lies still");

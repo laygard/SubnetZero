@@ -29,6 +29,11 @@ public sealed partial class ThingView : Node3D
         public List<Material?>? Clean { get; set; }
         public int Wear { get; set; }
 
+        public float Burnt { get; set; }
+
+        /// <summary>Smoke and flames of a vehicle that has taken too much.</summary>
+        public VehicleFire? Fire { get; set; }
+
         /// <summary>A vehicle with a flat tire does not stand straight.</summary>
         public Transform3D Lean { get; set; } = Transform3D.Identity;
     }
@@ -43,6 +48,14 @@ public sealed partial class ThingView : Node3D
 
     /// <summary>A vehicle and its windows are seen a little beside where the server knows them.</summary>
     public event Action<int, Transform3D>? Settled;
+
+    /// <summary>A vehicle begins to burn.</summary>
+    public event Action<Vector3>? CaughtFire;
+
+    /// <summary>How bright the day is for smoke, and how much of the sun reaches a place. Comes from the map.</summary>
+    public Func<Vector3, Color> SmokeLight { get; set; } = _ => Colors.White;
+
+    public AudioStream? FireSound { get; set; }
 
     /// <summary>It hits the ground or a wall.</summary>
     public event Action<MapThing, TumbleImpact>? Landed;
@@ -166,10 +179,44 @@ public sealed partial class ThingView : Node3D
                 }
             }
 
+            if (piece.Thing.Fixture >= 0)
+            {
+                ShowFire(shown, piece, seconds);
+            }
+
             if (piece.IsMoving)
             {
                 Listen(shown, piece, seconds);
             }
+        }
+    }
+
+    private void ShowFire(Shown shown, ThingPiece piece, double seconds)
+    {
+        VehicleStage stage = piece.StageAt(seconds);
+        float burnt = piece.BurntAt(seconds);
+        if (shown.Burnt != burnt)
+        {
+            shown.Burnt = burnt;
+            m_Fixtures.Burn(piece.Thing.Fixture, burnt);
+        }
+
+        if (stage < VehicleStage.Smoking || shown.Nodes is not [(Node3D model, _), ..])
+        {
+            shown.Fire?.QueueFree();
+            shown.Fire = null;
+            return;
+        }
+
+        double burns = piece.BurnsFrom is double from ? seconds - from : -1;
+        if (shown.Fire is null)
+        {
+            AddChild(shown.Fire = new VehicleFire(m_Fixtures.EngineOf(piece.Thing.Fixture), SmokeLight, FireSound));
+        }
+
+        if (shown.Fire.Show(model.GlobalTransform, piece.Damage, burns))
+        {
+            CaughtFire?.Invoke(model.GlobalPosition);
         }
     }
 

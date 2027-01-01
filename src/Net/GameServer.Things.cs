@@ -19,6 +19,9 @@ public sealed partial class GameServer
     /// <summary>An explosion this close bursts a tire.</summary>
     private const float TireBlastMeters = 2;
 
+    /// <summary>About two grenades right beside a vehicle or a magazine make it smoke, the next ones let it burn.</summary>
+    private const float VehicleHealth = 500, VehicleBlastPoints = 160, VehicleBulletShare = 0.35f;
+
     /// <summary>What was crushed by something large, on the scale of the health of loose things.</summary>
     private const float CrushPoints = 90;
 
@@ -85,6 +88,7 @@ public sealed partial class GameServer
                 MarkThing(i, null, flat);
             }
 
+            HarmVehicle(i, share * VehicleBlastPoints / VehicleHealth);
             if (!piece.IsMoving && ThingBlast.On(piece.Thing, piece.Pose, i, origin, radius, damage) is ThingPush push)
             {
                 PushThing(push);
@@ -124,6 +128,34 @@ public sealed partial class GameServer
         }
     }
 
+    /// <summary>At the end a vehicle burns. It loses its glass and its tires then, but it does not explode and its fire hurts nobody.</summary>
+    private void HarmVehicle(int index, float share)
+    {
+        ThingPiece piece = m_Things[index];
+        if (piece.Thing.Kind != ThingKind.Vehicle || m_Map.Fixtures[piece.Thing.Fixture].Type.Paint is null || !piece.Harm(share, DecorSeconds))
+        {
+            return;
+        }
+
+        SendToAll(WornOf(index));
+        if (piece.BurnsFrom is null)
+        {
+            return;
+        }
+
+        MarkThing(index, null, (byte)((1 << WheelsOf(piece).Count) - 1));
+        foreach (int pane in m_Decor.PaneNumbersOf(m_Map, piece.Thing.Fixture).ToList())
+        {
+            if (Exists(pane))
+            {
+                BreakDecor(pane, null, Vector3.UnitY);
+            }
+        }
+    }
+
+    private VehicleWornMessage WornOf(int index) =>
+        new((byte)index, (byte)MathF.Round(m_Things[index].Damage * byte.MaxValue), m_Things[index].BurnsFrom is double from ? Math.Max(1, (uint)Math.Round(from * Settings.TickRate)) : 0);
+
     private List<WheelInfo> WheelsOf(ThingPiece piece) => WheelInfo.Of(m_Map.Fixtures[piece.Thing.Fixture].Type);
 
     /// <summary>Middle of a wheel while the vehicle is at home.</summary>
@@ -133,8 +165,14 @@ public sealed partial class GameServer
         return fixture.Position + DecorInfo.Turn(wheel.Center, fixture.Yaw);
     }
 
-    /// <summary>A bullet or a blade that ends in a tire.</summary>
-    private void HurtTires(Weapon weapon, Vector3 from, Vector3 to)
+    private static Aabb SpaceOf(SolidInfo part)
+    {
+        Vector3 center = new(part.Center[0], part.Center[1], part.Center[2]), half = new Vector3(part.Size[0], part.Size[1], part.Size[2]) / 2;
+        return new Aabb(center - half, center + half);
+    }
+
+    /// <summary>A bullet or a blade that hits a vehicle, perhaps in one of its tires.</summary>
+    private void HurtVehicles(Weapon weapon, Vector3 from, Vector3 to)
     {
         Vector3 way = to - from;
         float length = way.Length();
@@ -155,6 +193,12 @@ public sealed partial class GameServer
             MapFixture fixture = m_Map.Fixtures[piece.Thing.Fixture];
             Vector3 start = DecorInfo.Turn(piece.Thing.Back(piece.Pose, from) - fixture.Position, -fixture.Yaw);
             Vector3 along = DecorInfo.Turn(Vector3.Transform(way, Quaternion.Conjugate(piece.Pose.Turn)), -fixture.Yaw);
+            // Most bullets go through sheet metal and end behind the vehicle. What flies past it or only through its windows does not count.
+            if (weapon.Class != WeaponClass.Melee && (fixture.Type.Solids ?? []).Any(part => part.Build != BoxBuild.Glass && SpaceOf(part).Intersect(start, along) is (float meets, _) && meets <= length + 0.05f))
+            {
+                HarmVehicle(i, weapon.Damage * weapon.DamageShareAt(length) * VehicleBulletShare / VehicleHealth);
+            }
+
             List<WheelInfo> wheels = WheelInfo.Of(fixture.Type);
             for (int wheel = 0; wheel < wheels.Count; wheel++)
             {
@@ -380,6 +424,11 @@ public sealed partial class GameServer
         for (int i = 0; i < m_Things.Count; i++)
         {
             ThingPiece piece = m_Things[i];
+            if (piece.Damage > 0)
+            {
+                SendTo(session, WornOf(i));
+            }
+
             if (piece.LastPush is DecorPush push)
             {
                 SendTo(session, new ThingPushedMessage(new DecorPushedMessage(push, Tick)));

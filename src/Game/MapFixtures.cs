@@ -313,7 +313,7 @@ public sealed partial class MapFixtures : Node3D
             return Transform3D.Identity;
         }
 
-        if (piece.Hits.Count == 0 && piece.FlatTires == 0)
+        if (piece.Hits.Count == 0 && piece.FlatTires == 0 && piece.Damage == 0)
         {
             if (m_Wrecks.Remove(index, out Wreck? old))
             {
@@ -350,9 +350,9 @@ public sealed partial class MapFixtures : Node3D
         foreach ((MeshInstance3D mesh, int surface, _, ShaderMaterial look, Transform3D toShape) in wreck.Looks)
         {
             Transform3D way = toShape * toModel;
-            WreckedSurface.Show(look, [.. piece.Hits.Select(hit => (way * (WorldView.ToGodot(hit.At) + pivot), (way.Basis * WorldView.ToGodot(hit.Way)).Normalized(), hit.Strength))], piece.FlatTires, wheels);
+            WreckedSurface.Show(look, [.. piece.Hits.Select(hit => (way * (WorldView.ToGodot(hit.At) + pivot), (way.Basis * WorldView.ToGodot(hit.Way)).Normalized(), hit.Strength))], piece.FlatTires, wheels, piece.Damage);
             // The glass of the lamps only breaks near an explosion.
-            bool stays = look.GetShaderParameter("gone").AsBool() && !piece.Hits.Any(hit => hit.Strength > 0.45f);
+            bool stays = look.GetShaderParameter("gone").AsBool() && piece.BurnsFrom is null && !piece.Hits.Any(hit => hit.Strength > 0.45f);
             if (!stays)
             {
                 mesh.SetSurfaceOverrideMaterial(surface, look);
@@ -361,6 +361,34 @@ public sealed partial class MapFixtures : Node3D
 
         return WreckedSurface.LeanOf(wheels, piece.FlatTires);
     }
+
+    /// <param name="share">How far the fire has come, see <see cref="ThingPiece.BurntAt"/>.</param>
+    public void Burn(int fixture, float share)
+    {
+        foreach ((_, _, _, ShaderMaterial look, _) in m_Wrecks.GetValueOrDefault(fixture)?.Looks ?? [])
+        {
+            WreckedSurface.Burn(look, share);
+        }
+
+        // One can still read the number plates, but there is soot on them.
+        foreach (MeshInstance3D plate in m_Models.TryGetValue(fixture, out Node3D? model) ? ModAssets.FindAll<MeshInstance3D>(model).Where(mesh => mesh.HasMeta(PlateMark)) : [])
+        {
+            if (share > 0 && plate.MaterialOverlay is not StandardMaterial3D)
+            {
+                plate.MaterialOverlay = new StandardMaterial3D { Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+            }
+
+            if (plate.MaterialOverlay is StandardMaterial3D soot)
+            {
+                soot.AlbedoColor = new Color(0.02f, 0.017f, 0.015f, share * 0.6f);
+            }
+
+            plate.MaterialOverlay = share > 0 ? plate.MaterialOverlay : null;
+        }
+    }
+
+    /// <summary>Where smoke and fire come out of a vehicle, seen from its model.</summary>
+    public Vector3 EngineOf(int fixture) => WreckedSurface.EngineOf(m_Fixtures[fixture].Type);
 
     private static Transform3D PlaceOf(MapFixture fixture) => new(new Basis(Vector3.Up, fixture.Yaw), WorldView.ToGodot(fixture.Position));
 }

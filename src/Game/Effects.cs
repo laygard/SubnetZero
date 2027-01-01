@@ -168,7 +168,8 @@ public sealed partial class FirePatch : Node3D
     private float m_Left;
     private float m_Age;
 
-    public FirePatch(float radius, float seconds, AudioStream? sound)
+    /// <param name="height">How much higher than usual the flames are.</param>
+    public FirePatch(float radius, float seconds, AudioStream? sound, float height = 1)
     {
         m_Left = seconds;
         Radius = radius;
@@ -178,7 +179,7 @@ public sealed partial class FirePatch : Node3D
             // Evenly spread, higher in the middle.
             float far = Mathf.Sqrt((i + 0.5f) / m_Tongues.Length);
             Vector3 place = new Vector3(0, 0, far * radius * 0.92f).Rotated(Vector3.Up, i * 2.39996f);
-            m_Tongues[i] = (place, (1.3f - (far * 0.5f)) * (0.75f + (GD.Randf() * 0.5f)) * Mathf.Min(1, radius), GD.Randf(), 0.8f + (GD.Randf() * 0.4f));
+            m_Tongues[i] = (place, (1.3f - (far * 0.5f)) * (0.75f + (GD.Randf() * 0.5f)) * Mathf.Min(1, radius) * height, GD.Randf(), 0.8f + (GD.Randf() * 0.4f));
         }
 
         m_Flames = new MultiMeshInstance3D

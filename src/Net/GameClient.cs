@@ -838,6 +838,13 @@ public sealed partial class GameClient : IDisposable
                 }
 
                 break;
+            case VehicleWornMessage worn:
+                if (worn.Index < Things.Count)
+                {
+                    Things[worn.Index].Wears(worn.Damage / (float)byte.MaxValue, worn.BurnsSince == 0 ? null : worn.BurnsSince / (double)Session.TickRate);
+                }
+
+                break;
             case BreachMessage breach:
                 if (breach.Index < Map.Breaches.Count)
                 {

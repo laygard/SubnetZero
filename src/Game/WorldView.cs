@@ -294,6 +294,15 @@ public sealed partial class WorldView : Node3D
         things.Left += (_, space) => m_Impacts.Leave(new Godot.Aabb(ToGodot(space.Min), ToGodot(space.Max - space.Min)).Grow(0.05f) is var around ? new Godot.Aabb(around.Position + (Vector3.Up * 0.08f), around.Size - (Vector3.Up * 0.08f)) : default);
         things.Landed += (thing, impact) => LandLarge(thing, ToGodot(impact.Place), impact.Speed);
         crates.ForEach(crate => things.TakeBox(crate.Box, crate.Node));
+        things.FireSound = assets.Sound("base:assets/sounds/fire.wav");
+        things.SmokeLight = place => (Colors.White * WaterLight) with { A = SunAt(place) };
+        things.CaughtFire += place =>
+        {
+            if (assets.Sound("base:assets/sounds/fire_start.ogg") is AudioStream start)
+            {
+                m_Sounds.Play(place, start, 35);
+            }
+        };
         things.Settled += (fixture, change) => VehicleSettled?.Invoke(fixture, change);
         m_Map.AddChild(m_Things = things);
         BuildFlood(map, assets, model.Surfaces);

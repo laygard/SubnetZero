@@ -135,6 +135,9 @@ public sealed record ThingPushedMessage(DecorPushedMessage Way) : ServerMessage;
 /// <param name="Hit">Its place is seen from the center of mass, with the thing at home.</param>
 public sealed record ThingHurtMessage(byte Index, byte FlatTires, DecorHit? Hit) : ServerMessage;
 
+/// <summary>How much a vehicle has taken, and since which tick it burns, 0 if it does not.</summary>
+public sealed record VehicleWornMessage(byte Index, byte Damage, uint BurnsSince) : ServerMessage;
+
 /// <summary>A wall gets cracks or falls.</summary>
 /// <param name="Direction">Where the parts fly.</param>
 public sealed record BreachMessage(byte Index, byte Stage, Vector3 Direction) : ServerMessage;
@@ -286,6 +289,9 @@ internal static class ModMessageFormat
                 break;
             case ThingHurtMessage bent:
                 WriteHit(writer.Byte(68).Byte(bent.Index).Byte(bent.FlatTires), bent.Hit);
+                break;
+            case VehicleWornMessage worn:
+                writer.Byte(73).Byte(worn.Index).Byte(worn.Damage).UInt(worn.BurnsSince);
                 break;
             case DecorPushedMessage pushed:
                 WritePush(writer.Byte(67), pushed);
@@ -454,6 +460,9 @@ internal static class ModMessageFormat
                 break;
             case 68:
                 message = new ThingHurtMessage(reader.Byte(), reader.Byte(), ReadHit(ref reader));
+                break;
+            case 73:
+                message = new VehicleWornMessage(reader.Byte(), reader.Byte(), reader.UInt());
                 break;
             case 69:
                 message = new ThingPushedMessage(ReadPush(ref reader));

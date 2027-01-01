@@ -355,11 +355,10 @@ public sealed partial class DecorField
     }
 
     /// <summary>The windows of one vehicle.</summary>
-    public IEnumerable<DecorPiece> PanesOf(GameMap map, int fixture)
-    {
-        int first = m_FromMap - map.Fixtures.Skip(fixture).Sum(other => other.Type.Panes?.Count ?? 0);
-        return m_Pieces.Skip(first).Take(map.Fixtures[fixture].Type.Panes?.Count ?? 0);
-    }
+    public IEnumerable<DecorPiece> PanesOf(GameMap map, int fixture) => PaneNumbersOf(map, fixture).Select(number => m_Pieces[number]);
+
+    public IEnumerable<int> PaneNumbersOf(GameMap map, int fixture) =>
+        Enumerable.Range(m_FromMap - map.Fixtures.Skip(fixture).Sum(other => other.Type.Panes?.Count ?? 0), map.Fixtures[fixture].Type.Panes?.Count ?? 0);
 
     /// <summary>What stands on a piece and does not float away on its own.</summary>
     public List<int> LoadOf(int index)

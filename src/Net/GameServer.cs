@@ -517,7 +517,7 @@ public sealed partial class GameServer : IDisposable
             TraceResult result = HitTest.Trace(m_Map, shot.Origin, direction, weapon, targets, WaterLevel);
             HurtDecor(shooter, shot.Weapon, shot.Origin, result.End);
             HurtBreaches(shooter, weapon, shot.Origin, result.End);
-            HurtTires(weapon, shot.Origin, result.End);
+            HurtVehicles(weapon, shot.Origin, result.End);
             HurtPanes(weapon, shot.Origin, result.End);
             AlarmEntities(shooter, shot.Origin, result.End);
             if (result.ShieldOf != 0)

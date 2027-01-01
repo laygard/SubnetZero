@@ -5,6 +5,16 @@ using System.Numerics;
 
 namespace SubnetZero.Core;
 
+/// <summary>How badly a vehicle is damaged.</summary>
+public enum VehicleStage
+{
+    Whole,
+    Damaged,
+    Smoking,
+    Burning,
+    BurntOut,
+}
+
 /// <summary>One large thing during a match.</summary>
 public sealed class ThingPiece
 {
@@ -42,6 +52,55 @@ public sealed class ThingPiece
 
     /// <summary>One bit for each wheel without air, in the order of <see cref="WheelInfo.Of"/>.</summary>
     public byte FlatTires { get; private set; }
+
+    /// <summary>So long a vehicle burns until nothing is left of it that could burn.</summary>
+    public const double BurnSeconds = 16;
+
+    /// <summary>From this share of its damage on, smoke comes out of its engine.</summary>
+    public const float SmokesFrom = 0.5f;
+
+    /// <summary>Everybody gets to know the damage in so many steps.</summary>
+    private const int DamageSteps = 20;
+
+    /// <summary>What bullets and explosions have done to a vehicle so far, from 0 to 1. At 1 it burns.</summary>
+    public float Damage { get; private set; }
+
+    /// <summary>When it caught fire, on the clock of the server.</summary>
+    public double? BurnsFrom { get; private set; }
+
+    /// <summary>0 before it burns, 1 as soon as it has burnt out.</summary>
+    public float BurntAt(double seconds) => BurnsFrom is double from ? (float)Math.Clamp((seconds - from) / BurnSeconds, 0, 1) : 0;
+
+    public VehicleStage StageAt(double seconds) =>
+        BurnsFrom is not null ? BurntAt(seconds) < 1 ? VehicleStage.Burning : VehicleStage.BurntOut
+        : Damage >= SmokesFrom ? VehicleStage.Smoking : Damage > 0 || Hits.Count > 0 || FlatTires != 0 ? VehicleStage.Damaged : VehicleStage.Whole;
+
+    /// <summary>For the server. Returns true if the others should hear about it.</summary>
+    public bool Harm(float share, double seconds)
+    {
+        if (BurnsFrom is not null || share <= 0)
+        {
+            return false;
+        }
+
+        int before = (int)(Damage * DamageSteps);
+        Damage = MathF.Min(1, Damage + share);
+        if (Damage >= 1)
+        {
+            BurnsFrom = seconds;
+        }
+
+        bool changed = (int)(Damage * DamageSteps) != before;
+        Wear += changed ? 1 : 0;
+        return changed;
+    }
+
+    /// <summary>For clients: what the server has said.</summary>
+    public void Wears(float damage, double? burnsFrom)
+    {
+        (Damage, BurnsFrom) = (damage, burnsFrom);
+        Wear++;
+    }
 
     /// <summary>Changes with everything one can see on it.</summary>
     public int Wear { get; private set; }
@@ -104,7 +163,7 @@ public sealed class ThingPiece
 
     internal void GoHome()
     {
-        (m_Flight, LastPush, Pose, End, FlatTires) = (null, null, Thing.Home, new ThingPlace(ThingWhere.Home, Thing.Home), 0);
+        (m_Flight, LastPush, Pose, End, FlatTires, Damage, BurnsFrom) = (null, null, Thing.Home, new ThingPlace(ThingWhere.Home, Thing.Home), 0, 0, null);
         m_Hits.Clear();
         Wear++;
     }
