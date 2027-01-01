@@ -69,6 +69,9 @@ public sealed partial class GameServer
         }
     }
 
+    /// <summary>Reading the houses around the map takes a tenth of a second. In the background, so the first explosion near glass does not wait for it.</summary>
+    private static void PrepareOutskirts(GameMap map) => System.Threading.Tasks.Task.Run(() => map.Outskirts);
+
     private void BlastPanes(Vector3 origin, float radius, int damage)
     {
         float reach = radius * GlassBlastReach, corner = MathF.Max(MinGlassCornerReach, radius * GlassCornerReach);

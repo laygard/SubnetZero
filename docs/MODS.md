@@ -149,7 +149,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 
 | `effect` | Wirkung |
 |---|---|
-| `explosion` | Schaden im Umkreis von `radius`, mal der Regel „Explosionsradius“ (normal 100 %). Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
+| `explosion` | Schaden im Umkreis von `radius`, mal der Regel „Explosionsradius“ (normal 150 %, der Radius in der Datei gilt für 100 %). Mit `"sticky": true` bleibt sie an der ersten Wand oder dem ersten Mitspieler hängen |
 | `flash`, `smoke` | Blendet, nimmt die Sicht |
 | `fire` | Brennt `durationSeconds` lang am Boden. `damage` gilt hier je Sekunde. Rauch löscht das Feuer |
 | `decoy` | Klingt wie die Waffe des Werfers |
@@ -292,7 +292,7 @@ Die Zeit beginnt mit jeder Runde neu, also mit `game.clear_field()`, und steht s
 
 **Becken und Meer** stehen in `pools`: `"pools": [{ "center": [0, -0.73, -2], "size": [18, 1.14, 8] }]`. Die Oberseite ist die Wasserfläche, die Unterseite liegt knapp unter dem Grund. Das Wasser selbst zeichnet das Modell der Map. In einem Becken schwimmen nur lose Sachen, Spieler nicht. Was treiben soll, steht in `decor` auf dem Grund des Beckens, das Spiel hebt es an die Oberfläche.
 
-**Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in zwei Stufen: erst Risse und ein Guckloch, dann ein Durchgang.
+**Zerstörbare Wände** stehen in `breaches`. An diesen Stellen öffnen Explosionen die Wand in Stufen: erst Risse und ein Guckloch, dann ein schmaler Durchgang von etwa 1,4 m, und weitere oder stärkere Treffer machen ihn breiter, bis höchstens zur ganzen `size`. Unter etwa 2 m Breite gibt es nur zwei Größen, unter 1,65 m nur eine. Der schmale Durchgang liegt bis zu 25 cm neben der Mitte, damit Bots ihn benutzen können.
 
 ```json
 "breaches": [
@@ -653,7 +653,7 @@ end)
 | `ProjectileLanded` | `player` (leer, wenn er gegangen ist), `weapon`, `position`, `victim` (leer bei Boden oder Wand), `distance` (Meter vom Start). Kommt bei Geschossen ohne Explosion. `event.cancel = true` lässt das Geschoss verschwinden, statt dass es stecken bleibt, dann kann das Skript etwas Eigenes daraus machen |
 | `BuyRequest` | `player`, `id`, `price`. Preis ändern oder mit `event.cancel = true` ablehnen |
 | `ItemBought` | `player`, `id`, `price` |
-| `WallBroken` | `player` (leer, wenn niemand schuld war), `id`, `kind`, `position`, `open` (falsch bei Rissen, wahr beim Durchgang) |
+| `WallBroken` | `player` (leer, wenn niemand schuld war), `id`, `kind`, `position`, `open` (falsch bei Rissen, wahr beim Durchgang und jedes Mal, wenn er größer wird) |
 | `UsePressed`, `UseReleased` | `player` (Taste zum Benutzen, sonst `E`) |
 | `ZoneEntered`, `ZoneLeft` | `player`, `zone` |
 | `ActionPressed`, `ActionReleased` | `player`, `action` (vollständige Id wie `meine_mod:haken`, die auch `game.action` zurückgibt) |

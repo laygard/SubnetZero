@@ -83,6 +83,7 @@ public sealed partial class GameServer : IDisposable
         m_Breaches = new BreachField(m_Map);
         m_Things = new ThingField(m_Map);
         m_Panes = new PaneField(m_Map);
+        PrepareOutskirts(m_Map);
         m_Scripts = new ScriptHost(this, [content.ReadModeScript(m_Mode), .. content.Scripts]);
         foreach ((string id, IServerMod mod) in code ?? [])
         {

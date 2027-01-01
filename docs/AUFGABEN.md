@@ -70,7 +70,7 @@ Stand der Liste des Besitzers. **Ursache** ist im Code geprüft.
 | Nur Kopftreffer | Gebaut: Regel und Voreinstellung | Regeln |
 | Taktisches Nachladen | Gebaut: Regel, normal aus | Regeln |
 | Nachladen etwas kürzer und einstellbar | Gebaut: Regel „Nachladezeit“, normal 90 % | Regeln |
-| Explosionsradius der Granaten einstellbar | Gebaut: Regel „Explosionsradius“, normal 100 % | Regeln |
+| Explosionsradius der Granaten einstellbar | Gebaut: Regel „Explosionsradius“, normal 150 %, bis 500 % | Regeln |
 | Nacht für jede Map | Gebaut: Regel „Tageszeit“ und Voreinstellung | Regeln |
 | Regen und Gewitter für jede Map | Gebaut: Regel „Wetter“ und Voreinstellung | Regeln |
 | King of the Hill, fest und wandernd | Gebaut | Regeln |

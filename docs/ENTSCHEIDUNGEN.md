@@ -100,7 +100,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Schwimmen: Schatten | Treibende Sachen werfen im Licht von Lampen keinen Schatten, in der Sonne schon | Sonst müsste die Grafikkarte die Schatten jeder Lampe in jedem Bild neu zeichnen. |
 | Fanfare | Nur das Team, das die Flagge erobert, hört sie, und jeder wählt seine unter Optionen, Allgemein. Die Gegner hören weiter den fallenden Ton. „Aus“ ist der kurze Ton von früher | Wunsch des Besitzers. Ein Punkt muss auch ohne Fanfare zu hören sein, und wer ihn gemacht hat, soll am Klang zu erkennen sein. |
 | Nachladezeit | Regel in Prozent, 50 bis 200, normal 90. Die Werte der Waffen bleiben, wie sie sind. Hände, Klang und Anzeige richten sich danach | Wunsch des Besitzers: etwas kürzer und einstellbar. Als Regel des Hosts gilt sie für alle gleich, und das Verhältnis der Waffen zueinander bleibt. |
-| Explosionsradius | Regel in Prozent, 50 bis 200, normal 100. Gilt für Splitter- und Haftgranate und für Geschosse mit `radius`, nicht für Gasflaschen, die Ladung und Skripte. Der Schaden in der Mitte bleibt | Wunsch des Besitzers. Das Bild der Explosion wächst mit, weil beide denselben Radius bekommen. Bots halten mehr Abstand, wenn er größer ist. |
+| Explosionsradius | Regel in Prozent, 50 bis 500, normal 150. Mehr als 150 reißt auch größere Löcher in Wände. Gilt für Splitter- und Haftgranate und für Geschosse mit `radius`, nicht für Gasflaschen, die Ladung und Skripte. Der Schaden in der Mitte bleibt | Wunsch des Besitzers. Das Bild der Explosion wächst mit, weil beide denselben Radius bekommen. Bots halten mehr Abstand, wenn er größer ist. |
 
 ## Phase 17: Version 0.15.0
 

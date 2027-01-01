@@ -46,7 +46,7 @@ public sealed partial class Blast : Node3D
     /// <param name="water">Height of the water above it, a little below 0 if it floats, or nothing on land.</param>
     public void Explode(Vector3 position, float radius, Color? dust, float light, float lightReach, float? water, Func<Vector3, float> sun)
     {
-        Start(position, new Color(1, 0.62f, 0.3f), 13, radius * 2.2f * lightReach);
+        Start(position, new Color(1, 0.62f, 0.3f), 13, Mathf.Min(radius, 20) * 2.2f * lightReach);
         float size = Mathf.Min(radius * 0.34f, 6.5f);
         if (water is float level)
         {

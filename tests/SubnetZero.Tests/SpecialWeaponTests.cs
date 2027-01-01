@@ -163,6 +163,32 @@ internal static class SpecialWeaponTests
         Check.That(a.Client.Health == 100, "far enough away");
     }
 
+    /// <summary>A grenade with 500 % reaches over half of a map, and with it everything that can break or fall.</summary>
+    [Test]
+    public static void HugeExplosionsDoNotStopTheGame()
+    {
+        foreach (string map in new[] { "base:arena", "base:fischerdorf", "base:wadi", "base:freight_yard" })
+        {
+            using var match = new TestMatch(TestMatch.Defaults with { MapId = map, Bots = 8, SpawnProtectionSeconds = 0, Rules = new Dictionary<string, double> { ["explosion_radius"] = 500 } });
+            TestPlayer player = match.Join("A");
+            match.Run(1);
+            double longest = 0;
+            foreach (SpawnPoint spawn in player.Client.Map.Spawns.Where((_, index) => index % 4 == 0).Take(6))
+            {
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                match.Server.Explode(spawn.Position + new Vector3(0, 0.5f, 0), 42.5f, 98, null);
+                Console.WriteLine($"  each {System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1}");
+                longest = Math.Max(longest, System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                match.Run(0.5);
+            }
+
+            match.Run(2);
+            Console.WriteLine($"        {map}: at most {longest:F1} ms");
+            Check.That(longest < 6000, $"{map}: one explosion took {longest:F1} ms");
+            Check.That(player.Client.State.Position != default && Enumerable.Range(0, player.Client.Decor.Count).All(i => player.Client.Decor[i].Gone == match.Server.DecorPieces[i].Gone), $"{map}: everybody still sees the same");
+        }
+    }
+
     [Test]
     public static void TheHostDecidesHowFarGrenadesReach()
     {

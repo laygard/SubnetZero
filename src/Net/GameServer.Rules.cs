@@ -265,6 +265,7 @@ public sealed partial class GameServer
         m_Breaches = new BreachField(map);
         ChangeThings(map);
         m_Panes = new PaneField(map);
+        PrepareOutskirts(map);
         m_NextGrid = null;
         m_WholeGrid = null;
         m_Blasts.Clear();
