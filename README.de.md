@@ -48,11 +48,15 @@ Bis zu 32 Spieler, Bots zählen mit. In Taktik, Deathmatch, Gun Game, King of th
 
 In **Switch** kämpfst du als Winzling in einem aufgeschraubten Netzwerk-Switch, zwischen Chips und Kondensatoren. **Wadi** ist eine weiße Wüstenstadt an einem ausgetrockneten Fluss, mit zwei Zielen für den Taktik-Modus. **Borgo** ist eine italienische Stadt am Hang mit Kirchplatz, Keller und Palasthof, **Güterhof** ein Umschlagplatz zwischen Gleisen mit Stellwerk und Laderampe. Im **Pegelturm** steigt das Wasser: Wer unten bleibt, muss tauchen. Im **U-Boot** kämpft ihr auf drei Decks und in Kriechgängen, während der Alarm heult. Das **Skigebiet** hat ein Berghotel mit Pisten und ein warmes Außenbecken, und in der **Flugzeughalle** könnt ihr in ein halb fertiges Verkehrsflugzeug steigen. Jede Map gibt es auch bei Nacht.
 
+<img src="docs/bilder/einblicke-de.jpg" alt="Ein Blick hinein: Zentrale und Torpedoraum im U-Boot, Kabine des Flugzeugs, Kaminhalle im Skigebiet, Basar und Kirchplatz" width="100%">
+
 Stühle, Kisten und Gasflaschen gehen kaputt, Scheiben splittern, und im Freibad spritzt das Wasser. Wem der Weg durch die Tür zu lang ist, der sprengt sich an vielen Stellen durch die Wand. In Prop Hunt ist einer der Kartons vielleicht dein Sitznachbar. Geparkte Autos geben Deckung, aber nur hinter Motor und Rädern: Das Blech hält nichts auf. Und im Fischerdorf laufen Hühner herum, die mit eurem Krieg nichts zu tun haben wollen.
 
 ## Licht wie im Film
 
-<img src="docs/bilder/raytracing-de.jpg" alt="Freibad und Fischerdorf ohne und mit Raytracing" width="100%">
+<img src="docs/bilder/raytracing-de.jpg" alt="Zwei Plätze in Borgo ohne und mit Raytracing" width="100%">
+
+<img src="docs/bilder/stimmung-de.jpg" alt="Borgo bei Nacht und im Regen, das Fischerdorf bei Nacht und der Alarm im U-Boot" width="100%">
 
 Tief stehende Sonne, Efeu und Laub, Regen, Gewitter und Nacht. Kann deine Grafikkarte das, schaltest du unter **Optionen → Grafik** das **Raytracing** ein: Wände und Böden werfen das Licht zurück, und im Wasser spiegelt sich, was wirklich darum herum steht. Am Anfang ist es aus. Auf schwächeren Rechnern helfen FSR und eine lange Liste einzelner Schalter.
 

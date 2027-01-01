@@ -48,11 +48,15 @@ Up to 32 players, including bots. They fill empty places in tactical, deathmatch
 
 In **Switch** you fight as a tiny figure inside of an open network switch, between chips and capacitors. **Wadi** is a white desert town at a dry river, with two sites for tactical. **Borgo** is an Italian hill town with a church square, a cellar and a palace yard, **Freight yard** a depot between railway tracks with a signal box and a loading platform. In the **Water Tower** the water rises: stay below and you have to dive. In the **Submarine** you fight on three decks and in crawlways while the alarm howls, the **Ski resort** has a mountain hotel with pistes and a warm outdoor bath, and in the **Aircraft hangar** a half-built airliner can be entered. Every map also exists at night.
 
+<img src="docs/bilder/einblicke-en.jpg" alt="A look inside: control room and torpedo room of the submarine, cabin of the airliner, fireplace hall of the ski resort, bazaar and church square" width="100%">
+
 Chairs, crates and gas bottles break, windows shatter, and the pool splashes. If the way through the door is too long, blast a way through the wall in many places. In prop hunt one of the boxes may be the person next to you. Parked cars give cover, but only behind the engine and the wheels: sheet metal stops nothing. And the fishing village has chickens that want nothing to do with your war.
 
 ## Light like in a film
 
-<img src="docs/bilder/raytracing-en.jpg" alt="The lido and the fishing village without and with ray tracing" width="100%">
+<img src="docs/bilder/raytracing-en.jpg" alt="Two squares in Borgo without and with ray tracing" width="100%">
+
+<img src="docs/bilder/stimmung-en.jpg" alt="Borgo at night and in the rain, the fishing village at night and the alarm in the submarine" width="100%">
 
 A low sun, ivy and fallen leaves, rain, storms and night. If your graphics card can do it, switch on **ray tracing** under **Options → Graphics**: walls and floors throw the light back, and the water mirrors what really stands around it. It is off at first. On weaker computers FSR and a long list of single settings help.
 
