@@ -24,6 +24,7 @@
   "spreadRunning": 4,
   "spreadInAir": 9,
   "zoomFov": 38,
+  "aim": {"lens": 0.0128},
   "zoomSpread": 0.06,
   "zoomSpeedFactor": 0.8,
   "cycle": "lever",

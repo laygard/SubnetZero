@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="SubnetZero"
-config/version="0.21.0"
+config/version="0.22.0"
 run/main_scene="res://Main.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
@@ -41,6 +41,18 @@ ray_light={
 "value": ""
 }
 ray_mirror={
+"type": "sampler2D",
+"value": ""
+}
+ray_lens_size={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ray_lens_light={
+"type": "sampler2D",
+"value": ""
+}
+ray_lens_mirror={
 "type": "sampler2D",
 "value": ""
 }
@@ -91,6 +103,10 @@ rain_cover={
 
 [rendering]
 
+; The engine writes into this cache after every new program and holds the lock that the next picture waits for. Without it the first match with
+; empty caches has no picture over one second any more, and loading takes as long as before. The driver keeps its own cache on the disk.
+; The price: on a card whose driver keeps nothing, every start builds all programs again.
+rendering_device/pipeline_cache/enable=false
 textures/default_filters/anisotropic_filtering_level=4
 reflections/reflection_atlas/reflection_count=24
 limits/opengl/max_renderable_lights=96

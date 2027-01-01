@@ -13,9 +13,12 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modeling import *  # noqa: E402,F403
 import chambers  # noqa: E402
+import weapon_details  # noqa: E402
+import weapon_raised  # noqa: E402
 import weapon_split  # noqa: E402
 import weapons_fun as fun  # noqa: E402
 import weapons_more as more  # noqa: E402
+import weapon_parts  # noqa: E402
 from weapon_parts import flat  # noqa: E402
 from weapons_heavy import mg_heavy, mg_light, mg_medium  # noqa: E402
 from weapons_pistols import pistol_auto, pistol_burst, pistol_dual, pistol_revolver, pistol_silenced, pistol_standard  # noqa: E402
@@ -32,11 +35,11 @@ def surfaces():
     dark_oak, oil = (0.045, 0.016, 0.006), dict(rounding=0.0006, touch=0.8)
     return {
         # Anodized aluminium, phosphated steel, blued steel, bare steel
-        "metal": surface("metal", (0.034, 0.035, 0.038), 0.46, 0.55, 0.75, (0.36, 0.36, 0.37), bump=0.00004, bump_scale=1500, rounding=0.0006, touch=0.5),
-        "park": surface("metal", (0.05, 0.051, 0.05), 0.62, 0.6, 0.65, (0.3, 0.3, 0.3), bump=0.00007, bump_scale=1300, rounding=0.0005, touch=0.4),
+        "metal": surface("metal", (0.05, 0.053, 0.059), 0.44, 0.55, 0.75, (0.36, 0.36, 0.37), bump=0.00004, bump_scale=1500, rounding=0.0006, touch=0.5),
+        "park": surface("metal", (0.068, 0.068, 0.063), 0.62, 0.6, 0.65, (0.3, 0.3, 0.3), bump=0.00007, bump_scale=1300, rounding=0.0005, touch=0.4),
         "grey_metal": surface("metal", (0.072, 0.077, 0.082), 0.5, 0.5, 0.8, (0.42, 0.42, 0.43), bump=0.00004, bump_scale=1500, rounding=0.0006, touch=0.5),
         "aluminium": surface("metal", (0.115, 0.118, 0.12), 0.5, 0.6, 0.8, (0.45, 0.45, 0.46), bump=0.00005, bump_scale=1200, rounding=0.0005, touch=0.4),
-        "shell": surface("polymer", (0.036, 0.040, 0.036), 0.6, 0.0, 0.5, (0.11, 0.115, 0.105), bump=0.0001, bump_scale=1200, rounding=0.0008, touch=0.7),
+        "shell": surface("polymer", (0.036, 0.040, 0.036), 0.6, 0.0, 0.6, (0.2, 0.205, 0.19), bump=0.0001, bump_scale=1200, rounding=0.0008, touch=0.7),
         "bottle": surface("glass", (0.055, 0.022, 0.006), 0.08, 0.0, 0.2, (0.12, 0.06, 0.03)),
         "fuel": surface("glass", (0.022, 0.009, 0.003), 0.1, 0.0),
         "cloth": surface("cloth", (0.24, 0.205, 0.15), 0.95, 0.0, 0.5, (0.11, 0.085, 0.055), bump=0.0005, bump_scale=700, rounding=0.0006, touch=0.3),
@@ -44,10 +47,13 @@ def surfaces():
         "smoke": surface("glass", (0.05, 0.042, 0.03), 0.22, 0.0, 0.4, (0.12, 0.11, 0.09), rounding=0.0006, touch=0.5),
         "blued": surface("metal", (0.026, 0.029, 0.037), 0.29, 0.85, 0.7, (0.42, 0.42, 0.43), bump=0.00002, pattern="brushed", rounding=0.0006, touch=0.3),
         "steel": surface("steel", (0.42, 0.42, 0.43), 0.28, 1.0, 0.4, (0.7, 0.7, 0.7), bump=0.00002, pattern="brushed", rounding=0.0005),
-        "polymer": surface("polymer", (0.024, 0.025, 0.026), 0.66, 0.0, 0.45, (0.085, 0.085, 0.085), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
+        "bright": surface("steel", (0.55, 0.54, 0.52), 0.3, 1.0, 0.4, (0.75, 0.75, 0.74), bump=0.00002, rounding=0.0004),
+        "knurl": surface("steel", (0.46, 0.45, 0.43), 0.34, 1.0, 0.3, (0.75, 0.75, 0.74), bump=0.0005, bump_scale=760.0, pattern="checker", rounding=0.0004),
+        "earth": surface("polymer", (0.125, 0.09, 0.054), 0.78, 0.0, 0.5, (0.2, 0.155, 0.1), bump=0.00012, bump_scale=1200, rounding=0.0006, touch=0.5),
+        "polymer": surface("polymer", (0.024, 0.025, 0.026), 0.66, 0.0, 0.5, (0.12, 0.12, 0.118), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
         "stipple": surface("polymer", (0.021, 0.022, 0.023), 0.82, 0.0, 0.3, (0.07, 0.07, 0.07), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
         "checker_dark": surface("polymer", (0.024, 0.024, 0.025), 0.7, 0.0, 0.3, (0.08, 0.08, 0.08), bump=0.00045, bump_scale=560.0, pattern="checker", rounding=0.0005, touch=0.5),
-        "rubber": surface("polymer", (0.014, 0.014, 0.0145), 0.9, 0.0, 0.15, (0.05, 0.05, 0.05), bump=0.0001, bump_scale=900, rounding=0.0007),
+        "rubber": surface("polymer", (0.014, 0.014, 0.0145), 0.9, 0.0, 0.15, (0.05, 0.05, 0.05), bump=0.0001, bump_scale=900, rounding=0.0007, dusty=0.25),
         "tan": surface("polymer", (0.19, 0.145, 0.088), 0.66, 0.0, 0.5, (0.32, 0.26, 0.18), bump=0.0001, bump_scale=1300, rounding=0.0007, touch=0.7),
         "tan_stipple": surface("polymer", (0.17, 0.13, 0.078), 0.82, 0.0, 0.3, (0.28, 0.22, 0.15), bump=0.0006, bump_scale=1150, rounding=0.0005, touch=0.35),
         "wood": surface("wood", (0.23, 0.093, 0.032), 0.4, 0.0, 0.35, (0.34, 0.18, 0.085), (dark_oak, 42.0, 0.11), bump=0.00012, pattern="rings", **oil),
@@ -154,7 +160,8 @@ def close_pictures(target, name):
             continue
         picture.filepath_raw = os.path.join(target, f"{name}_close_{kind}.jpg")
         picture.file_format = "JPEG"
-        picture.save(quality=77)
+        # The relief shows every trace of a strong compression.
+        picture.save(quality=88 if kind == "normal" and picture.size[0] > 2048 else 70 if picture.size[0] > 2048 else 77)
         picture.scale(1024, 1024)
         picture.pack()
 
@@ -175,17 +182,28 @@ def main():
         if arguments and name not in arguments:
             continue
         reset()
+        # What the player holds close to the eyes gets fine details that are drawn, and the large pictures.
+        close = builder.__module__ != fun.__name__ and (builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, butter_knife, throwing_knife))
+        use_etching(None)
+        raised = []
+        weapon_parts.DRAWN.clear()
+        if close:
+            weapon_parts.MARKS.clear()
+            finishes = surfaces()
+            first = join(list(flat(builder(finishes)[0])))
+            etching, raised = weapon_details.etching(name, first), weapon_raised.find(name, first, finishes)
+            reset()
+            use_etching(etching)
+            weapon_parts.DRAWN.append(name)
         surfaces_of_this = surfaces()
         parts, muzzle, support, *left = builder(surfaces_of_this)
-        item = join(list(flat(parts)), weighted=True, clean=True)
+        item = join([*flat(parts), *weapon_raised.build(raised, surfaces_of_this)], weighted=True, clean=True)
         touched(surfaces_of_this.values(), [(0, -0.01, -0.03), support or (0, 0, -9)])
         item.name = name
         if not shapes:
-            # What the player holds close to the eyes gets the large pictures.
-            close = builder not in WITHOUT_LEFT_HAND or builder in (knife, machete, crowbar, axe, butter_knife, throwing_knife, charge)
             # The surfaces take several samples of their own, so few are enough here.
-            bpy.context.scene.cycles.samples = 6
-            bake(item, name, 2048 if close else 512)
+            bpy.context.scene.cycles.samples = 2 if close else 6
+            bake(item, name, 4096 if close else 2048 if builder is charge or builder not in WITHOUT_LEFT_HAND else 512)
         anchor("muzzle", muzzle, item)
         if builder not in WITHOUT_LEFT_HAND:
             anchor("support_hand", support, item)

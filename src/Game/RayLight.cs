@@ -67,6 +67,11 @@ public sealed partial class RayLight : CompositorEffect
         Memory = new RayMemory(this);
     }
 
+    /// <summary>For a second picture of the same world. It has the light, the map and the programs of the first one, and its own memory.</summary>
+    public RayLight(RayLight lead) : this() => m_Lead = lead;
+
+    private readonly RayLight? m_Lead;
+
     /// <summary>Keeps every finished picture, so that mirrors can show what was in it.</summary>
     public RayMemory Memory { get; }
 
@@ -77,6 +82,9 @@ public sealed partial class RayLight : CompositorEffect
     private static bool? m_IsPossible;
 
     public RayScene? Scene { get; set; }
+
+    /// <summary>No ray is sent, but the engine prepares everything as if. While a map is loaded nothing around is what it seems.</summary>
+    public bool IsHeld { get; set; } = true;
 
     /// <summary>Where the sun stands, and its light on a surface that faces it.</summary>
     public Vector3 SunWay { get; set; } = Vector3.Up;
@@ -131,10 +139,17 @@ public sealed partial class RayLight : CompositorEffect
     public static readonly StringName RoughName = "ray_rough";
     public static readonly StringName LightName = "ray_light";
     public static readonly StringName MirrorName = "ray_mirror";
+    /// <summary>The same three for the glass of a scope.</summary>
+    public static readonly StringName LensSizeName = "ray_lens_size";
+    public static readonly StringName LensLightName = "ray_lens_light";
+    public static readonly StringName LensMirrorName = "ray_lens_mirror";
 
     private const string Declaration = """
         global uniform sampler2D ray_light : filter_linear, repeat_disable;
         global uniform sampler2D ray_mirror : filter_linear, repeat_disable;
+        global uniform sampler2D ray_lens_light : filter_linear, repeat_disable;
+        global uniform sampler2D ray_lens_mirror : filter_linear, repeat_disable;
+        global uniform vec4 ray_lens_size;
         global uniform vec4 ray_size;
         global uniform float ray_even;
         global uniform float ray_rough;
@@ -143,9 +158,11 @@ public sealed partial class RayLight : CompositorEffect
 
     private const string Use = """
 
-            // Real rays instead of the even light. Other pictures, such as in menus, have none.
-            if (ray_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5) {
-                vec4 ray_shine = textureLod(ray_light, SCREEN_UV, 0.0);
+            // Real rays instead of the even light, on the screen and in the glass of a scope. Other pictures, such as in menus, have none.
+            bool ray_in_lens = ray_lens_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_lens_size.x) + abs(VIEWPORT_SIZE.y - ray_lens_size.y) < 0.5;
+            if (ray_in_lens || (ray_size.z > 0.0 && abs(VIEWPORT_SIZE.x - ray_size.x) + abs(VIEWPORT_SIZE.y - ray_size.y) < 2.5)) {
+                vec4 ray_shares = ray_in_lens ? ray_lens_size : ray_size;
+                vec4 ray_shine = ray_in_lens ? textureLod(ray_lens_light, SCREEN_UV, 0.0) : textureLod(ray_light, SCREEN_UV, 0.0);
         #ifdef CROWDED
                 // Rays go through leaves, so nobody else knows that they take the light away from each other.
                 ray_shine.rgb *= mix(1.0, 0.72, CROWDED);
@@ -156,11 +173,13 @@ public sealed partial class RayLight : CompositorEffect
                 float ray_over = ray_bright / (ray_even * 1.2);
                 ray_shine.rgb = mix(vec3(ray_bright), ray_shine.rgb, 0.65) / sqrt(1.0 + ray_over * ray_over);
         #endif
-                IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_size.z);
-                vec4 ray_image = textureLod(ray_mirror, SCREEN_UV, 0.0);
+                IRRADIANCE = vec4(ray_shine.rgb, ray_shine.a * ray_shares.z);
+                vec4 ray_image = ray_in_lens ? textureLod(ray_lens_mirror, SCREEN_UV, 0.0) : textureLod(ray_mirror, SCREEN_UV, 0.0);
+                // The one of water in front of this
+                ray_image.a = ray_image.a > 1.5 ? 0.0 : ray_image.a;
                 // Inside no sky shines on anything, so worn and smooth places of one floor must not differ in where their shine comes from.
                 float ray_whole = mix(ray_image.a, 1.0, ray_rough);
-                RADIANCE = vec4(mix(ray_shine.rgb, ray_image.rgb, ray_image.a / max(ray_whole, 0.001)), ray_whole * ray_size.w);
+                RADIANCE = vec4(mix(ray_shine.rgb, ray_image.rgb, ray_image.a / max(ray_whole, 0.001)), ray_whole * ray_shares.w);
             }
         }
         """;
@@ -212,10 +231,24 @@ public sealed partial class RayLight : CompositorEffect
             return !m_Failed;
         }
 
-        if (!IsPossible)
+        if (!IsPossible || m_Lead?.Prepare() == false)
         {
             m_Failed = true;
             return false;
+        }
+
+        if (m_Lead is not null)
+        {
+            m_Device = m_Lead.m_Device!;
+            (m_Trace, m_Gather, m_Spread, m_Remember, m_Smooth, m_Sharp) = (m_Lead.m_Trace, m_Lead.m_Gather, m_Lead.m_Spread, m_Lead.m_Remember, m_Lead.m_Smooth, m_Lead.m_Sharp);
+            foreach ((Rid shader, Rid pipeline) in m_Lead.m_Pipelines)
+            {
+                m_Pipelines[shader] = pipeline;
+            }
+
+            m_Numbers = Own(m_Device.UniformBufferCreate((uint)m_Bytes.Length));
+            m_LampList = Own(m_Device.StorageBufferCreate(MostLamps * 32));
+            return true;
         }
 
         m_Device = RenderingServer.GetRenderingDevice();
@@ -308,8 +341,7 @@ public sealed partial class RayLight : CompositorEffect
     {
         Enabled = false;
         Memory.Enabled = false;
-        Scene?.Release();
-        Scene = null;
+        LeaveScene();
         if (m_Device is not null)
         {
             // The sets and pipelines disappear together with what they are made of.
@@ -333,9 +365,27 @@ public sealed partial class RayLight : CompositorEffect
         m_Rests = true;
         Results = default;
         m_KnownWorld = null;
-        Scene?.Release();
-        Scene = null;
+        LeaveScene();
         Restart();
+    }
+
+    private void LeaveScene()
+    {
+        if (m_Lead is null)
+        {
+            Scene?.Release();
+        }
+
+        Scene = null;
+    }
+
+    private void FollowLead(RayLight lead)
+    {
+        (Scene, m_Looks, m_Sky) = (lead.Scene, lead.m_Looks, lead.m_Sky);
+        (SunWay, SunLight, EvenLight, SkyLight, MeanLight, Strength, Least) = (lead.SunWay, lead.SunLight, lead.EvenLight, lead.SkyLight, lead.MeanLight, lead.Strength, lead.Least);
+        (LampTint, Bounces, HasMirrors, Coarseness) = (lead.LampTint, lead.Bounces, lead.HasMirrors, lead.Coarseness);
+        Lamps.Clear();
+        Lamps.AddRange(lead.Lamps);
     }
 
     /// <summary>Forgets the pictures before.</summary>
@@ -349,15 +399,23 @@ public sealed partial class RayLight : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
+        // Given back at once. When a view such as the glass of a scope disappears, the last one who holds its pictures frees them, and the
+        // garbage collector would do that on a thread that must not touch the graphics card.
+        using RenderSceneBuffers? held = renderData.GetRenderSceneBuffers();
         if (m_Rests)
         {
             m_Rests = false;
             Enabled = false;
-            (renderData.GetRenderSceneBuffers() as RenderSceneBuffersRD)?.ClearContext(m_Own);
+            (held as RenderSceneBuffersRD)?.ClearContext(m_Own);
             return;
         }
 
-        if (m_Failed || m_Device is null || Scene is not { IsReady: true } world || !Results.Light.IsValid || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
+        if (m_Lead is not null)
+        {
+            FollowLead(m_Lead);
+        }
+
+        if (m_Failed || m_Device is null || IsHeld || Scene is not { IsReady: true } world || !Results.Light.IsValid || held is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
         {
             return;
         }
@@ -368,13 +426,28 @@ public sealed partial class RayLight : CompositorEffect
             return;
         }
 
-        world.Update();
-        PrepareLooks(world);
-        CreateTextures(buffers, size);
-        Transform3D now = scene.GetCamTransform(), before = (m_Before ?? now).AffineInverse();
+        Transform3D now = scene.GetCamTransform();
         Projection lens = scene.GetCamProjection();
         // The projection already has the reversed depth and the flipped height of the graphics card.
         var eye = new Vector4(1 / lens.X.X, 1 / Mathf.Abs(lens.Y.Y), lens.Z.Z, lens.W.Z);
+        if (!now.IsFinite() || !eye.IsFinite() || !SunWay.IsFinite())
+        {
+            return;
+        }
+
+        world.Update();
+        if (!world.IsBuilt)
+        {
+            return;
+        }
+
+        if (m_Lead is null)
+        {
+            PrepareLooks(world);
+        }
+
+        CreateTextures(buffers, size);
+        Transform3D before = (m_Before ?? now).AffineInverse();
         int lamps = Mathf.Min(Lamps.Count, MostLamps);
         float shining = 0;
         if (lamps > 0)
@@ -406,7 +479,7 @@ public sealed partial class RayLight : CompositorEffect
             Even = new Vector4(EvenLight.R, EvenLight.G, EvenLight.B, SkyLight),
             Mean = new Vector4(MeanLight.R, MeanLight.G, MeanLight.B, HasMirrors ? 1 : 0),
             // How many pictures are mixed. What is mirrored moves in another way than the surface.
-            Least = new Vector4(Least.R, Least.G, Least.B, 0),
+            Least = new Vector4(Least.R, Least.G, Least.B, world.HasWater && HasMirrors ? 1 : 0),
             Shine = new Vector4(LampTint.R, LampTint.G, LampTint.B, lamps),
             Mix = new Vector4(knows ? blinks ? 8 : 28 : 1, knows ? moved > 0.0005f ? 7 : 28 : 1, Memory.HasPicture ? 1 : 0, Coarseness),
         };
@@ -567,7 +640,7 @@ public sealed partial class RayLight : CompositorEffect
             vec4 mean;        // the guess for the last wall, and whether there are mirrors
             vec4 mixing;      // how many pictures are mixed for light and mirrors, whether there is a picture before, how coarse shapes are
             vec4 shine;       // color of the glass of lamps, number of lamps
-            vec4 least;       // what even the darkest place gets
+            vec4 least;       // what even the darkest place gets, and whether there is water
         } values;
 
         vec3 look_at(vec2 uv) {
@@ -613,6 +686,16 @@ public sealed partial class RayLight : CompositorEffect
         const float FAR = 300.0;
         const float BRIGHTEST = 6.0;
         const float ROUGHEST_MIRROR = 0.5;
+        // See RayScene
+        const uint SOLID = 1u;
+        const uint WATER = 2u;
+        // Everything is solid for a ray, so a single step always finds the end. A loop around it could keep the graphics card forever.
+
+        // A ray from nowhere or without a direction is not allowed, and may never come back.
+        bool is_sound(vec3 from, vec3 way) {
+            float size = dot(way, way);
+            return size > 0.5 && size < 2.0 && all(lessThan(abs(from), vec3(100000.0)));
+        }
 
         uint state;
         float random() {
@@ -636,30 +719,37 @@ public sealed partial class RayLight : CompositorEffect
             return min(textureLod(sky_picture, uv, 0.0).rgb, vec3(BRIGHTEST));
         }
 
+        vec3 facing_of(uint face) {
+            vec2 folded = vec2(face & 0xFFFFu, face >> 16u) / 65535.0 * 2.0 - 1.0;
+            vec3 normal = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
+            if (normal.z < 0.0) {
+                normal.xy = (1.0 - abs(normal.yx)) * vec2(normal.x >= 0.0 ? 1.0 : -1.0, normal.y >= 0.0 ? 1.0 : -1.0);
+            }
+            return normalize(normal);
+        }
+
         struct Found { bool any; float distance; vec3 normal; vec3 color; vec3 glow; float thin; bool is_lamp; };
 
         Found send(vec3 from, vec3 way) {
-            rayQueryEXT ray;
-            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT, 0xFF, from, 0.0, way, FAR);
-            while (rayQueryProceedEXT(ray)) {
-            }
             Found found;
-            found.any = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
+            found.any = false;
             found.distance = FAR;
             found.normal = -way;
             found.color = vec3(0.0);
             found.glow = vec3(0.0);
             found.thin = 0.0;
             found.is_lamp = false;
+            if (!is_sound(from, way)) {
+                return found;
+            }
+            rayQueryEXT ray;
+            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
+            rayQueryProceedEXT(ray);
+            found.any = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
             if (found.any) {
                 found.distance = rayQueryGetIntersectionTEXT(ray, true);
-                uvec2 face = faces[rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)];
-                vec2 folded = vec2(face.x & 0xFFFFu, face.x >> 16u) / 65535.0 * 2.0 - 1.0;
-                vec3 normal = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
-                if (normal.z < 0.0) {
-                    normal.xy = (1.0 - abs(normal.yx)) * vec2(normal.x >= 0.0 ? 1.0 : -1.0, normal.y >= 0.0 ? 1.0 : -1.0);
-                }
-                normal = normalize(mat3(rayQueryGetIntersectionObjectToWorldEXT(ray, true)) * normal);
+                uvec2 face = faces[min(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true), faces.length() - 1)];
+                vec3 normal = normalize(mat3(rayQueryGetIntersectionObjectToWorldEXT(ray, true)) * facing_of(face.x));
                 found.normal = dot(normal, way) > 0.0 ? -normal : normal;
                 Look look = looks[face.y >> 24u];
                 found.color = min(look.color.rgb * vec3(face.y & 0xFFu, (face.y >> 8u) & 0xFFu, (face.y >> 16u) & 0xFFu) / 255.0, vec3(0.85));
@@ -671,17 +761,19 @@ public sealed partial class RayLight : CompositorEffect
         }
 
         bool reaches_sun(vec3 from) {
-            rayQueryEXT ray;
             vec3 way = normalize(values.sun.xyz + anywhere() * 0.012);
-            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, 0xFF, from, 0.0, way, FAR);
-            while (rayQueryProceedEXT(ray)) {
+            if (!is_sound(from, way)) {
+                return false;
             }
+            rayQueryEXT ray;
+            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, from, 0.0, way, FAR);
+            rayQueryProceedEXT(ray);
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT;
         }
 
         // One of the lamps, the brighter it is here the more often, and only if nothing stands in front of it
         vec3 from_lamps(vec3 at, vec3 normal) {
-            int count = int(values.shine.w);
+            int count = clamp(int(values.shine.w), 0, 128);
             float sum = 0.0;
             float chosen_share = 0.0;
             vec3 chosen_light = vec3(0.0);
@@ -710,10 +802,12 @@ public sealed partial class RayLight : CompositorEffect
             }
             // Its own body stands around it.
             float distance = length(chosen_way);
-            rayQueryEXT ray;
-            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, 0xFF, at, 0.0, chosen_way / distance, max(distance - 0.35, 0.001));
-            while (rayQueryProceedEXT(ray)) {
+            if (!is_sound(at, chosen_way / distance)) {
+                return vec3(0.0);
             }
+            rayQueryEXT ray;
+            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsCullBackFacingTrianglesEXT, SOLID, at, 0.0, chosen_way / distance, max(distance - 0.35, 0.001));
+            rayQueryProceedEXT(ray);
             return rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT ? chosen_light * sum / chosen_share : vec3(0.0);
         }
 
@@ -725,7 +819,7 @@ public sealed partial class RayLight : CompositorEffect
         vec3 light_along(vec3 from, vec3 way, Found found, bool is_image) {
             vec3 sum = vec3(0.0);
             vec3 left = vec3(1.0);
-            int bounces = int(values.sun_light.w);
+            int bounces = clamp(int(values.sun_light.w), 1, 2);
             for (int i = 0; i < bounces; i++) {
                 if (!found.any) {
                     return sum + left * from_outside(way);
@@ -751,6 +845,87 @@ public sealed partial class RayLight : CompositorEffect
             return sum;
         }
 
+        // How far it is to the surface of water, or nothing below zero
+        float water_along(vec3 from, vec3 way, float most, out vec3 normal) {
+            normal = vec3(0.0, 1.0, 0.0);
+            // The far end of a ray must not be in front of its start.
+            if (!(most > 0.05) || !is_sound(from, way)) {
+                return -1.0;
+            }
+            rayQueryEXT ray;
+            rayQueryInitializeEXT(ray, world, gl_RayFlagsOpaqueEXT, WATER, from, 0.05, way, most);
+            rayQueryProceedEXT(ray);
+            if (rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionTriangleEXT) {
+                return -1.0;
+            }
+            normal = facing_of(faces[min(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionPrimitiveIndexEXT(ray, true), faces.length() - 1)].x);
+            if (abs(normal.y) > 0.9 && way.y >= 0.0) {
+                // From below it is no mirror.
+                return -1.0;
+            }
+            normal = dot(normal, way) > 0.0 ? -normal : normal;
+            return rayQueryGetIntersectionTEXT(ray, true);
+        }
+
+        // Rays go through leaves. Trees that are in the picture anyway are found there, up to the wall that the ray has hit.
+        bool find_in_picture(vec3 from, vec3 way, float most, out vec3 color) {
+            color = vec3(0.0);
+            float before = 0.0;
+            float far = 0.25;
+            float jump = random() * 0.12 + 1.12;
+            for (int i = 0; i < 40 && before < most; i++) {
+                vec3 seen = seen_before(from + way * min(far, most));
+                if (seen.z <= 0.0 || any(lessThan(seen.xy, vec2(0.0))) || any(greaterThan(seen.xy, vec2(1.0)))) {
+                    return false;
+                }
+                float there = textureLod(memory_picture, seen.xy, 0.0).a;
+                float behind = seen.z - there;
+                if (there > 0.0 && behind > 0.02 && behind < (far - before) * 1.5 + 0.3) {
+                    float low = before;
+                    float high = min(far, most);
+                    for (int j = 0; j < 5; j++) {
+                        float middle = (low + high) * 0.5;
+                        seen = seen_before(from + way * middle);
+                        there = textureLod(memory_picture, seen.xy, 0.0).a;
+                        if (there > 0.0 && seen.z > there) {
+                            high = middle;
+                        } else {
+                            low = middle;
+                        }
+                    }
+                    seen = seen_before(from + way * high);
+                    vec4 memory = textureLod(memory_picture, seen.xy, 0.0);
+                    if (abs(memory.a - seen.z) < 0.03 * seen.z + 0.15) {
+                        color = memory.rgb;
+                        return true;
+                    }
+                }
+                before = far;
+                far = far * jump + 0.1;
+            }
+            return false;
+        }
+
+        // What is mirrored on that way
+        vec3 image_along(vec3 start, vec3 way, bool is_water) {
+            Found found = send(start, way);
+            vec3 image;
+            if (found.any) {
+                // Whatever was in the picture before is there in all its details.
+                vec3 before = seen_before(start + way * found.distance);
+                if (values.mixing.z > 0.5 && before.z > 0.0 && all(greaterThan(before.xy, vec2(0.0))) && all(lessThan(before.xy, vec2(1.0)))) {
+                    vec4 memory = textureLod(memory_picture, before.xy, 0.0);
+                    if (abs(memory.a - before.z) < 0.04 * before.z + 0.03) {
+                        return memory.rgb;
+                    }
+                }
+            }
+            if (is_water && values.mixing.z > 0.5 && find_in_picture(start, way, found.distance, image)) {
+                return image;
+            }
+            return found.any ? light_along(start, way, found, true) : sky_at(way) * values.even.w;
+        }
+
         void main() {
             ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
             ivec2 size = textureSize(depth_picture, 0);
@@ -758,22 +933,37 @@ public sealed partial class RayLight : CompositorEffect
                 return;
             }
             float depth = texelFetch(depth_picture, pixel, 0).r;
-            if (depth <= 0.0) {
-                imageStore(light_result, pixel, vec4(0.0));
-                imageStore(mirror_result, pixel, vec4(0.0));
-                imageStore(place_result, pixel, vec4(0.0));
-                return;
-            }
             state = uint(pixel.x) * 1973u + uint(pixel.y) * 9277u + uint(values.sun.w) * 26699u + 1u;
             random();
-            float distance = values.eye.w / max(depth + values.eye.z, 0.000001);
             vec3 look = look_at((vec2(pixel) + 0.5) / vec2(size));
+            vec3 eye_way = normalize(to_world(look));
+            float distance = depth <= 0.0 ? 0.0 : values.eye.w / max(depth + values.eye.z, 0.000001);
+
+            // Water is not in the picture of the depth, because one sees through it. Its mirror takes the place of the one of its ground.
+            float water = -1.0;
+            vec3 water_normal;
+            if (values.least.w > 0.5) {
+                water = water_along(eye_place(), eye_way, depth <= 0.0 ? 2000.0 : distance * length(look), water_normal);
+            }
+            if (water > 0.0) {
+                vec3 from = eye_place() + eye_way * water + water_normal * (0.01 + water * 0.0005);
+                vec3 way = reflect(eye_way, water_normal);
+                // Below zero: this is water.
+                imageStore(mirror_result, pixel, vec4(min(image_along(from, way, true), vec3(BRIGHTEST * 2.0)), -1.0));
+            }
+            if (depth <= 0.0) {
+                imageStore(light_result, pixel, vec4(0.0));
+                imageStore(place_result, pixel, water > 0.0 ? vec4(water_normal, water / length(look)) : vec4(0.0));
+                if (water <= 0.0) {
+                    imageStore(mirror_result, pixel, vec4(0.0));
+                }
+                return;
+            }
             vec3 place = eye_place() + to_world(look * distance);
             vec4 facing = texelFetch(facing_picture, pixel, 0);
             vec3 normal = normalize(to_world(facing.xyz * 2.0 - 1.0));
             float rough = facing.w > 0.5 ? 1.0 - facing.w : facing.w;
             rough /= 127.0 / 255.0;
-            vec3 eye_way = normalize(to_world(look));
             // The engine draws shapes with fewer corners once nobody can tell the difference, up to a few pixels. Rays know only the full
             // shape, so they start above both.
             float pixel_wide = 2.0 * values.eye.y / float(size.y) * distance * values.mixing.w;
@@ -783,6 +973,10 @@ public sealed partial class RayLight : CompositorEffect
             Found found = send(start, way);
             vec3 light = min(light_along(start, way, found, false), vec3(BRIGHTEST));
             imageStore(light_result, pixel, vec4(light, found.distance));
+            if (water > 0.0) {
+                imageStore(place_result, pixel, vec4(water_normal, water / length(look)));
+                return;
+            }
             imageStore(place_result, pixel, vec4(normal, distance));
 
             vec4 mirror = vec4(0.0);
@@ -792,23 +986,7 @@ public sealed partial class RayLight : CompositorEffect
                 if (dot(way, normal) < 0.01) {
                     way = normalize(way + normal * (0.02 - dot(way, normal)));
                 }
-                found = send(start, way);
-                vec3 image = vec3(0.0);
-                bool known = false;
-                if (found.any) {
-                    // Whatever was in the picture before is there in all its details.
-                    vec3 before = seen_before(start + way * found.distance);
-                    if (values.mixing.z > 0.5 && before.z > 0.0 && all(greaterThan(before.xy, vec2(0.0))) && all(lessThan(before.xy, vec2(1.0)))) {
-                        vec4 memory = textureLod(memory_picture, before.xy, 0.0);
-                        if (abs(memory.a - before.z) < 0.04 * before.z + 0.03) {
-                            image = memory.rgb;
-                            known = true;
-                        }
-                    }
-                }
-                if (!known) {
-                    image = found.any ? light_along(start, way, found, true) : sky_at(way) * values.even.w;
-                }
+                vec3 image = image_along(start, way, false);
                 mirror = vec4(min(image, vec3(BRIGHTEST * 2.0)), 1.0);
             }
             imageStore(mirror_result, pixel, mirror);
@@ -863,8 +1041,8 @@ public sealed partial class RayLight : CompositorEffect
                     light_sum += texelFetch(light_before, there, 0) * weight;
                     known += weight;
                     vec4 image = texelFetch(mirror_before, there, 0);
-                    if (image.a > 0.0) {
-                        mirror_sum += image * weight;
+                    if (image.a * mirror.a > 0.0) {
+                        mirror_sum += vec4(image.rgb, abs(image.a)) * weight;
                         mirrors += weight;
                     }
                 }
@@ -880,7 +1058,7 @@ public sealed partial class RayLight : CompositorEffect
                 mirror_sum /= mirrors;
                 count = min(mirror_sum.a + 1.0, values.mixing.y);
             }
-            imageStore(mirror_result, pixel, mirror.a > 0.0 ? vec4(mix(mirror_sum.rgb, mirror.rgb, 1.0 / count), count) : vec4(0.0));
+            imageStore(mirror_result, pixel, mirror.a == 0.0 ? vec4(0.0) : vec4(mix(mirror_sum.rgb, mirror.rgb, 1.0 / count), count * sign(mirror.a)));
         }
         """;
 
@@ -892,6 +1070,9 @@ public sealed partial class RayLight : CompositorEffect
         layout(rgba16f, set = 0, binding = 8) uniform restrict writeonly image2D light_result;
         layout(rgba16f, set = 0, binding = 9) uniform restrict writeonly image2D mirror_result;
         layout(push_constant, std430) uniform Round { int wide; int is_last; float strength; int unused; } round_of;
+
+        // What materials find instead of a share where the mirror belongs to water in front of them
+        const float WATER = 2.0;
 
         float roughness(ivec2 pixel) {
             float rough = texelFetch(facing_picture, pixel, 0).w;
@@ -912,7 +1093,9 @@ public sealed partial class RayLight : CompositorEffect
             }
             vec4 light = texelFetch(light_picture, pixel, 0);
             vec4 mirror = texelFetch(mirror_picture, pixel, 0);
-            float rough = roughness(pixel);
+            // Water has waves, but those are up to its material.
+            bool is_water = mirror.a < 0.0;
+            float rough = is_water ? 0.0 : roughness(pixel);
             vec3 place = look_at((vec2(pixel) + 0.5) / vec2(size)) * here.w;
             vec3 facing = vec3(dot(vec3(values.world_x.x, values.world_y.x, values.world_z.x), here.xyz), dot(vec3(values.world_x.y, values.world_y.y, values.world_z.y), here.xyz), dot(vec3(values.world_x.z, values.world_y.z, values.world_z.z), here.xyz));
             // Only a few pictures yet: take more from the neighbors.
@@ -923,7 +1106,7 @@ public sealed partial class RayLight : CompositorEffect
             vec3 image = mirror.rgb;
             float images = 1.0;
             // How far a rough mirror blurs, in pixels
-            float blur = rough * rough * 60.0 + 0.6 / max(mirror.a, 1.0);
+            float blur = rough * rough * 60.0 + 0.6 / max(abs(mirror.a), 1.0);
             for (int y = -1; y <= 1; y++) {
                 for (int x = -1; x <= 1; x++) {
                     ivec2 there = pixel + ivec2(x, y) * round_of.wide;
@@ -942,9 +1125,9 @@ public sealed partial class RayLight : CompositorEffect
                     float weight = fits * exp(-abs(other_bright - bright) / (doubt * (max(bright, other_bright) + 0.02)));
                     sum += other_light.rgb * weight;
                     weights += weight;
-                    if (mirror.a > 0.0) {
+                    if (mirror.a != 0.0) {
                         vec4 other_image = texelFetch(mirror_picture, there, 0);
-                        if (other_image.a > 0.0) {
+                        if (other_image.a * mirror.a > 0.0) {
                             float far = length(vec2(x, y)) * float(round_of.wide);
                             float weight_of = fits * exp(-far * far / (2.0 * blur * blur + 0.001));
                             image += other_image.rgb * weight_of;
@@ -960,7 +1143,7 @@ public sealed partial class RayLight : CompositorEffect
                 result = sqrt(result * result + values.least.rgb * values.least.rgb);
             }
             imageStore(light_result, pixel, vec4(result, is_last ? 1.0 : light.a));
-            imageStore(mirror_result, pixel, vec4(image / images, mirror.a <= 0.0 ? 0.0 : is_last ? 1.0 - smoothstep(0.35, 0.5, rough) : mirror.a));
+            imageStore(mirror_result, pixel, vec4(image / images, mirror.a == 0.0 || !is_last ? mirror.a : is_water ? WATER : 1.0 - smoothstep(0.35, 0.5, rough)));
         }
         """;
 
@@ -1018,7 +1201,8 @@ public sealed partial class RayMemory : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
-        if (renderData.GetRenderSceneBuffers() is RenderSceneBuffersRD buffers)
+        using RenderSceneBuffers? held = renderData.GetRenderSceneBuffers();
+        if (held is RenderSceneBuffersRD buffers)
         {
             m_Light?.Remember(buffers);
         }

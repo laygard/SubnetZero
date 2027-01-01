@@ -18,6 +18,9 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>Seconds. Only a computer without a graphics card needs so long.</summary>
     public const double SlowPicture = 0.4;
+
+    /// <summary>How much of what the graphics card has to learn is left after the first pictures of a map. About right for a new card, a known one has next to nothing left.</summary>
+    private const double ShareOfFinish = 0.2;
     private const double WeightOfModel = 1_500_000;
 
     /// <summary>What everybody sees.</summary>
@@ -34,6 +37,9 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>What only throws shadows of lamps in rooms.</summary>
     public const uint LampLayer = 16;
+    /// <summary>The sun that everybody sees, and the one that only shines in the glass of a scope.</summary>
+    public const uint SunLayer = 128;
+    public const uint LensSunLayer = 64;
     private const uint AllLayers = 0xFFFFF;
 
     /// <summary>What pictures on the ground may color: all but the own hands and weapon.</summary>
@@ -98,6 +104,7 @@ public sealed partial class WorldView : Node3D
     private Godot.Environment? m_Environment;
     private readonly DirectionalLight3D m_Sun = new()
     {
+        Layers = SunLayer,
         ShadowEnabled = true,
         ShadowCasterMask = AllLayers & ~LampLayer,
         LightAngularDistance = 0.5f,
@@ -107,6 +114,7 @@ public sealed partial class WorldView : Node3D
     /// <summary>The same sun for what is only close to the camera. It has no shadows, <see cref="UpdateViewLight"/> switches it off in the shade.</summary>
     private readonly DirectionalLight3D m_ViewSun = new()
     {
+        Layers = ViewLayer,
         LightCullMask = ViewLayer,
         SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         LightBakeMode = Light3D.BakeMode.Disabled,
@@ -177,7 +185,7 @@ public sealed partial class WorldView : Node3D
     {
         m_Lens.Release();
         ReleaseRays();
-        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_HandLight, m_Sun, m_Fill, m_ViewSun])
+        foreach (Node node in (Node[])[m_Map, m_Film, m_WaterTint, m_SightGlass, m_HandLight, m_Sun, m_LensSun, m_Fill, m_ViewSun])
         {
             if (node.GetParent() is null)
             {
@@ -201,6 +209,7 @@ public sealed partial class WorldView : Node3D
         m_Swinging.Clear();
         ForgetAlert();
         m_Map.QueueFree();
+        m_IsWhole = false;
         m_Map = new Node3D();
         (m_MapModel, m_NightThings) = (model, null);
         AddChild(m_Map);
@@ -381,6 +390,7 @@ public sealed partial class WorldView : Node3D
         job.Finish(WeightOfModel);
         yield return LoadStep.Next;
         ShowNightThings();
+        m_IsWhole = true;
     }
 
     /// <summary>
@@ -394,6 +404,8 @@ public sealed partial class WorldView : Node3D
     {
         List<List<GeometryInstance3D>> groups = [.. ModAssets.FindAll<MeshInstance3D>(m_Map).Where(mesh => mesh.Visible && mesh.Mesh is not null)
             .GroupBy(mesh => (mesh.MaterialOverride ?? mesh.GetActiveMaterial(0))?.GetInstanceId() ?? 0).Select(group => group.ToList<GeometryInstance3D>())];
+        // The rays leave out what is hidden.
+        m_IsWhole = false;
         groups.ForEach(group => group.ForEach(mesh => mesh.Visible = false));
         bool isSlow = false;
         // Small samples of what only appears later, right in front of the camera
@@ -416,12 +428,20 @@ public sealed partial class WorldView : Node3D
         }
 
         ShowEffectSamples(eye * new Vector3(0, 0, -1));
-        // Until here nothing of it was drawn.
-        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky, known))
+        var later = new Node3D { Visible = false };
+        m_Map.AddChild(later);
+        foreach (LoadStep step in HasLaterThings ? HangLaterThings(later) : [])
         {
             yield return step;
         }
 
+        // Until here nothing of it was drawn.
+        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky, share => known(share * (1 - ShareOfFinish))))
+        {
+            yield return step;
+        }
+
+        later.QueueFree();
         // Some of them were over before they could be seen.
         HideEffectSamples();
         GetViewport().Disable3D = false;
@@ -442,10 +462,25 @@ public sealed partial class WorldView : Node3D
             ShaderWarmUp.Mark("picture " + i);
         }
 
+        // Now that everything can be seen
+        for (int turn = 0; turn < (isSlow ? 1 : SightTurns) && m_Graphics[GraphicsParts.Scopes] > 0; turn++)
+        {
+            PrepareSight(turn);
+            yield return LoadStep.Wait;
+            ShaderWarmUp.Mark("glass of a scope " + turn);
+        }
+
+        PrepareSight(turn: null);
+        foreach (LoadStep step in WarmUp.Finish(share => known(share * ShareOfFinish)))
+        {
+            yield return step;
+        }
+
         samples?.QueueFree();
         damaged.QueueFree();
         glass?.QueueFree();
         HideEffectSamples();
+        m_IsWhole = true;
     }
 
     private void ShowEffectSamples(Vector3 place)
@@ -504,7 +539,9 @@ public sealed partial class WorldView : Node3D
         };
         SetGraphics(graphics);
         AddChild(new WorldEnvironment { Environment = m_Environment, Compositor = new Compositor { CompositorEffects = [m_Rays, m_Rays.Memory, m_Lens] } });
+        AddChild(m_SightGlass);
         AddChild(m_Sun);
+        AddChild(m_LensSun);
         AddChild(m_Fill);
         // The Compatibility renderer would let both suns shine on everything.
         m_HasViewSun = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
@@ -823,7 +860,7 @@ public sealed partial class WorldView : Node3D
         {
             if (!m_Entities.TryGetValue(entity, out (Node3D Node, double Born) shown))
             {
-                m_Entities[entity] = shown = (CreateEntity(entity.Description), m_Time);
+                m_Entities[entity] = shown = (CreateEntity(entity.Description, client.Weapons), m_Time);
                 AddChild(shown.Node);
                 shown.Node.Position = ToGodot(entity.Position);
                 if (CreatureMotion.Find(shown.Node) is CreatureMotion motion)
@@ -1084,14 +1121,19 @@ public sealed partial class WorldView : Node3D
         beam.LookAtFromPosition((from + to) / 2f, to, up);
     }
 
-    private Node3D CreateEntity(EntityMessage description)
+    private Node3D CreateEntity(EntityMessage description, WeaponCatalog weapons)
     {
         Vector3 size = ToGodot(description.Size);
         if (m_Assets!.CreateModel(description.Model) is Node3D model)
         {
             // Scripts give the size for touching, the model has its natural size.
             model.RotationDegrees = ToGodot(description.Rotation);
-            FlagCloth.Dress(model, description.Color);
+            // What was thrown or shot keeps its own colors. The rag of a fire bottle is no flag.
+            if (weapons.All.All(weapon => weapon.Model != description.Model && weapon.Projectile?.Model != description.Model))
+            {
+                FlagCloth.Dress(model, description.Color);
+            }
+
             return model;
         }
 
@@ -1472,6 +1514,7 @@ public sealed partial class WorldView : Node3D
 
     public override void _Process(double delta)
     {
+        ShaderWarmUp.MarkLongPicture(m_SightGlass.IsDrawn ? $"scope {m_SightGlass.PictureSize.X}" : "no scope");
         m_Time += delta;
         Wind.Step((float)delta);
         m_Swinging.Step((float)delta);

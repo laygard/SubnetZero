@@ -27,10 +27,11 @@ public sealed partial class ModAssets
     /// <summary>All models that are not there yet.</summary>
     /// <param name="prepare">As in <see cref="CreateModel"/>, but it runs in the background.</param>
     /// <param name="keepsShapes">For things that break into parts later, see <see cref="SourcesOf"/>.</param>
-    public IEnumerable<LoadWork> ModelWork(IEnumerable<string?> references, Action<Node3D>? prepare = null, bool keepsShapes = false) =>
+    /// <param name="standsAround">Whether it belongs to the map, so that rays have to know its shape. Weapons and players do without.</param>
+    public IEnumerable<LoadWork> ModelWork(IEnumerable<string?> references, Action<Node3D>? prepare = null, bool keepsShapes = false, bool standsAround = true) =>
         references.OfType<string>().Where(reference => reference.Length > 0 && !m_Models.ContainsKey(reference)).Distinct().Select(reference => new LoadWork(WeightOf(reference), () =>
         {
-            ReadModelResult? read = ReadModel(reference, detailed: false, keepsShapes: keepsShapes);
+            ReadModelResult? read = ReadModel(reference, detailed: false, keepsShapes: keepsShapes, standsAround: standsAround);
             Node3D? model = read?.Root;
             if (model is not null)
             {

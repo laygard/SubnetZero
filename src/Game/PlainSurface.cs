@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Godot;
 
 namespace SubnetZero.Game;
@@ -11,12 +13,107 @@ namespace SubnetZero.Game;
 /// </summary>
 public static class PlainSurface
 {
-    private static readonly HashSet<ulong> m_Known = [];
+    /// <summary>The program of every material so far, null if it keeps the one of the engine.</summary>
+    private static readonly Dictionary<ulong, string?> m_Known = [];
+    private static readonly HashSet<ulong> m_Checked = [];
+    private static Task? m_Preparation;
 
-    /// <summary>Does nothing if it is not one of the materials that the models have.</summary>
+    /// <summary>From now on every material that is read or copied gets its program at once, see <see cref="Follow"/>.</summary>
+    public static bool IsWanted { get; set; }
+
+    /// <summary>
+    /// Has the programs for the kinds of materials that the models have translated in the background. Otherwise the main thread waits for
+    /// each of them in the middle of a match, as soon as the first thing with such a material appears.
+    /// </summary>
+    /// <returns>Ends as soon as the engine has heard of all of them. It translates them on its own threads.</returns>
+    public static Task Prepare() => m_Preparation ??= Task.Run(() =>
+    {
+        foreach (StandardMaterial3D sample in ShaderPrograms.KindSamples())
+        {
+            Prepare(sample);
+            // What the game builds itself has colors at its corners as people choose them.
+            if (sample.VertexColorUseAsAlbedo)
+            {
+                sample.VertexColorIsSrgb = true;
+                Prepare(sample);
+            }
+        }
+    });
+
+    /// <summary>True if <see cref="Prepare()"/> was never called, so a loading screen should do that and wait for it.</summary>
+    public static bool IsNew => m_Preparation is null;
+
+    private static void Prepare(StandardMaterial3D sample)
+    {
+        if (CodeFor(sample) is string code)
+        {
+            ShaderPrograms.GetLate(code).GetRid();
+        }
+    }
+
+    /// <summary>
+    /// For everybody who reads or copies a material. Call it after the last switch was set: the engine takes its own program again when
+    /// one changes. Without this the first picture with the material has to wait for two programs, its usual one and this one.
+    /// </summary>
+    public static void Follow(BaseMaterial3D material)
+    {
+        if (IsWanted)
+        {
+            Adopt(material);
+        }
+    }
+
+    /// <summary>Does nothing if it is not one of the materials that the models have. Any thread may call it.</summary>
     public static void Adopt(BaseMaterial3D material)
     {
-        if (m_Known.Add(material.GetInstanceId()) && CodeFor(material) is string code)
+        lock (m_Known)
+        {
+            if (m_Known.ContainsKey(material.GetInstanceId()))
+            {
+                return;
+            }
+        }
+
+        Give(material, CodeFor(material));
+    }
+
+    /// <summary>A little later, once for each material: if somebody has still changed a switch, the engine has taken its own program again.</summary>
+    public static void Check(BaseMaterial3D material)
+    {
+        if (!m_Checked.Add(material.GetInstanceId()))
+        {
+            return;
+        }
+
+        string? code = CodeFor(material), before;
+        lock (m_Known)
+        {
+            before = m_Known.GetValueOrDefault(material.GetInstanceId());
+        }
+
+        if (code != before)
+        {
+            Give(material, code);
+        }
+    }
+
+    /// <summary>For automatic tests: whether it has a program of our own.</summary>
+    public static bool Has(BaseMaterial3D material)
+    {
+        lock (m_Known)
+        {
+            return m_Known.GetValueOrDefault(material.GetInstanceId()) is not null;
+        }
+    }
+
+    private static void Give(BaseMaterial3D material, string? code)
+    {
+        lock (m_Known)
+        {
+            m_Known[material.GetInstanceId()] = code;
+        }
+
+        if (code is not null)
         {
             RenderingServer.MaterialSetShader(material.GetRid(), ShaderPrograms.GetLate(code).GetRid());
         }

@@ -52,6 +52,9 @@ public static class ShaderPrograms
         "metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1",
         "metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1",
         "metallic_texture_channel=2 roughness_texture_channel=1",
+        // The weapon and the arms in the own view, see CloseUp.
+        "cull_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1 texture_filter=5",
+        "metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1 texture_filter=5",
         "transparency=2 cull_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1",
         "transparency=2 cull_mode=2 normal_enabled=1",
         "transparency=2 cull_mode=2 vertex_color_use_as_albedo=1 texture_repeat=0",
@@ -171,6 +174,9 @@ public static class ShaderPrograms
         }
     }
 
+    /// <summary>A new material of each kind, for whoever writes an own program for it.</summary>
+    public static IEnumerable<StandardMaterial3D> KindSamples() => m_KnownKinds.Select(SampleOf);
+
     private static StandardMaterial3D SampleOf(string kind)
     {
         var sample = new StandardMaterial3D();
@@ -242,7 +248,8 @@ public static class ShaderPrograms
         }
     }
 
-    private static string KindOf(StandardMaterial3D material)
+    /// <summary>The switches that differ from a new material.</summary>
+    public static string KindOf(StandardMaterial3D material)
     {
         using var plain = new StandardMaterial3D();
         var changes = new List<string>();

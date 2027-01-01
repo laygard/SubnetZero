@@ -185,11 +185,15 @@ public static class ShardCutter
             Vector3 middle = WeightOf(part), size = bounds.Size;
             var shape = new ArrayMesh();
             List<int> surfaces = [];
+            List<Godot.Collections.Array> made = [];
             foreach ((int surface, Builder builder) in part)
             {
-                shape.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ToArrays(builder, middle));
+                made.Add(ToArrays(builder, middle));
+                shape.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, made[^1]);
                 surfaces.Add(surface);
             }
+
+            RayScene.Keep(shape, index => made[index]);
 
             float share = Mathf.Max(size.X, 0.01f) * Mathf.Max(size.Y, 0.01f) * Mathf.Max(size.Z, 0.01f);
             whole += share;
@@ -535,6 +539,20 @@ public static class ShardCutter
                 pictures.Length > index ? pictures[index] : Vector2.Zero,
                 paints.Length > index ? paints[index] : Colors.White);
         }
+    }
+
+    /// <summary>The smallest possible part, to get the graphics card ready. All of them send the same about their corners.</summary>
+    public static ArrayMesh CreateSample()
+    {
+        var builder = new Builder();
+        foreach (Vector3 place in new[] { Vector3.Zero, Vector3.Right, Vector3.Up })
+        {
+            builder.Add(new Corner(place * 0.001f, Vector3.Back, Vector3.Right, 1, Vector2.Zero, Colors.White));
+        }
+
+        var shape = new ArrayMesh();
+        shape.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, ToArrays(builder, Vector3.Zero));
+        return shape;
     }
 
     private static Godot.Collections.Array ToArrays(Builder builder, Vector3 middle)

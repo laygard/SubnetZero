@@ -2,27 +2,31 @@
 
 **Deutsch**
 
-- **Neues Licht auf acht Maps**: tief stehende Sonne, Efeu und Laub auch auf Fischerdorf, Karawanserei, Wadi, Güterhof, Freibad, Arena, Kraftwerk und Skigebiet
-- **Raytracing auch nachts und in Räumen**: Wände und Böden werfen auch das Licht von Lampen zurück, im U-Boot auch das rote Licht beim Alarm. Raytracing ist weiter am Anfang aus
-- **Tiefe in Wänden und Böden**: Fugen von Steinplatten und Sandstein und die Risse im Fels sind wirklich vertieft
-- **Spiegelungen in Räumen**: Auf Pegelturm und U-Boot spiegeln glatte Flächen den Raum statt des Himmels. Am Anfang aus, der Schalter heißt „Räume spiegeln“ und steht unter „Optionen“ und „Grafik“
-- **Figuren und Hände**: Der Hals ist nicht mehr zu lang, die Ärmel sind schmaler, und bei den Scharfschützengewehren greift die Hand richtig an den Riegel. Beim Nachladen bleibt kein Rest des Magazins mehr in der Luft hängen
-- **Patronen in den Magazinen**: Man sieht, ob noch etwas drin ist
-- **Krüge, Töpfe und Körbe** sind rund, und die Map-Auswahl hat hellere Bilder
-- **Behoben**: Mit Raytracing stockt das Bild nicht mehr, wenn eine Wand bricht. Auf Wadi und Borgo ragen keine spitzen Flächen mehr aus abgedeckten Kisten, und in Räumen wächst kein Gras mehr
+- **Waffen mit viel mehr Details**: Schrauben, Riffelung, Beschriftung und Kratzer sind aus der Nähe scharf
+- **Raytracing kennt im Match die ganze Map**: In 0.21.0 fehlten den Strahlen die meisten Wände und Böden, das Licht war dadurch schwächer und ging durch Wände. Mit Raytracing wartet das Bild am Anfang eines Matches auch nicht mehr auf die Grafikkarte
+- **Wasser spiegelt mit Raytracing** wirklich, was darum herum steht
+- **Echte Zielfernrohre**: Beim Zielen ist nur das Bild in der Linse vergrößert, Waffe und Umgebung bleiben zu sehen. Das kostet beim Zielen Bildrate. Schneller ist unter „Optionen“ und „Grafik“ die Einstellung „Zielfernrohr: ganzer Bildschirm“
+- **Der Rotpunkt liegt auf dem Ziel** statt auf dem Glas
+- **Waffen liegen näher an den Augen**, und der linke Arm ist gerade
+- **Lackiertes Metall ist glatt** und sieht nicht mehr aus wie Leder
+- **Behoben**: In Räumen wächst kein Gras mehr, und unter Dachkanten gibt es keine geraden Streifen aus Moos. Beim Wechsel der Map hält Raytracing an, bis die neue Map fertig geladen ist, damit die Grafikkarte nicht hängen bleibt
+
+**Wer noch 0.21.0 spielt, lässt Raytracing dort besser aus.** Es sieht nicht richtig aus, und beim Wechsel der Map kann das Spiel damit abstürzen.
 
 **English**
 
-- **New light on eight maps**: a low sun, ivy and fallen leaves in the fishing village, caravanserai, wadi, freight yard, lido, arena, power plant and ski resort as well
-- **Ray tracing at night and in rooms as well**: walls and grounds also throw back the light of lamps, in the submarine the red light of the alarm too. Ray tracing is still off at first
-- **Depth in walls and grounds**: the joints of slabs and sandstone and the cracks in rock are really sunk in
-- **Rooms in reflections**: in the water tower and the submarine smooth surfaces mirror the room instead of the sky. Off at first, the switch is called "Rooms in reflections" and can be found under "Options" and "Graphics"
-- **Figures and hands**: necks are no longer too long, sleeves are slimmer, and the hand grips the bolt of the sniper rifles properly. No piece of the magazine stays in the air while reloading
-- **Cartridges in the magazines**: you can see whether something is left
-- **Jugs, pots and baskets** are round, and the choice of maps has brighter pictures
-- **Fixed**: with ray tracing the picture no longer stops for a moment when a wall breaks. On Wadi and Borgo no more spikes stick out of covered crates, and no more grass grows in rooms
+- **Weapons with far more details**: screws, grooves, letters and scratches are sharp from close up
+- **Ray tracing knows the whole map in a match**: in 0.21.0 the rays missed most walls and floors, so the light was weaker and went through walls. With ray tracing the picture also no longer waits for the graphics card at the start of a match
+- **Water mirrors with ray tracing** what really stands around it
+- **Real scopes**: only the picture in the lens is magnified while aiming, the weapon and everything around it stay visible. This costs frame rate while aiming. "Scope: whole screen" under "Options" and "Graphics" is faster
+- **The red dot lies on the target** instead of on the glass
+- **Weapons are held closer to the eyes**, and the left arm is straight
+- **Painted metal is smooth** and no longer looks like leather
+- **Fixed**: no more grass grows in rooms, and there are no straight strips of moss below the edges of roofs. Ray tracing stops while the next map is loaded, so that the graphics card does not get stuck
 
-Das erste Laden nach dem Update dauert länger, etwa eine Minute. / The first loading after the update takes longer, about a minute.
+**If you still play 0.21.0, better leave ray tracing off there.** It does not look right, and the game can crash with it when the map changes.
+
+Das allererste Laden nach dem Update dauert gut anderthalb Minuten. Danach geht es wie gewohnt. / The very first loading after the update takes a good one and a half minutes. After that it is as usual.
 
 ## Download
 

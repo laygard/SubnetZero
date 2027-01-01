@@ -178,6 +178,23 @@ internal static class FeelTests
     }
 
     [Test]
+    public static void EveryScopeHasAGlassAndEveryRedDotToo()
+    {
+        foreach (Weapon weapon in m_Weapons.All.Where(weapon => weapon.HasZoom))
+        {
+            Check.That(weapon.HasLens && !weapon.CanAim, $"{weapon.Id}: the scope has no glass, so it would still fill the screen");
+        }
+
+        foreach (Weapon weapon in m_Weapons.All.Where(weapon => weapon.Aim is { Lens: not null } && !weapon.HasZoom))
+        {
+            Check.That(!weapon.HasLens && weapon.CanAim && weapon.Aim!.Dot, $"{weapon.Id}: a glass that shows neither a larger picture nor a dot");
+        }
+
+        Weapon scoped = m_Weapons.All.First(weapon => weapon.HasLens);
+        Check.That(!(scoped with { Aim = null }).HasLens, "without a glass a scope fills the screen, as in older mods");
+    }
+
+    [Test]
     public static void ClientAndServerAgreeAboutRecoilModesAndAiming()
     {
         using var match = new TestMatch(TestMatch.Defaults);

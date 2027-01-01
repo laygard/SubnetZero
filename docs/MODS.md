@@ -70,7 +70,7 @@ Alle Werte stehen in den Dateien unter [`mods/base/weapons`](../mods/base/weapon
 
 **Bild im Kaufmenü:** ein weißer Umriss als `.png` mit demselben Namen neben dem Modell, Lauf nach rechts, mit durchsichtigen Lücken zwischen den Teilen. Ohne Bild fotografiert das Spiel das Modell selbst, das dauert beim ersten Öffnen einen Moment. `tools/assets/weapon_icons.py` erzeugt die Bilder und muss nach jeder Änderung am Modell noch einmal laufen.
 
-**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein. Dasselbe gilt für die Arme einer Figur (`arme_close_albedo.jpg` und so weiter neben `arme.glb`).
+**Scharfe Bilder für die eigene Hand:** Neben `waffe.glb` dürfen `waffe_close_albedo.jpg`, `waffe_close_normal.jpg` und `waffe_close_orm.jpg` liegen, mit derselben Aufteilung wie die Bilder im Modell, aber größer: bis 4096 × 4096, Breite und Höhe durch 4 teilbar. Bilder über 2048 × 2048 packt das Spiel beim Laden selbst für die Grafikkarte, sie belegen dann je rund 22 MB; kann die Karte das nicht, werden sie auf 2048 verkleinert. Das Spiel lädt sie ab mittlerer Grafik im Hintergrund nach, und nur für die Waffe, die man gerade selbst hält. Alle drei müssen vorhanden sein. Dasselbe gilt für die Arme einer Figur (`arme_close_albedo.jpg` und so weiter neben `arme.glb`).
 
 **Modell** (`"model"`, `.glb`): Ursprung am Griff, Lauf entlang -Z, Y nach oben, Einheit Meter. Zwei leere Objekte dienen als Ankerpunkte:
 
@@ -127,7 +127,9 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 "aim": { "fov": 48, "spreadFactor": 0.4, "speedFactor": 0.7, "seconds": 0.2, "sight": [0, 0.11, -0.01], "eye": 0.2, "dot": true }
 ```
 
-`fov` ist das Blickfeld (normal 62), `spreadFactor` der verbleibende Anteil der Streuung, `speedFactor` das Tempo beim Gehen. `sight` ist derselbe Punkt wie das leere Objekt im Modell und hat Vorrang, `eye` der Abstand des Auges dazu in Metern, `dot` ein Leuchtpunkt in der Optik. `"enabled": false` schaltet das Zielen ab.
+`fov` ist das Blickfeld (normal 62), `spreadFactor` der verbleibende Anteil der Streuung, `speedFactor` das Tempo beim Gehen. `sight` ist derselbe Punkt wie das leere Objekt im Modell und hat Vorrang, `eye` der Abstand des Auges dazu in Metern, `rise` hebt das Auge um so viele Meter über diesen Punkt und kippt die Mündung passend hoch (für Waffen, die nur vorn ein Korn haben), `dot` ein Leuchtpunkt in der Optik. `lens` ist der Radius des Glases in Metern: Der Leuchtpunkt liegt dann weit weg auf dem Ziel und nur innerhalb des Glases. `"enabled": false` schaltet das Zielen ab.
+
+**Zielfernrohr mit echter Linse:** Eine Waffe mit `zoomFov` zeigt das vergrößerte Bild nur im Glas, wenn sie `"aim": { "lens": 0.0142 }` hat. `sight` ist dabei die Mitte des hinteren Glases und `lens` sein Radius in Metern, `eye` der Abstand des Auges. Ohne `lens` füllt das Zielfernrohr wie früher den ganzen Bildschirm.
 
 **Feuermodus:** `"fireModes": ["automatic", "burst", "single"]` legt fest, was `V` durchschaltet. Der erste gilt am Anfang. `burst` braucht `"burst"` ab 2. Ohne Liste bekommen automatische Pistolen, Maschinenpistolen, Gewehre und Schrotflinten auch Einzelfeuer.
 
@@ -613,7 +615,7 @@ Ausgewählt werden Figuren und Skins im Spiel über **Esc → Aussehen**.
 
 ## Bilder und Speicher
 
-Das Spiel kann Bilder nicht selbst für die Grafikkarte komprimieren, das kann nur der Godot-Editor. PNG und JPG belegen deshalb unkomprimiert Grafikspeicher: 1024 × 1024 etwa 5 MB, 2048 × 2048 etwa 21 MB.
+Bis auf die großen Bilder der eigenen Waffe (`…_close_…`) packt das Spiel Bilder nicht für die Grafikkarte. PNG und JPG belegen deshalb unkomprimiert Grafikspeicher: 1024 × 1024 etwa 5 MB, 2048 × 2048 etwa 21 MB.
 
 - Bis 1024 × 1024 sind PNG und JPG in Ordnung.
 - Für größere Bilder nimm **KTX2 mit Basis Universal** (zum Beispiel mit `toktx --t2 --encode uastc --genmipmap`). Das belegt nur ein Viertel davon.

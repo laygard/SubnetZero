@@ -104,6 +104,7 @@ public static class ArmSleeve
             copy.Uv1Offset = picture;
             copy.NormalEnabled = false;
             copy.VertexColorUseAsAlbedo = false;
+            PlainSurface.Follow(copy);
             material = copy;
         }
 

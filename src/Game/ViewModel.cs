@@ -32,6 +32,20 @@ public sealed partial class ViewModel : Node3D
     private static readonly Vector3 m_Hip = new(0.17f, -0.2f, -0.5f);
     private static readonly Vector3 m_HipTurn = new(0, 0.03f, 0);
 
+    /// <summary>Long weapons are held close to the eyes and near the middle, so that the arm at the front comes from below and only a short piece of it is seen.</summary>
+    private static readonly Vector3 m_Close = new(0.105f, -0.175f, 0);
+    private static readonly Vector3 m_CloseTurn = new(0.02f, 0.05f, -0.03f);
+
+    /// <summary>How far away the wrist at the front is then, and how near the sights come at most. A scope would fill the picture otherwise.</summary>
+    private const float CloseWrist = 0.48f;
+    private const float CloseSight = 0.21f;
+
+    // Weapons far in front of the eye would otherwise be blurred almost as a whole while aiming.
+    private const float FarthestBlur = 0.34f;
+
+    /// <summary>Hands that hold a weapon at a handle on top of it cannot come from below.</summary>
+    private const float HighestSupport = 0.06f;
+
     private readonly MuzzleFlash m_Flash = new(isOwn: true);
     private readonly Node3D m_Weapon = new();
     private WeaponModel? m_Model;
@@ -44,6 +58,8 @@ public sealed partial class ViewModel : Node3D
     private Node3D? m_Arms;
     private bool m_InFist;
     private Vector3 m_Held = m_Hip;
+    private Vector3? m_HeldClose;
+    private float m_Closeness;
     private ArmPose? m_OtherArm;
     private Vector3 m_ArmsPlace, m_ArmsTurn;
     private ArmPose m_Arm;
@@ -112,7 +128,7 @@ public sealed partial class ViewModel : Node3D
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
         m_ArmsCloseUp = sharp && arms is not null ? assets.CloseUpOf(armsModel) : null;
         m_Arms = arms;
-        if (weapon.CanAim && weapon.Aim?.Dot == true)
+        if (weapon.CanAim && weapon.Aim is { Dot: true, Lens: null })
         {
             m_Dot = new MeshInstance3D
             {
@@ -140,6 +156,10 @@ public sealed partial class ViewModel : Node3D
         // The stock of a long weapon lies at the shoulder, so the hand in front is never further away than an arm is long.
         m_Held = m_Hip + new Vector3(0, 0, m_Bent is null || hands?.Support is not HandPose support ? 0 : Mathf.Min(FurthestBack, OwnArms.TooFar(m_Hip + support.Place.Origin)));
 
+        bool close = weapon.Slot == 1 && m_Bent is { IsStiff: false } && hands?.Support is { Place.Origin.Y: < HighestSupport };
+        m_HeldClose = close ? m_Close with { Z = Mathf.Min(-CloseWrist - hands!.Support!.Place.Origin.Z, -CloseSight - m_Model.Sight.Z) } : null;
+        m_Closeness = close ? 1 : 0;
+
         ShowCloseUp();
 
         m_PlayAge = NoTrick;
@@ -148,6 +168,9 @@ public sealed partial class ViewModel : Node3D
         (m_BlowAge, m_ThrowAge) = (10, 10);
         HandsAreQuiet = false;
     }
+
+    /// <summary>The large pictures of the weapon and the arms are on, or there are none.</summary>
+    public bool IsSharp => m_CloseUp is null && m_ArmsCloseUp is null;
 
     private void ShowCloseUp()
     {
@@ -218,8 +241,8 @@ public sealed partial class ViewModel : Node3D
     public void Update(in ViewFrame frame, float delta)
     {
         PlayerState state = frame.State;
-        // Looking through a scope hides the weapon. Until then it moves to the eye.
-        Visible = !frame.Hidden && !state.Zoomed && frame.Weapon.Shield is null;
+        // A scope that fills the screen hides the weapon. Until then it moves to the eye.
+        Visible = !frame.Hidden && (!state.Zoomed || ShowsGlass) && frame.Weapon.Shield is null;
         if (m_Model is null || m_Shown != frame.Weapon || delta <= 0)
         {
             return;
@@ -232,9 +255,15 @@ public sealed partial class ViewModel : Node3D
         m_Raise = Mathf.Max(0, m_Raise - (delta / RaiseSeconds));
         float loose = 1 - (m_Aim * 0.85f);
 
+        // Reloads and tricks need room for both hands in the picture, and so does the hand at a bolt.
+        float room = state.ReloadTicks > 0 || IsPlaying ? 1 : frame.Weapon.Cycle == WeaponCycle.Bolt ? m_Model.Reach * 0.8f : 0;
+        m_Closeness = Mathf.Lerp(m_Closeness, m_HeldClose is null ? 0 : 1 - room, Approach(9, delta));
+
         bool fist = m_InFist;
-        Vector3 position = fist ? Vector3.Zero : m_Held.Lerp(AimPosition(frame.Weapon), m_Aim);
-        Vector3 turn = fist ? Vector3.Zero : m_HipTurn * (1 - m_Aim);
+        Vector3 hip = m_Held.Lerp(m_HeldClose ?? m_Held, m_Closeness);
+        (Vector3 aimed, float up) = AimPlace(frame.Weapon);
+        Vector3 position = fist ? Vector3.Zero : hip.Lerp(aimed, m_Aim);
+        Vector3 turn = fist ? Vector3.Zero : m_HipTurn.Lerp(m_CloseTurn, m_Closeness).Lerp(new Vector3(up, 0, 0), m_Aim);
         Walk(state, delta, loose, ref position, ref turn);
         Sway(frame.Look, delta, loose, ref position, ref turn);
         Kick(delta, ref position, ref turn);
@@ -282,20 +311,40 @@ public sealed partial class ViewModel : Node3D
 
     private static float Approach(float speed, float delta) => 1f - Mathf.Exp(-speed * delta);
 
-    /// <summary>The point of the sights lies exactly on the axis of the camera.</summary>
-    private Vector3 AimPosition(Weapon weapon)
+    /// <summary>The point of the sights lies exactly on the axis of the camera, or with <see cref="AimInfo.Rise"/> the front one alone.</summary>
+    private (Vector3 Position, float Up) AimPlace(Weapon weapon)
     {
         Vector3 sight = m_Model!.Sight;
-        return new Vector3(-sight.X, -sight.Y, -EyeDistance(weapon) - sight.Z);
+        float rise = weapon.Aim?.Rise ?? 0;
+        if (rise <= 0)
+        {
+            return (new Vector3(-sight.X, -sight.Y, -EyeDistance(weapon) - sight.Z), 0);
+        }
+
+        // The front sight stands at the muzzle, as high as the point at the back.
+        var front = new Vector3(sight.X, sight.Y, m_Model.Muzzle.Z);
+        float distance = EyeDistance(weapon) + sight.Z - front.Z;
+        float up = Mathf.Atan(rise / distance);
+        return (new Vector3(0, 0, -distance) - (new Basis(Vector3.Right, up) * front), up);
     }
 
     private static float EyeDistance(Weapon weapon) => weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
 
     /// <summary>0 to 1, how far the sights are at the eye. Without a weapon in the picture nothing is.</summary>
-    public float Aimed => Visible && m_Shown is { CanAim: true } ? m_Aim : 0;
+    public float Aimed => Visible && (m_Shown is { CanAim: true } || ShowsGlass) ? m_Aim : 0;
 
-    /// <summary>From the eye to the sights while aiming, in meters.</summary>
-    public float SightDistance => m_Shown is Weapon weapon ? EyeDistance(weapon) : 0;
+    /// <summary>Whether scopes show their picture only in their glass, see <see cref="GraphicsParts.Scopes"/>.</summary>
+    public bool HasRealScopes { get; set; } = true;
+
+    /// <summary>The weapon stays in the picture while somebody looks through its scope.</summary>
+    public bool ShowsGlass => HasRealScopes && m_Shown is { HasLens: true };
+
+    /// <summary>The glass of the sight, or null if it has none or shows nothing right now.</summary>
+    public SightView? Glass => m_Model is not null && Visible && m_Shown is { Aim.Lens: float radius } weapon && (ShowsGlass || (weapon.CanAim && weapon.Aim.Dot))
+        ? new SightView(m_Model.GlobalTransform * m_Model.BodyPlace * new Transform3D(Basis.Identity, m_Model.Sight), radius, EyeDistance(weapon), weapon.ZoomFov, m_Aim) : null;
+
+    /// <summary>From the eye to the sights while aiming, in meters. What is closer gets blurry, so far away sights do not count in full.</summary>
+    public float SightDistance => m_Shown is Weapon weapon ? Mathf.Min(EyeDistance(weapon), FarthestBlur) : 0;
 
     // ---------- Moving with the body ----------
 
@@ -334,7 +383,7 @@ public sealed partial class ViewModel : Node3D
         m_KickShown = Mathf.Lerp(m_KickShown, m_Kick, Approach(60, delta));
         m_Bump = Mathf.Lerp(m_Bump, 0, Approach(14, delta));
         float strength = m_KickShown * (1 - (m_Aim * 0.6f));
-        position += new Vector3(m_KickSide * 0.003f, 0.005f, 0.055f) * strength;
+        position += new Vector3(m_KickSide * 0.003f, 0.005f, 0.055f * (1 - (m_Closeness * (1 - m_Aim) * 0.4f))) * strength;
         turn += new Vector3(0.06f, m_KickSide * 0.014f, m_KickSide * 0.03f) * strength;
         position.Y += m_Bump * 0.014f;
         turn.X += m_Bump * 0.03f;
@@ -525,6 +574,7 @@ public sealed partial class ViewModel : Node3D
             left = HandPose.Between(left, new HandPose(new Transform3D(left.Place.Basis, eyes * new Vector3(-0.2f, -0.55f, -0.3f)), left.Fingers), Mathf.SmoothStep(0, 1, m_FreeHand)).Opened(m_FreeHand * 0.6f);
         }
 
+        m_Bent.Closeness = m_Closeness;
         m_Bent.Show(m_Moves.Right, left, Eyes, m_Forearm);
         m_FreeHand = 0;
     }

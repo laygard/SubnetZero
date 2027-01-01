@@ -36,11 +36,17 @@ public sealed class ArmMesh
     /// <summary>What is left of the height of a fold in a sleeve that got thinner. The light still shows all of it.</summary>
     private const float Folds = 0.55f;
 
-    /// <summary>The turned in end of a sleeve disappears below the glove.</summary>
-    private const float Hem = 0.85f;
-
     /// <summary>A glove ends this far inside of the sleeve, so that it never comes through the cloth.</summary>
     private const float Inside = 0.03f;
+
+    /// <summary>Bare arms have no triangles that are turned to the inside, or only a few by mistake.</summary>
+    private const int LeastHem = 40;
+
+    /// <summary>What is left of the thickness of a bare arm below the end of a glove.</summary>
+    private const float Tucked = 0.88f;
+
+    /// <summary>The end of a sleeve is rolled in. Along the arm and to the inside in meters, and how much this part looks to the outside and to the hand.</summary>
+    private static readonly (float Along, float In, float Out, float Ahead)[] m_Roll = [(0, 0, 1, 0), (-0.0014f, 0.0006f, 0.7f, 0.7f), (-0.002f, 0.002f, 0, 1), (-0.0012f, 0.0034f, -0.7f, 0.7f), (0.008f, 0.0065f, -1, 0)];
 
     /// <summary>The same for every copy of a model. Forgotten together with the model.</summary>
     private static readonly ConditionalWeakTable<Mesh, ArmMesh> m_Known = [];
@@ -116,8 +122,24 @@ public sealed class ArmMesh
             return null;
         }
 
-        surfaces[sleeve] = Slimmed(surfaces[sleeve]);
-        List<Point> cloth = surfaces[sleeve];
+        // A wide sleeve gets a new end. The one of the model is ragged and turned in so closely that it comes through the cloth.
+        List<Point> outer = WithoutHem(surfaces[sleeve]), slim, roll = [];
+        if (surfaces[sleeve].Count - outer.Count > LeastHem * Corners)
+        {
+            slim = Slimmed(outer);
+            float front = FrontOf(slim) + 0.002f;
+            slim = Clip(slim, front, below: false);
+            roll = Rolled(slim, front);
+        }
+        else
+        {
+            slim = Slimmed(surfaces[sleeve]);
+            int glove = Enumerable.Range(0, surfaces.Length).FirstOrDefault(i => surfaces[i].Count > 0 && mesh.SurfaceGetMaterial(i)?.ResourceName == "glove", -1);
+            slim = glove < 0 ? slim : TuckedIn(slim, surfaces[glove].Max(Along));
+        }
+
+        surfaces[sleeve] = slim;
+        List<Point> cloth = slim;
         float cut = EdgeOf(cloth) - Safe, start = cloth.Min(Along) + Cuff;
         if (cut - start < LeastSleeve || cut < m_Elbow * 0.6f)
         {
@@ -154,7 +176,7 @@ public sealed class ArmMesh
                     points.AddRange(Continue(piece, rings, start, cut, number, pieces, stretch));
                 }
 
-                points = [.. points.Select(point => Weighted(point, bone))];
+                points = [.. points.Select(point => Weighted(point, bone)), .. roll];
             }
 
             if (points.Count == 0)
@@ -183,7 +205,6 @@ public sealed class ArmMesh
             float along = low + (i * RingStep);
             Vector2[] ring = [.. cloth.Where(point => Mathf.Abs(Along(point) - along) < RingMeters).Select(point => Flat(point.Place))];
             Vector2 middle = Middle(ring);
-            // The hem is turned to the inside, only the outer cloth counts.
             float radius = ring.GroupBy(point => Mathf.FloorToInt((point - middle).Angle() / Mathf.Tau * Sectors)).Select(sector => sector.Max(point => (point - middle).Length())).DefaultIfEmpty(0).Average();
             int next = Math.Clamp(Array.FindIndex(m_Slim, entry => entry.Along > along), 1, m_Slim.Length - 1);
             float most = Mathf.Lerp(m_Slim[next - 1].Radius, m_Slim[next].Radius, Mathf.Clamp((along - m_Slim[next - 1].Along) / (m_Slim[next].Along - m_Slim[next - 1].Along), 0, 1));
@@ -197,12 +218,73 @@ public sealed class ArmMesh
             int i = Math.Min((int)place, count - 1), k = Math.Min(i + 1, count - 1);
             Vector2 middle = rings[i].Middle.Lerp(rings[k].Middle, place - i), flat = Flat(point.Place);
             float share = Mathf.Lerp(rings[i].Share, rings[k].Share, place - i), radius = Mathf.Lerp(rings[i].Radius, rings[k].Radius, place - i), far = (flat - middle).Length();
-            bool hem = far < radius * 0.8f && Along(point) < low + Inside;
-            far = hem ? far * Hem : Mathf.Lerp(far, radius + ((far - radius) * Folds), Mathf.Clamp((1 - share) * 10, 0, 1));
-            // The cloth gets as close to the bone as the ring gets thinner, and lies all around the glove at its end.
-            Vector2 moved = (middle * share * Mathf.SmoothStep(low, low + (Inside * 4), Along(point))) + ((flat - middle).Normalized() * share * far);
+            far = Mathf.Lerp(far, radius + ((far - radius) * Folds), Mathf.Clamp((1 - share) * 10, 0, 1));
+            // The cloth lies all around the bone, so that the sleeve is as straight as the arm.
+            Vector2 moved = (flat - middle).Normalized() * share * far;
             return point with { Place = point.Place + (m_Side * (moved.X - flat.X)) + (m_Up * (moved.Y - flat.Y)) };
         })];
+    }
+
+    /// <summary>Leaves out the cloth at the wrist that is turned to the inside.</summary>
+    private List<Point> WithoutHem(List<Point> cloth)
+    {
+        float end = cloth.Min(Along) + Inside;
+        Vector2 middle = Middle(cloth.Where(point => Along(point) < end).Select(point => Flat(point.Place)));
+        List<Point> result = [];
+        for (int i = 0; i < cloth.Count; i += Corners)
+        {
+            Point[] corners = [cloth[i], cloth[i + 1], cloth[i + 2]];
+            float outside = corners.Sum(point => (Flat(point.Place) - middle).Normalized().Dot(new Vector2(point.Normal.Dot(m_Side), point.Normal.Dot(m_Up))));
+            if (outside > 0 || corners.Average(Along) > end)
+            {
+                result.AddRange(corners);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>A bare arm goes into the glove that ends there, instead of coming through it.</summary>
+    private List<Point> TuckedIn(List<Point> skin, float end)
+    {
+        Vector2 middle = Middle(skin.Where(point => Mathf.Abs(Along(point) - end) < RingMeters).Select(point => Flat(point.Place)));
+        return [.. skin.Select(point =>
+        {
+            Vector2 flat = Flat(point.Place), moved = (flat - middle) * (Mathf.Lerp(Tucked, 1, Mathf.SmoothStep(end - 0.002f, end + 0.02f, Along(point))) - 1);
+            return point with { Place = point.Place + (m_Side * moved.X) + (m_Up * moved.Y) };
+        })];
+    }
+
+    /// <summary>The smooth end of a sleeve that is cut off straight at the wrist.</summary>
+    private List<Point> Rolled(List<Point> cloth, float plane)
+    {
+        bool AtEnd(Point point) => Mathf.Abs(Along(point) - plane) < 0.00002f;
+        Vector2 middle = Middle(cloth.Where(AtEnd).Select(point => Flat(point.Place)));
+        Point At(Point point, int step)
+        {
+            (float along, float inside, float outside, float ahead) = m_Roll[step];
+            Vector2 way = (Flat(point.Place) - middle).Normalized();
+            Vector3 radial = (m_Side * way.X) + (m_Up * way.Y);
+            return point with { Place = point.Place + (m_Way * along) - (radial * inside), Normal = step == 0 ? point.Normal : ((radial * outside) - (m_Way * ahead)).Normalized() };
+        }
+
+        List<Point> result = [];
+        for (int i = 0; i < cloth.Count; i++)
+        {
+            Point a = cloth[i], b = cloth[i - (i % Corners) + ((i + 1) % Corners)];
+            if (!AtEnd(a) || !AtEnd(b) || a.Place.IsEqualApprox(b.Place))
+            {
+                continue;
+            }
+
+            for (int step = 1; step < m_Roll.Length; step++)
+            {
+                Point c = At(a, step - 1), d = At(b, step - 1), e = At(a, step), f = At(b, step);
+                result.AddRange([d, c, e, d, e, f]);
+            }
+        }
+
+        return result;
     }
 
     private float Along(Point point) => (point.Place - m_Wrist).Dot(m_Way);
@@ -271,14 +353,24 @@ public sealed class ArmMesh
     }
 
     /// <summary>Up to where the sleeve is closed all around.</summary>
-    private float EdgeOf(List<Point> points)
+    private float EdgeOf(List<Point> points) => EdgeOf(points, 1);
+
+    /// <summary>From where on the sleeve is closed all around.</summary>
+    private float FrontOf(List<Point> points)
+    {
+        float low = points.Min(Along);
+        return Mathf.Min(low + (Inside / 2), -EdgeOf([.. points.Where(point => Along(point) < low + (Inside * 2))], -1));
+    }
+
+    /// <param name="end">1 for the end at the elbow, -1 for the one at the wrist.</param>
+    private float EdgeOf(List<Point> points, int end)
     {
         float[] ends = [.. Enumerable.Repeat(float.MinValue, Sectors * 2)];
-        Vector2 middle = Middle(points.Where(point => Mathf.Abs(Along(point) - (m_Elbow * 0.75f)) < RingMeters).Select(point => Flat(point.Place)));
+        Vector2 middle = Middle(points.Where(point => end < 0 || Mathf.Abs(Along(point) - (m_Elbow * 0.75f)) < RingMeters).Select(point => Flat(point.Place)));
         foreach (Point point in points)
         {
             int sector = Mathf.PosMod(Mathf.FloorToInt((Flat(point.Place) - middle).Angle() / Mathf.Tau * ends.Length), ends.Length);
-            ends[sector] = Mathf.Max(ends[sector], Along(point));
+            ends[sector] = Mathf.Max(ends[sector], Along(point) * end);
         }
 
         return ends.Min();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -63,7 +64,7 @@ public sealed partial class LooseParts : Node3D
     private float MagazineStay => MathF.Min(MagazineSeconds, ShortestSeconds + CaseSeconds);
 
     private readonly List<Loose> m_Magazines = [];
-    private readonly List<(WeaponModel Model, Loose Case, Vector3 Carried, float Left)> m_Waiting = [];
+    private readonly List<(WeaponModel Model, Loose Case, Vector3 Carried, float Left, float Aimed)> m_Waiting = [];
     private int m_NextCase;
     private float m_SoundPause;
 
@@ -107,9 +108,13 @@ public sealed partial class LooseParts : Node3D
         return node;
     }
 
+    /// <summary>One of everything that falls out of weapons, to get the graphics card ready.</summary>
+    public static IEnumerable<Node3D> Samples() => m_Meshes.Keys.Select(kind => (Node3D)CreateCartridge(kind)).Append(CreateGrenade());
+
     /// <summary>One case leaves the weapon at its right side, as soon as the weapon opens.</summary>
     /// <param name="carried">Speed of the one who shoots.</param>
-    public void Eject(WeaponModel model, CaseKind kind, Vector3 carried)
+    /// <param name="aimed">0 to 1, how far the weapon is in front of the own eye. The case then flies away from it to the side and ahead.</param>
+    public void Eject(WeaponModel model, CaseKind kind, Vector3 carried, float aimed = 0)
     {
         if (kind == CaseKind.None)
         {
@@ -118,7 +123,7 @@ public sealed partial class LooseParts : Node3D
 
         Loose item = TakeCase(kind);
         item.Node.Visible = false;
-        m_Waiting.Add((model, item, carried, model.EjectDelay));
+        m_Waiting.Add((model, item, carried, model.EjectDelay, aimed));
     }
 
     /// <summary>All cases at once, out of an opened weapon. Its sound for reloading already lets them fall.</summary>
@@ -172,10 +177,10 @@ public sealed partial class LooseParts : Node3D
         m_SoundPause -= seconds;
         for (int i = m_Waiting.Count - 1; i >= 0; i--)
         {
-            (WeaponModel model, Loose item, Vector3 carried, float left) = m_Waiting[i];
+            (WeaponModel model, Loose item, Vector3 carried, float left, float aimed) = m_Waiting[i];
             if (left > seconds)
             {
-                m_Waiting[i] = (model, item, carried, left - seconds);
+                m_Waiting[i] = (model, item, carried, left - seconds, aimed);
                 continue;
             }
 
@@ -184,7 +189,7 @@ public sealed partial class LooseParts : Node3D
             if (IsInstanceValid(model) && model.IsInsideTree() && !model.IsQueuedForDeletion())
             {
                 Basis turn = model.GlobalBasis.Orthonormalized();
-                Vector3 speed = (turn.X * (1.7f + (GD.Randf() * 0.7f))) + (turn.Y * (1.1f + (GD.Randf() * 0.6f))) + (turn.Z * (0.2f + (GD.Randf() * 0.4f)));
+                Vector3 speed = (turn.X * (1.7f + (GD.Randf() * 0.7f) + (aimed * 0.6f))) + (turn.Y * (1.1f + (GD.Randf() * 0.6f)) * (1 - (aimed * 0.4f))) + (turn.Z * (0.2f + (GD.Randf() * 0.4f) - (aimed * 1.4f)));
                 // The case lies along the barrel. A cylinder stands along Y.
                 Start(item, model.ToGlobal(model.EjectPoint), turn * new Basis(Vector3.Right, -Mathf.Pi / 2), speed + carried);
             }

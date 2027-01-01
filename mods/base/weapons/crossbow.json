@@ -25,6 +25,7 @@
   "spreadInAir": 6,
   "look": "hidden",
   "zoomFov": 34,
+  "aim": {"lens": 0.0136},
   "zoomSpread": 0.02,
   "zoomSpeedFactor": 0.75,
   "projectile": {

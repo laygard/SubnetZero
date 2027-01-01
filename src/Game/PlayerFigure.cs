@@ -48,14 +48,19 @@ public sealed partial class PlayerFigure : Node3D
     /// <summary>These bones follow the weapon, all others follow the movement.</summary>
     private static readonly Dictionary<string, StringName> m_ClipNames = [];
 
+    private static readonly string[] m_UpperBody = ["hips", "spine", "chest", "head"];
     private static readonly string[] m_UpperBones = ["chest", "shoulder", "upper_arm", "lower_arm", "hand", "weapon"];
 
     private readonly ModAssets m_Assets;
-    private readonly Label3D m_Name = new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
+    private readonly Label3D m_Name = CreateName();
+
+    /// <summary>An empty sign for a name, also to get the graphics card ready.</summary>
+    public static Label3D CreateName() => new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
     private readonly StepCounter m_Steps = new();
     private readonly FigureRole m_Role;
     private readonly Node3D m_Hand = new();
     private readonly List<Decal> m_Stains = [];
+    private Skeleton3D? m_Bones;
     private Node3D? m_Model;
     private Node3D? m_Placeholder;
     private Node3D? m_Object;
@@ -638,6 +643,36 @@ public sealed partial class PlayerFigure : Node3D
             m_Model.ProcessMode = ProcessModeEnum.Disabled;
         }
     }
+
+    /// <summary>Whether a point is in the upper body, or so close to it that it would fill the picture of a camera there.</summary>
+    public bool Surrounds(Vector3 point)
+    {
+        const float rough = 2.5f, close = 0.5f;
+        if (m_Model is null || !IsInsideTree() || GlobalPosition.DistanceSquaredTo(point) > rough * rough)
+        {
+            return false;
+        }
+
+        m_Bones ??= ModAssets.FindAll<Skeleton3D>(m_Model).FirstOrDefault();
+        if (m_Bones is not Skeleton3D skeleton)
+        {
+            return false;
+        }
+
+        foreach (string name in m_UpperBody)
+        {
+            int bone = skeleton.FindBone(name);
+            if (bone >= 0 && (skeleton.GlobalTransform * skeleton.GetBoneGlobalPose(bone).Origin).DistanceSquaredTo(point) < close * close)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>From now on only the shadow is left.</summary>
+    public void Conceal() => ForEachPart(part => part.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
 
     /// <summary>Something that was only a shadow can be seen from now on.</summary>
     public void Reveal() => ForEachPart(part =>

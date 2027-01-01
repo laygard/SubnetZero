@@ -44,6 +44,8 @@ def grab(point, along, palm, fingers, pads, elbow, **more):
 
 
 RIGHT_ELBOW, LEFT_ELBOW = (0.15, -0.26, -0.20), (-0.22, 0.0, -0.20)
+# Long weapons are held close to the eyes, the forearm comes from below.
+LOW_ELBOW = (-0.14, 0.02, -0.14)
 
 
 def pistol_grip(trigger=(0.0418, -0.004), y=0.002, z=-0.033, lean=17.0, elbow=RIGHT_ELBOW, **more):
@@ -68,7 +70,7 @@ def stock_wrist(trigger, y=-0.02, z=0.02, down=38.0, elbow=(0.24, -0.22, -0.10),
     return grab((0, y, z), (-0.12, math.cos(a), -math.sin(a)), (-0.93, 0.05, -0.30), HOOK, pads, elbow, trigger=trigger, **more)
 
 
-def below(y, z=None, elbow=LEFT_ELBOW, roll=0.0, slant=50.0, **more):
+def below(y, z=None, elbow=LOW_ELBOW, roll=0.0, slant=58.0, **more):
     """Second hand under a guard or a wooden stock: palm up, fingers on the right side, thumb on the left. The guard lies slanted in the hand,
     because the forearm comes from behind: slant is the turn of the fingers from the right to the front in degrees."""
     r, s = math.radians(roll), math.radians(slant)
@@ -107,7 +109,7 @@ WEAPONS = {
     "pistol_auto": {"grip": pistol_grip(), "support": front_grip(0.101, -0.022, aside=7)},
     "pistol_dual": {"grip": pistol_grip(), "support": "mirror"},
     "taser": {"grip": pistol_grip(trigger=(0.047, 0.0), z=-0.028, lean=12), "support": two_hands(z=-0.042)},
-    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.102, z=-0.004, down=26, span=0.058, web=(0.014, -0.094, 0.026), thumb_at=np.array([-0.017, -0.108, 0.015])), "support": below(0.29)},
+    "shotgun_pump": {"grip": stock_wrist((0.0188, -0.012), y=-0.102, z=-0.004, down=26, span=0.058, web=(0.014, -0.094, 0.026), thumb_at=np.array([-0.017, -0.108, 0.015])), "support": below(0.25)},
     "shotgun_sawed": {"grip": pistol_grip(trigger=(0.006, -0.012), y=-0.085, z=-0.04, lean=22, span=None, beneath=None), "support": below(0.15)},
     "shotgun_semi": {"grip": pistol_grip(trigger=(0.0418, -0.012)), "support": below(0.265)},
     "shotgun_auto": {"grip": pistol_grip(y=-0.003), "support": below(0.285)},
@@ -117,7 +119,7 @@ WEAPONS = {
     "smg_silenced": {"grip": pistol_grip(lean=12), "support": front_grip(0.109, -0.018, lean=9, aside=18)},
     "smg_large": {"grip": pistol_grip(), "support": below(0.22)},
     "smg_piercing": {"grip": pistol_grip(), "support": front_grip(0.17, -0.028)},
-    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262, slant=42)},
+    "rifle_allround": {"grip": pistol_grip(), "support": below(0.262)},
     "rifle_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_heavy_scoped": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
     "rifle_budget": {"grip": pistol_grip(trigger=(0.0418, -0.006)), "support": below(0.29)},
@@ -128,8 +130,8 @@ WEAPONS = {
     "sniper_light": {"grip": stock_wrist((0.0188, -0.014), y=-0.078, z=-0.006, down=14), "support": below(0.265)},
     "sniper_heavy": {"grip": pistol_grip(trigger=(0.0418, -0.01)), "support": below(0.295)},
     "sniper_auto": {"grip": pistol_grip(), "support": below(0.285)},
-    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31, slant=42)},
-    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.05, z=0.0, down=20), "support": below(0.24)},
+    "sniper_auto_b": {"grip": pistol_grip(), "support": below(0.31)},
+    "sniper_lever": {"grip": stock_wrist((0.0188, -0.012), y=-0.10, z=-0.004, down=26, span=0.058, web=(0.014, -0.10, 0.028), thumb_at=np.array([-0.017, -0.112, 0.016])), "support": below(0.24)},
     "mg_light": {"grip": pistol_grip(), "support": below(0.265)},
     "mg_medium": {"grip": pistol_grip(trigger=(0.041, -0.018)), "support": front_grip(0.254, -0.036)},
     "mg_heavy": {"grip": pistol_grip(trigger=(0.041, -0.02), elbow=(0.12, -0.24, 0.0)), "support": "carry"},
@@ -240,10 +242,11 @@ def on_slide(points):
 
 
 def on_side(weapon):
-    """The flat hand hits the catch of the bolt on the left side of the receiver."""
-    hit = weapon.along((-0.2, 0.055, 0.03), (1, 0, 0))
+    """The palm hits the catch of the bolt on the left side of the receiver. The hand lies along the weapon with loose fingers and does not cover it."""
+    # Some have an opening there.
+    hit = next(point for point in (weapon.along((-0.2, 0.055, z), (1, 0, 0)) for z in (0.01, 0.02, 0.03)) if point is not None)
     pads = {"palm_front": 1.0, "palm_thumb": 0.7, "palm_heel": 0.5, "middle_1": 0.4, "index_1": 0.4}
-    return grab(hit + (0.002, 0, 0), (0.25, 0.75, 0.60), (1, -0.1, 0), FLAT, pads, (-0.26, -0.12, -0.18), reach=0.026)
+    return grab(hit + (0.002, 0, 0), (0.12, 0.96, 0.24), (1, -0.12, 0.10), [24, 0, 30, 18, 28, 0, 34, 20, 34, 0, 38, 22, 40, 0, 40, 24, 10, 0, 20, 15], pads, (-0.26, -0.16, -0.24), reach=0.026)
 
 
 def on_shell(right):
@@ -272,7 +275,7 @@ def extra_grips(name, path):
         elif name in BOXES:
             result["magazine"] = ("_l", on_box(points), whole)
         elif name == "smg_large":
-            result["magazine"] = ("_l", below(0.24, elbow=(-0.24, 0.02, -0.34)), alone)
+            result["magazine"] = ("_l", below(0.24, elbow=(-0.24, 0.02, -0.34), slant=50.0), alone)
         else:
             result["magazine"] = ("_l", on_magazine(points), whole)
     bolt = parts.get("bolt")

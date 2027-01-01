@@ -4,5 +4,6 @@
   "albedo": "assets/textures/metal_light_albedo.jpg",
   "normal": "assets/textures/metal_light_normal.jpg",
   "orm": "assets/textures/metal_light_orm.jpg",
+  "grain": 0,
   "meters": 2.2
 }

@@ -31,7 +31,7 @@
     "loads": ["base:grenade_flash", "base:grenade_smoke", "base:grenade_fire"],
     "model": "assets/weapons/shell.glb"
   },
-  "aim": {"eye": 0.2, "dot": true},
+  "aim": {"eye": 0.13, "dot": true, "lens": 0.0112},
   "cycle": "none",
   "reloadStyle": "shells",
   "flash": 0.5,

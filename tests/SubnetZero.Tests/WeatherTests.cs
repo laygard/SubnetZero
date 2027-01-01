@@ -167,6 +167,15 @@ internal static class WeatherTests
             GameMap map = TestMatch.BaseContent.Maps[id];
             RainCover cover = RainCover.Of(map);
             Check.That(cover.IsOpen(place) && cover.IsRoom(map, place) == isRoom, $"{id} at {place}: {(isRoom ? "a room" : "outside")}");
+            float highest = 0;
+            (float Ground, float Near)[] around = cover.Surroundings();
+            for (float x = place.X - 2; x < place.X + 2; x += cover.Cell)
+            {
+                int cell = ((int)((place.Z - cover.Min.Y) / cover.Cell) * cover.Width) + (int)((x - cover.Min.X) / cover.Cell);
+                highest = MathF.Max(highest, cover.IsOpen(place with { X = x }) ? around[cell].Near : 0);
+            }
+
+            Check.That(!isRoom || highest is > 0 and < 0.41f, $"{id} at {place}: no band of moss below the edge of the roof, {highest}");
         }
     }
 

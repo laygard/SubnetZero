@@ -37,6 +37,8 @@ public sealed partial class MuzzleFlash : Node3D
         {
             Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = m_Quad, InstanceCount = Most, VisibleInstanceCount = 0 },
             MaterialOverride = isOwn ? EffectMaterials.OwnFlash : EffectMaterials.Flash,
+            // The glass of a scope sees nothing of it, there it would be large enough to hide everybody.
+            Layers = isOwn ? WorldView.ViewLayer : WorldView.WorldLayer,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CustomAabb = new Godot.Aabb(Vector3.One * -1.5f, Vector3.One * 3),

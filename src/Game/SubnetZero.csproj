@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>SubnetZero.Game</RootNamespace>
     <AssemblyName>SubnetZero</AssemblyName>
   </PropertyGroup>

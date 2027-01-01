@@ -21,10 +21,11 @@ def box(center, size, material, bevel=0.002, tilt=0.0, segments=1):
 
 def _sides(radius, wanted):
     """Small round parts need fewer corners to look round."""
-    for limit, count in ((0.0025, 7), (0.005, 10), (0.0085, 14), (0.013, 20), (0.021, 26)):
+    for limit, count in ((0.0025, 12), (0.005, 20), (0.0085, 28), (0.013, 36), (0.021, 48)):
         if radius < limit:
-            return min(wanted, count)
-    return min(wanted, 36)
+            # Fewer than twelve are meant to be corners, all others only say how round it was once.
+            return wanted if wanted < 12 else count
+    return 56 if wanted >= 12 else wanted
 
 
 def lathe(profile, z, material, x=0.0, hole=0.0, sides=32, bevel=0.0):
@@ -196,10 +197,10 @@ def wire(path, radius, material, sides=14, closed=False):
     return loft(rings, material, "wire", closed)
 
 
-def knurled(profile, z, material, x=0.0, teeth=28, depth=0.0006, smooth_ends=1):
+def knurled(profile, z, material, x=0.0, teeth=28, depth=0.0006, smooth_ends=1, most=1150):
     """Turned part with a rough surface for the fingers. The first and last rings stay round."""
     bm = bmesh.new()
-    teeth = min(teeth, max(8, round(max(r for _, r in profile) * 1150)))
+    teeth = min(teeth, max(8, round(max(r for _, r in profile) * most)))
     sides, rings = teeth * 2, []
     for index, (y, r) in enumerate(profile):
         flat = index < smooth_ends or index >= len(profile) - smooth_ends
@@ -319,7 +320,7 @@ def slot(y, z, length, height, x=0.0, depth=0.1, r=None):
     """Cutter for a long hole through the side."""
     r = height * 0.499 if r is None else r
     ends = [(y + sy * (length / 2 - r), z + sz * (height / 2 - r), a) for sy, sz, a in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270))]
-    points = [(cy + r * math.cos(math.radians(a + t)), cz + r * math.sin(math.radians(a + t))) for cy, cz, a in ends for t in (0, 45, 90)]
+    points = [(cy + r * math.cos(math.radians(a + t)), cz + r * math.sin(math.radians(a + t))) for cy, cz, a in ends for t in (0, 22.5, 45, 67.5, 90)]
     return prism(points, depth, None, x)
 
 
@@ -367,6 +368,14 @@ def bolt_head(y, z, x, m, radius=0.0036, side=1, material="park"):
     return move([item, hole], Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
 
 
+def cap_screw(y, z, x, m, radius=0.0042, side=1, tall=0.0046, material="bright"):
+    """Large bare screw with a real hexagonal hole and a washer below it."""
+    head = lathe([(-0.002, radius), (tall - 0.0009, radius), (tall - 0.0003, radius - 0.0003), (tall, radius - 0.0009)], 0, m[material], sides=36)
+    cut(head, lathe([(tall - 0.0026, radius * 0.56), (tall + 0.002, radius * 0.56)], 0, m["dark"], sides=6))
+    washer = lathe([(-0.002, radius * 1.34), (0.0007, radius * 1.34), (0.001, radius * 1.27)], 0, m[material], sides=36)
+    return move([head, washer], Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
+
+
 def slot_screw(y, z, x, m, radius=0.0036, side=1, turn=20.0, material="blued"):
     item = lathe([(-0.003, radius), (0.0008, radius), (0.0014, radius * 0.8)], 0, m[material], sides=20)
     line = box((0, 0.00125, 0), (radius * 0.32, 0.0008, radius * 1.75), m["dark"], 0.0)
@@ -397,8 +406,16 @@ ENGRAVED = {
 }
 
 
+# Where the builders put letters: weapon_details.py draws them finer than a mesh can be. While DRAWN is set the raised letters are left out.
+MARKS = []
+DRAWN = []
+
+
 def number(name, y, z, size, x, m):
     """Name, calibre and always the same invented number for the same weapon."""
+    MARKS.append(("number", y, z, size, m["mark_light"] is m["dark"]))
+    if DRAWN:
+        return []
     serial = f"SZ {zlib.crc32(name.encode()) % 9000 + 1000}"
     if name not in ENGRAVED:
         return marking(serial, y, z, size, x, m["mark_light"])
@@ -417,6 +434,8 @@ def sling_eye(y, z, m, radius=0.0085, turn=0):
 
 def rail(y0, y1, z, material, width=0.0212, x=0.0, roll=0.0, foot=0.003):
     """Mounting rail: one piece with a dovetail and cross slots. z is the upper side of what it sits on."""
+    if not roll and not x:
+        MARKS.append(("rail", y0, y1, z))
     half, neck = width / 2, width * 0.37
     tooth = [(neck, -foot), (half, 0.0052), (half - 0.0021, 0.0084)]
     low = [(neck, -foot), (neck, 0.004), (neck - 0.0002, 0.0052)]
@@ -452,7 +471,7 @@ def tube_guard(y0, y1, radius, z, material, sides=8, inner=None, holes=(), round
         shape, outer = [(math.cos(2 * math.pi * i / sides), math.sin(2 * math.pi * i / sides)) for i in range(sides)], radius
     rings = [[(px * r, y, z + pz * r) for px, pz in shape] for y, r in ((y0, outer - c), (y0 + c, outer), (y1 - c, outer), (y1, outer - c))]
     item = loft(rings, material, "guard")
-    cutters = [bore(y0 - 0.002, y1 + 0.002, inner, z, sides=24)]
+    cutters = [bore(y0 - 0.002, y1 + 0.002, inner, z, sides=40)]
     for angle, first, last, count, length, height in holes:
         for i in range(count):
             y = first + (last - first) * i / max(count - 1, 1)
@@ -521,19 +540,32 @@ def tube_cap(m, y, radius, z, material="park"):
 def ejection_port(receiver, y0, y1, z0, z1, x, m, bolt="steel", depth=0.009, cover=True, r=0.0025, split=0.62):
     """Cuts the opening for the cases into the right side. Returns the receiver, the bolt inside and the open cover below."""
     y, z, length, height = (y0 + y1) / 2, (z0 + z1) / 2, y1 - y0, z1 - z0
+    MARKS.append(("port", y0, y1, z0, z1, y0 + length * split))
     cut(receiver, shift(slot(y, z, length, height, depth=depth * 2, r=r), x=x))
     inner = x - depth
+    seam = y0 + length * split
+    carrier = lathe([(y0 - 0.004, height * 0.62), (seam, height * 0.62)], z, m[bolt], x=inner - height * 0.1, sides=32)
+    # Notches for the forward assist and the hole of the gas
+    cut(carrier, *[block(y0 + 0.004 + i * 0.0026, y0 + 0.0053 + i * 0.0026, z - height * 0.42, z - height * 0.12, 0.006, x=inner + height * 0.52) for i in range(8)],
+        *[move(bore(-0.004, 0.004, 0.0011, 0), Matrix.Translation((inner + height * 0.5, seam - offset, z + high * height)) @ Matrix.Rotation(math.radians(90), 4, "Z")) for offset, high in ((0.012, 0.1), (0.0175, 0.1))])
     parts = [
-        receiver,
-        # Bolt with its extractor, closed. The front part belongs to the barrel.
-        lathe([(y0 - 0.004, height * 0.62), (y0 + length * split, height * 0.62)], z, m[bolt], x=inner - height * 0.1, sides=32),
-        lathe([(y0 + length * split + 0.0008, height * 0.55), (y1 + 0.003, height * 0.55)], z, m["park"], x=inner - height * 0.1, sides=32),
-        box((inner + height * 0.42, y0 + length * split - 0.011, z + height * 0.06), (0.003, 0.021, height * 0.26), m["park"], 0.0006),
+        receiver, carrier,
+        # The front part belongs to the barrel.
+        lathe([(seam + 0.0008, height * 0.55), (y1 + 0.003, height * 0.55)], z, m["park"], x=inner - height * 0.1, sides=32),
+        box((inner + height * 0.42, seam - 0.0055, z + height * 0.3), (0.003, 0.0165, height * 0.2), m["park"], 0.0006), peg((inner + height * 0.5, seam - 0.0085, z + height * 0.3), 0.0009, 0.0024, m["steel"], sides=12),
         box((inner + 0.0002, y, z), (0.0006, length, height), m["dark"], 0.0),
     ]
     if cover:
-        parts += [box((x + 0.0014, y, z0 - height * 0.42), (0.0014, length * 0.98, height * 0.72), m["park"], 0.0005, 0, 1), box((x + 0.0022, y, z0 - height * 0.42), (0.0011, length * 0.8, height * 0.36), m["park"], 0.0005, 0, 1),
-                  shift(sideways_rod(y0 - 0.003, y1 + 0.003, z0 - 0.0018, 0.0014, m["steel"]), x=x + 0.0011)]
+        # The open lid hangs on its rod: a frame with two pressed fields and the latch between them.
+        low, wide = z0 - height * 0.42, length * 0.98
+        lid = plate([(y - wide / 2, low - height * 0.36), (y + wide / 2, low - height * 0.36), (y + wide / 2, low + height * 0.36), (y - wide / 2, low + height * 0.36)], 0.0018, m["park"], 0.0006, 2, x=x + 0.0016)
+        cut(lid, *[slot(y + side * wide * 0.265, low - height * 0.02, wide * 0.38, height * 0.46, x=x + 0.0028, depth=0.0014, r=0.0018) for side in (-1, 1)])
+        parts += [lid, peg((x + 0.0024, y, low - height * 0.05), 0.0021, height * 0.5, m["steel"], axis="Z", sides=14), peg((x + 0.0024, y, low - height * 0.32), 0.0012, height * 0.16, m["park"], axis="Z", sides=12),
+                  shift(sideways_rod(y0 - 0.005, y1 + 0.005, z0 - 0.0018, 0.0014, m["park"]), x=x + 0.0011), shift(sideways_rod(y1 + 0.0035, y1 + 0.0042, z0 - 0.0018, 0.0026, m["steel"]), x=x + 0.0011)]
+        parts += [shift(sideways_rod(a, b, z0 - 0.0018, 0.0023, m["park"]), x=x + 0.0011) for a, b in ((y0 + length * 0.02, y0 + length * 0.3), (y0 + length * 0.7, y1 - length * 0.02))]
+        turns = 11
+        # Spring around the rod
+        parts.append(wire([(x + 0.0011 + 0.0019 * math.cos(t), y0 + length * (0.31 + 0.38 * t / (turns * 2 * math.pi)), z0 - 0.0018 + 0.0019 * math.sin(t)) for t in (2 * math.pi * i / 8 for i in range(turns * 8 + 1))], 0.00038, m["steel"], sides=6))
     return parts
 
 
@@ -560,7 +592,9 @@ def selector(y, z, x, m, angle=0.0, length=0.019, side=-1, dots=True):
             parts.append(dot)
             if side < 0:
                 where = (turn @ Matrix.Translation((-0.0138 * math.cos(math.radians(a)), 0, 0.0138 * math.sin(math.radians(a))))).to_translation()
-                parts.append(marking("S" if material == "white" else "F", where.y, where.z, 0.0042, x, m["mark_light"]))
+                MARKS.append(("selector", "SAFE" if material == "white" else "FIRE", where.y, where.z))
+                if not DRAWN:
+                    parts.append(marking("S" if material == "white" else "F", where.y, where.z, 0.0042, x, m["mark_light"]))
     return parts
 
 
@@ -583,7 +617,7 @@ def lever(points, x, m, side=-1, width=0.003, material="park", grooves=0):
     return parts
 
 
-def charging_knob(y, z, x, m, side=1, length=0.02, material="park"):
+def charging_knob(y, z, x, m, side=1, length=0.02, material="bright"):
     """Handle at the bolt that the hand pulls back, with a slim neck."""
     item = knurled([(-0.004, 0.0034), (length * 0.3, 0.0034), (length * 0.36, 0.0056), (length * 0.94, 0.0056), (length, 0.0046)], 0, m[material], teeth=16, depth=0.0005, smooth_ends=2)
     return move(item, Matrix.Translation((side * x, y, z)) @ Matrix.Rotation(math.radians(-90 * side), 4, "Z"))
@@ -667,8 +701,11 @@ def pad(y, low, high, width, m, lean=0.0, thick=0.014, grooves=3, r=0.008):
 
 def buffer_tube(y0, y1, radius, z, m, notches=5):
     """Tube that carries an adjustable stock, with a nut at the front and holes below."""
-    parts = [lathe([(y0, radius - 0.001), (y0 + 0.001, radius), (y1, radius)], z, m["park"], sides=32),
-             knurled([(y1 - 0.009, radius + 0.001), (y1 - 0.0085, radius + 0.0026), (y1 - 0.0035, radius + 0.0026), (y1 - 0.003, radius + 0.001)], z, m["park"], teeth=12, depth=0.0014)]
+    nut = lathe([(y1 - 0.0095, radius + 0.001), (y1 - 0.009, radius + 0.003), (y1 - 0.0036, radius + 0.003), (y1 - 0.003, radius + 0.001)], z, m["park"], sides=48)
+    # Four wide notches for the wrench behind, small ones for the staking in front
+    cutters = [(90 * i + 45, y1 - 0.0082, 0.0062, 0.005) for i in range(4)] + [(120 * i, y1 - 0.0034, 0.0024, 0.0034) for i in range(3)]
+    cut(nut, *[move(block(at - long / 2, at + long / 2, -wide / 2, wide / 2, 0.0048, x=radius + 0.0036), Matrix.Translation((0, 0, z)) @ Matrix.Rotation(math.radians(angle), 4, "Y")) for angle, at, long, wide in cutters])
+    parts = [lathe([(y0, radius - 0.001), (y0 + 0.001, radius), (y1, radius)], z, m["park"], sides=32), nut]
     parts.append(body([S(y0 + 0.004, z - radius - 0.0035, z - radius + 0.004, 0.0075, 0.0015), S(y1 - 0.012, z - radius - 0.0035, z - radius + 0.004, 0.0075, 0.0015)], m["park"]))
     return parts
 
@@ -710,8 +747,12 @@ def magazine(m, y, top, length, depth, width, bend=0.0, lean=0.0, style="steel",
         return ay + (by - ay) * f + along * math.cos(math.radians(angle)), az + (bz - az) * f + along * math.sin(math.radians(angle)), angle
 
     def along_rib(offset, begin, end, wide, high):
-        points = [at(begin + (end - begin) * i / max(count, 2), offset)[:2] for i in range(max(count, 2) + 1)]
-        return [strip(points, high * 2, wide, m[material], high * 0.8, x=side * (width / 2 - 0.0002)) for side in (-1, 1)]
+        # Pressed out of the sheet: round across, and both ends run out in a curve
+        reach = min(wide * 0.5, (end - begin) * 0.2)
+        ends = [(reach * (1 - math.cos(a)), max(math.sin(a), 0.12)) for a in (math.pi / 2 * i / 5 for i in range(5))]
+        steps = max(count, 2)
+        line = [(begin + d, k) for d, k in ends] + [(begin + reach + (end - begin - 2 * reach) * i / steps, 1.0) for i in range(steps + 1)] + [(end - d, k) for d, k in reversed(ends)]
+        return [strip([at(d, offset)[:2] for d, _ in line], high * 2, [wide * k for _, k in line], m[material], high * 1.6, x=side * (width / 2 - 0.0002), steps=4) for side in (-1, 1)]
 
     if style == "steel":
         parts += [along_rib(depth * 0.02, start + 0.012, length * 0.93, depth * 0.26, 0.0012), along_rib(-depth * 0.33, start + 0.006, length - 0.004, depth * 0.1, 0.0009), along_rib(depth * 0.32, start + 0.012, length * 0.93, depth * 0.07, 0.0009)]
@@ -811,7 +852,7 @@ def ring_sight(m, y, z, length=0.046):
     axis = z + 0.0265
     outer, inner = 0.0172, 0.0143
     parts = [lathe([(y - length / 2, inner), (y - length / 2, outer - 0.0008), (y - length / 2 + 0.0008, outer), (y - length / 2 + 0.006, outer), (y - length / 2 + 0.0068, outer - 0.0012), (y + length / 2 - 0.0088, outer - 0.0012), (y + length / 2 - 0.008, outer), (y + length / 2 - 0.0008, outer), (y + length / 2, outer - 0.0008),
-                    (y + length / 2, inner), (y + length / 2 - 0.004, inner - 0.0012), (y - length / 2 + 0.004, inner - 0.0012), (y - length / 2, inner)], axis, m["metal"], sides=26)]
+                    (y + length / 2, inner), (y + length / 2 - 0.004, inner - 0.0012), (y - length / 2 + 0.004, inner - 0.0012), (y - length / 2, inner)], axis, m["metal"], sides=52)]
     # Turned inside out at both ends: join the last ring with the first one.
     bm = bmesh.new()
     bm.from_mesh(parts[0].data)
@@ -825,11 +866,11 @@ def ring_sight(m, y, z, length=0.046):
         body([S(y - 0.019, z + 0.0085, axis - outer + 0.004, 0.014, 0.002, 0.021, 0.002), S(y + 0.017, z + 0.0085, axis - outer + 0.004, 0.014, 0.002, 0.021, 0.002)], m["metal"]),
         # Clamp around the rail with its screw
         body([S(y - 0.0185, z - 0.0002, z + 0.0092, 0.0225, 0.0016, 0.027, 0.0022), S(y + 0.0165, z - 0.0002, z + 0.0092, 0.0225, 0.0016, 0.027, 0.0022)], m["metal"]),
-        bolt_head(y - 0.009, z + 0.0042, 0.0128, m, 0.0034), bolt_head(y + 0.008, z + 0.0042, 0.0128, m, 0.0034),
+        *(cap_screw(at, z + 0.0042, 0.0133, m, 0.0028, side, 0.0028) for at in (y - 0.0095, y + 0.0085) for side in (-1, 1)),
         shift(upright(knurled([(0, 0.0056), (0.001, 0.0062), (0.0045, 0.0062), (0.0055, 0.0052)], 0, m["metal"], teeth=11)), 0, y - 0.002, axis + outer - 0.0025),
         move(knurled([(0, 0.0074), (0.001, 0.008), (0.006, 0.008), (0.007, 0.007)], 0, m["metal"], teeth=13), Matrix.Translation((outer - 0.0025, y - 0.002, axis)) @ Matrix.Rotation(math.radians(-90), 4, "Z")),
         move(knurled([(0, 0.0056), (0.001, 0.0062), (0.004, 0.0062), (0.005, 0.0052)], 0, m["metal"], teeth=11), Matrix.Translation((-outer + 0.0025, y - 0.002, axis)) @ Matrix.Rotation(math.radians(90), 4, "Z")),
-        box((0, y + 0.012, axis - inner + 0.0014), (0.0035, 0.005, 0.0022), m["red"], 0.0006),
+        box((0, y + 0.012, axis - inner + 0.0014), (0.0035, 0.005, 0.0022), m["dark"], 0.0006),
     ]
     return parts
 
@@ -840,16 +881,20 @@ def scope(m, y0, y1, z, foot, tube_radius=0.0132, front=0.024, eye=0.0195, rings
     length = y1 - y0
     parts = [
         lathe([(y0 + 0.002, eye * 0.78), (y0, eye * 0.8), (y0, eye - 0.001), (y0 + 0.0015, eye), (y0 + 0.014, eye), (y0 + 0.0145, eye - 0.0012), (y0 + 0.0165, eye - 0.0012), (y0 + 0.017, eye), (y0 + length * 0.17, eye), (y0 + length * 0.25, tube_radius), (y1 - length * 0.36, tube_radius), (y1 - length * 0.2, front),
-               (y1 - 0.016, front), (y1 - 0.0155, front - 0.0008), (y1 - 0.0135, front - 0.0008), (y1 - 0.013, front), (y1 - 0.0008, front), (y1, front - 0.0008), (y1, front - 0.0028), (y1 - 0.007, front - 0.0034)], z, m["metal"], sides=30),
-        peg((0, y1 - 0.0068, z), front - 0.0032, 0.001, m["glass"], axis="Y", sides=36), peg((0, y0 + 0.0018, z), eye * 0.79, 0.001, m["glass"], axis="Y", sides=36),
+               (y1 - 0.016, front), (y1 - 0.0155, front - 0.0008), (y1 - 0.0135, front - 0.0008), (y1 - 0.013, front), (y1 - 0.0008, front), (y1, front - 0.0008), (y1, front - 0.0028), (y1 - 0.007, front - 0.0034)], z, m["metal"], sides=72),
+        peg((0, y1 - 0.0068, z), front - 0.0032, 0.001, m["glass"], axis="Y", sides=72), peg((0, y0 + 0.0018, z), eye * 0.79, 0.001, m["glass"], axis="Y", sides=72),
         # Ring with ribs for the magnification
-        knurled([(y0 + length * 0.17 + 0.002, eye - 0.0012), (y0 + length * 0.17 + 0.003, eye - 0.0002), (y0 + length * 0.17 + 0.012, eye - 0.0014), (y0 + length * 0.17 + 0.013, eye - 0.003)], z, m["metal"], teeth=24, depth=0.0008),
+        knurled([(y0 + length * 0.17 + 0.002, eye - 0.0012), (y0 + length * 0.17 + 0.003, eye - 0.0002), (y0 + length * 0.17 + 0.012, eye - 0.0014), (y0 + length * 0.17 + 0.013, eye - 0.003)], z, m["metal"], teeth=48, depth=0.0009, most=2600),
+        # Fine ring to focus the eyepiece
+        knurled([(y0 + 0.0178, eye - 0.0006), (y0 + 0.0184, eye + 0.0008), (y0 + 0.0268, eye + 0.0008), (y0 + 0.0274, eye - 0.0006)], z, m["metal"], teeth=64, depth=0.0006, most=3600),
+        # Eyecup of rubber around the rear lens, with two grooves
+        lathe([(y0 + 0.0035, eye - 0.0002), (y0 + 0.0035, eye + 0.0013), (y0 + 0.0008, eye + 0.0013), (y0 + 0.0003, eye + 0.0006), (y0 - 0.0005, eye + 0.0006), (y0 - 0.001, eye + 0.0013), (y0 - 0.0032, eye + 0.0011), (y0 - 0.004, eye + 0.0002), (y0 - 0.004, eye - 0.0014), (y0 - 0.0032, eye * 0.84), (y0 + 0.001, eye * 0.8)], z, m["rubber"], sides=72),
         # Middle housing and the turrets
         lathe([(middle - 0.019, tube_radius), (middle - 0.0165, tube_radius + 0.0028), (middle + 0.0165, tube_radius + 0.0028), (middle + 0.019, tube_radius)], z, m["metal"], sides=48),
     ]
     for turn in (0, 90, -90):
         high = turret if turn >= 0 else turret * 0.72
-        cap = knurled([(0.0, 0.0092), (high * 0.34, 0.0092), (high * 0.38, 0.0106), (high * 0.42, 0.0112), (high * 0.94, 0.0112), (high, 0.0102)], 0, m["metal"], teeth=26, depth=0.0007, smooth_ends=3)
+        cap = knurled([(0.0, 0.0092), (high * 0.34, 0.0092), (high * 0.38, 0.0106), (high * 0.42, 0.0112), (high * 0.94, 0.0112), (high, 0.0102)], 0, m["metal"], teeth=36, depth=0.0008, smooth_ends=3)
         parts.append(move(upright(cap), Matrix.Translation((0, middle, z)) @ Matrix.Rotation(math.radians(turn), 4, "Y") @ Matrix.Translation((0, 0, tube_radius - 0.001))))
     for offset in rings:
         y = middle + offset
@@ -861,7 +906,9 @@ def scope(m, y0, y1, z, foot, tube_radius=0.0132, front=0.024, eye=0.0195, rings
             parts += [box((side * (tube_radius + 0.0042), y, z), (0.0055, 0.0135, 0.009), m["metal"], 0.0012), box((side * (tube_radius + 0.0042), y, z), (0.0058, 0.0139, 0.0007), m["dark"], 0.0)]
             for step in (-0.0038, 0.0038):
                 parts.append(shift(upright(lathe([(0, 0.0019), (0.0012, 0.0019), (0.0012, 0.001), (0.0004, 0.001)], 0, m["park"], sides=6)), side * (tube_radius + 0.0044), y + step, z + 0.0043))
-        parts.append(move(lathe([(0, 0.0044), (0.004, 0.0044), (0.005, 0.0034)], 0, m["park"], sides=6), Matrix.Translation((0.0125, y, foot + 0.0042)) @ Matrix.Rotation(math.radians(-90), 4, "Z")))
+        for side in (-1, 1):
+            parts += cap_screw(y, foot + 0.0042, 0.0133, m, 0.0031, side, 0.0032)
+    MARKS.append(("scope", middle, y0 + length * 0.17 + 0.0075, y0, y1, z, eye))
     return parts
 
 

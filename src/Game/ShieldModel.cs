@@ -170,6 +170,15 @@ public sealed partial class ShieldModel : Node3D
 
     private Vector3? PointOf(string name) => m_Body.FindChild(name, true, false) is Node3D point ? PlaceIn(point).Origin : null;
 
+    /// <summary>A new shield with a broken pane and a dent, to get the graphics card ready.</summary>
+    public static ShieldModel CreateSample(ModAssets assets, Weapon weapon)
+    {
+        var sample = new ShieldModel(assets, weapon);
+        sample.ShowCracks(1);
+        sample.m_Body.AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 0.01f }, MaterialOverride = MarkMaterial() });
+        return sample;
+    }
+
     private static StandardMaterial3D? m_SharedMark;
 
     /// <summary>Bare metal around a small dent, with a dark ring of burnt paint.</summary>
