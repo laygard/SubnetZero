@@ -1,4 +1,4 @@
-# Testanleitung Version 0.24.0
+# Testanleitung Version 0.24.1
 
 Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md).
 
@@ -26,7 +26,7 @@ Auf Kraftwerk oder Arena, mit Granaten oder dem Granatwerfer.
 
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
-| 9 | Mit 0.23.0 einem Spiel mit 0.24.0 beitreten | Das Spiel sagt, dass die Versionen nicht zusammenpassen |
+| 9 | Mit 0.23.0 einem Spiel mit 0.24.1 beitreten | Das Spiel sagt, dass die Versionen nicht zusammenpassen |
 
 ## Spiel erstellen
 
