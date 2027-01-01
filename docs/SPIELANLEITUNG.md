@@ -194,7 +194,7 @@ Offene Türen zeigen dir, wo es hineingeht. Durch die Scheiben kannst du schieß
 
 ### Stärke der Bots
 
-Pillermann, leicht, mittel, schwer, Hardcore oder gemischt. „Pillermann“ reagiert sehr langsam, schießt selten und trifft fast nie. In „gemischt“ kommen Pillermann und Hardcore nicht vor.
+Alte-Leute-Modus, leicht, mittel, schwer, Hardcore oder gemischt. Im „Alte-Leute-Modus“ reagieren die Bots sehr langsam, schießen selten und treffen fast nie. In „gemischt“ kommen Alte-Leute-Modus und Hardcore nicht vor.
 
 ## Wenn etwas nicht klappt
 

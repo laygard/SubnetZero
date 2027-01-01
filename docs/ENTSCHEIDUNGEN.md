@@ -241,7 +241,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Laden: Esc | Bricht beim Beitreten ab. Beim Mapwechsel öffnet es das Menü | Der Host würde sonst mit einer Taste das Spiel aller beenden. |
 | Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
 | Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
-| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
+| Schwächste Bots | „Alte-Leute-Modus“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
 | PR 14 | Aus der älteren Fassung kommen Tempo mit Flagge, versteckte Flagge und Zurückholen nur durch Warten, alles einstellbar. Der zerbrechende Schild nicht | Der Schild hat mit seiner Größe und dem Tempo schon genug Nachteile. |
 
 ## Phase 13: Version 0.12.0
