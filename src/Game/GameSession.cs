@@ -1110,7 +1110,7 @@ public sealed partial class GameSession : Node3D
         }
         else
         {
-            m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players, m_KillCam is null ? null : m_KillCam.DisguiseOf), weapon, item.Shot.Seed);
+            m_World.ShowShot(muzzle, m_Client.TraceForDisplay(item.Shot, item.ShooterId, players, m_KillCam is null ? null : m_KillCam.DisguiseOf), weapon, item.Shot.Seed, m_World.HeldBy(item.ShooterId), WorldView.ToGodot(PlayerState.DirectionFromAngles(item.Shot.Yaw, item.Shot.Pitch)));
         }
 
         PlayShotAt(muzzle, weapon);
@@ -1147,7 +1147,7 @@ public sealed partial class GameSession : Node3D
         }
 
         IReadOnlyList<TraceResult> ends = m_Client.TraceForDisplay(shot, m_Client.Session.PlayerId);
-        m_World.ShowShot(muzzle, ends, weapon, shot.Seed);
+        m_World.ShowShot(muzzle, ends, weapon, shot.Seed, m_ViewModel.Model, WorldView.ToGodot(PlayerState.DirectionFromAngles(shot.Yaw, shot.Pitch)));
     }
 
     private Vector3 OwnVelocity => WorldView.ToGodot(m_Client.State.Velocity);

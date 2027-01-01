@@ -50,7 +50,7 @@ public sealed partial class BlowModifier : SkeletonModifier3D
         (float twist, float lift, float reach) = m_Style switch
         {
             SwingStyle.Stab => (0.6f, 0.15f, 0.95f),
-            SwingStyle.Chop => (0.25f, 1.5f, 0.4f),
+            SwingStyle.Chop or SwingStyle.Lash => (0.25f, 1.5f, 0.4f),
             SwingStyle.Swing => (0.6f, 1.1f, 0.4f),
             _ => (0.75f * (OnlyBody ? 1 : side), 0.4f, 0.35f),
         };
@@ -58,7 +58,7 @@ public sealed partial class BlowModifier : SkeletonModifier3D
         int hand = skeleton.FindBone("hand_r"), weapon = skeleton.FindBone("weapon");
         Transform3D held = hand < 0 || weapon < 0 ? Transform3D.Identity : skeleton.GetBoneGlobalPose(hand).AffineInverse() * skeleton.GetBoneGlobalPose(weapon);
         Transform3D looks = weapon < 0 ? Transform3D.Identity : skeleton.GetBoneGlobalPose(weapon);
-        side = OnlyBody && m_OtherSide && m_Style != SwingStyle.Stab && m_Style != SwingStyle.Chop ? -1 : side;
+        side = OnlyBody && m_OtherSide && m_Style != SwingStyle.Stab && m_Style is not (SwingStyle.Chop or SwingStyle.Lash) ? -1 : side;
         Turn(skeleton, "chest", new Basis(Vector3.Up, (OnlyBody ? side : 1) * (through - (back * 0.7f)) * twist) * new Basis(Vector3.Right, -through * 0.12f));
         if (OnlyBody)
         {

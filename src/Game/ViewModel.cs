@@ -425,7 +425,7 @@ public sealed partial class ViewModel : Node3D
             SwingStyle.Swing => other
                 ? Along(share, (0.17f, new(0.1f, 0.2f, 0.1f), new(1.1f, -0.3f, -0.4f)), (0.38f, new(-0.16f, 0.02f, -0.22f), new(-0.3f, 0.5f, 0.6f)), (0.52f, new(-0.24f, -0.14f, -0.12f), new(-0.9f, 0.8f, 0.8f)))
                 : Along(share, (0.17f, new(-0.26f, 0.16f, 0.06f), new(0.9f, 0.7f, 0.6f)), (0.38f, new(-0.04f, 0, -0.22f), new(-0.3f, -0.1f, -0.6f)), (0.52f, new(0.08f, -0.14f, -0.1f), new(-0.8f, -0.5f, -0.8f))),
-            SwingStyle.Chop => Along(share, (0.16f, new(-0.02f, 0.26f, 0.12f), new(1.4f, 0.1f, 0)), (0.32f, new(-0.12f, 0, -0.24f), new(-0.55f, 0.15f, 0.1f)), (0.5f, new(-0.12f, -0.14f, -0.2f), new(-0.95f, 0.15f, 0.1f))),
+            SwingStyle.Chop or SwingStyle.Lash => Along(share, (0.16f, new(-0.02f, 0.26f, 0.12f), new(1.4f, 0.1f, 0)), (0.32f, new(-0.12f, 0, -0.24f), new(-0.55f, 0.15f, 0.1f)), (0.5f, new(-0.12f, -0.14f, -0.2f), new(-0.95f, 0.15f, 0.1f))),
             _ => Along(share, (0.15f, new(other ? 0.12f : -0.32f, 0.12f, 0.03f), new(0.6f, other ? -0.6f : 1.2f, other ? -0.4f : 0.6f)),
                 (0.36f, new(-0.12f, 0.03f, -0.2f), new(-0.2f, other ? 0.7f : -0.1f, other ? 0.9f : -0.9f)), (0.52f, new(other ? -0.3f : 0.1f, -0.04f, -0.1f), new(0.15f, other ? 1.1f : -0.7f, other ? 0.6f : -0.4f))),
         };

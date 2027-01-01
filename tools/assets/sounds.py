@@ -66,12 +66,13 @@ if __name__ == "__main__":
         air = noise(len(t), 2600, 40 + number)
         save(fun, f"shot_blower_{number + 1}", (engine * 0.35 + air / np.std(air)) * np.minimum(1, t * 25) * np.minimum(1, (0.2 - t) * 11), 0.34)
 
-    # Whip: the cable swishes and its plug cracks
-    for number, late in enumerate((0.15, 0.135)):
-        t = time(0.42)
+    # Whip: the cable swishes while it runs out, and its end cracks when it arrives (WhipCord.Crack). A wall answers quietly.
+    for number, late in enumerate((0.25, 0.243)):
+        t = time(0.55)
         swish = noise(len(t), 1800, 50 + number)
-        crack = np.random.default_rng(60 + number).standard_normal(len(t)) * np.where(t > late, np.exp(-(t - late) * 95), 0)
-        save(fun, f"shot_whip_{number + 1}", swish / np.std(swish) * np.exp(-((t - late + 0.03) / 0.045) ** 2) * 0.3 + crack + np.where(t > late, tone(t - late, 1900, 45), 0) * 0.7, 0.6)
+        snap = np.random.default_rng(60 + number).standard_normal(len(t))
+        crack = sum(snap * np.where(t > late + after, np.exp(-(t - late - after) * fade), 0) * share for after, fade, share in ((0, 240, 1.6), (0.006, 110, 0.8), (0.07, 40, 0.07)))
+        save(fun, f"shot_whip_{number + 1}", swish / np.std(swish) * np.exp(-((t - late + 0.035) / 0.05) ** 2) * 0.22 + crack + np.where(t > late, tone(t - late, 1900, 60), 0) * 0.6, 0.85)
 
     # Shrink ray: a falling tone that wobbles. Whoever is hit hears a longer one.
     for name, seconds, high, low, speed in (("shot_shrink", 0.38, 1900, 260, 34), ("shrink", 0.9, 1100, 2600, 11)):

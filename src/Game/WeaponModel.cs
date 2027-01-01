@@ -76,6 +76,7 @@ public sealed partial class WeaponModel : Node3D
             m_Spinning = PartOf("spinning");
             m_Round = PartOf("round");
             m_Cover = PartOf("cover");
+            m_Loose = PartOf("loose");
             Magazine = PartOf("magazine");
             m_Rounds = m_Model.FindChild("rounds", true, false) as Node3D;
             m_Follower = m_Model.FindChild("follower", true, false) as Node3D;
@@ -269,6 +270,7 @@ public sealed partial class WeaponModel : Node3D
 
     public override void _Process(double delta)
     {
+        SwingLoose((float)delta);
         m_SinceShot = Mathf.Min(m_SinceShot + (float)delta, LongAgo);
         float shot = m_Weapon.Cycle == WeaponCycle.None ? 0
             : CyclesByHand ? BackAndForth((m_SinceShot - CycleStart) / CycleSeconds)

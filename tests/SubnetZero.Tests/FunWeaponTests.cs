@@ -145,6 +145,25 @@ internal static class FunWeaponTests
     }
 
     [Test]
+    public static void TheWhipLashesOncePerClickAndPullsWhenItCracks()
+    {
+        using TestMatch match = Start();
+        (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
+        IScriptWorld world = match.Server;
+        Hold(match, a, "fun:cable_whip");
+        float before = Vector3.Distance(world.Players[0].Position, world.Players[1].Position);
+        a.Buttons = InputButtons.Fire;
+        match.Run(0.15);
+        Check.That(Vector3.Distance(world.Players[0].Position, world.Players[1].Position) > before - 0.1f, "the cable is still on its way");
+        match.Run(2.5);
+        a.Buttons = InputButtons.None;
+        Check.That(Vector3.Distance(world.Players[0].Position, world.Players[1].Position) < 4, "pulled");
+        // 18 points, or 27 at the head
+        Check.That(b.Client.Health is 82 or 73, $"only one blow while the button is held, health {b.Client.Health}");
+        Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+    }
+
+    [Test]
     public static void TheOwnTeamIsNotPulledOrBlownAway()
     {
         using TestMatch match = Start("base:team_deathmatch");

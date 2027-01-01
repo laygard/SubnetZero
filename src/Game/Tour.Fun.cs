@@ -85,8 +85,23 @@ internal sealed partial class Tour
         Picture("cannon");
         PictureOfShot("confetti");
         Meet("fun:cable_whip", 7, 0);
-        PictureOfShot("whip");
-        Step(0.1, () => { });
+        Picture("whip-rest");
+        // One blow after the other, each of them a moment later
+        foreach (int hundredths in new[] { 14, 22, 27, 36, 46 })
+        {
+            // The bot is out of reach: drawing takes so long without a graphics card that it would be pulled long before the picture.
+            Meet("fun:cable_whip", 10, 0);
+            Step((hundredths / 100.0) - 0.11, () => m_Buttons = InputButtons.Fire);
+            Step(0.1, () =>
+            {
+                screenshot($"whip-{hundredths}");
+                Godot.RenderingServer.RenderLoopEnabled = true;
+            });
+            Step(0.4, () => (m_Buttons, Godot.RenderingServer.RenderLoopEnabled) = (InputButtons.None, !saves));
+        }
+
+        Meet("fun:cable_whip", 7, 0);
+        Fire(0.9);
         Picture("whip-pulls");
 
         Meet("fun:leaf_blower", 3.5f, -0.05f);

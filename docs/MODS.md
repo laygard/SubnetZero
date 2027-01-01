@@ -107,7 +107,7 @@ Bei den mitgelieferten Modellen trennt `tools/assets/weapon_split.py` diese Teil
 | `reloadStyle` | Ablauf des Nachladens: `magazine` (Standard), `shells` (Patrone für Patrone), `cylinder`, `break`, `belt`, `front`. Die Dauer kommt immer aus `reloadSeconds`, mal der Regel „Nachladezeit“ (normal 90 %) |
 | `cases` | Hülsen: `none`, `pistol`, `rifle`, `large`, `shell`. Ohne Angabe nach der Klasse |
 | `flash` | Größe des Mündungsfeuers, 1 wie bei einem Gewehr, 0 für keines |
-| `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `slap`, `claw` (abwechselnd mit beiden leeren Händen) |
+| `swing` | Nahkampf: `stab`, `slash`, `swing`, `chop`, `lash` (Peitsche), `slap`, `claw` (abwechselnd mit beiden leeren Händen) |
 | `reserved` | `true`: Die Waffe steht in keinem Menü und keiner Liste, nur ein Skript kann sie geben, siehe `set_loadout`. So sind die Klauen der Zombies gebaut |
 
 **Rückstoß:** `recoil` ist das Muster in Grad (rechts, oben) nach 0, 1, 2 … Schüssen. Die Ansicht wird schnell dorthin gestoßen, bleibt kurz stehen und kehrt weich zurück. Das Fadenkreuz zeigt immer, wohin der nächste Schuss geht. Waffen für einzelne Schüsse brauchen mindestens zwei Einträge, sonst haben sie keinen Rückstoß.
@@ -165,7 +165,7 @@ Außer dem Tempo haben alle passende Werte je Klasse und können fehlen.
 | `shield` | Macht daraus einen Schild, siehe unten. Nur auf Platz 1, ohne Magazin |
 | `burn` | Wer getroffen wird, brennt weiter: `{ "damagePerSecond": 12, "seconds": 3 }` |
 | `spinUpSeconds` | So lange muss der Abzug vor dem ersten Schuss gehalten werden |
-| `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint` |
+| `look` | Aussehen des Schusses: `bullet`, `hidden` (nur ein schwaches Glimmen an der Mündung, keine Spur), `flame`, `spark`, `confetti`, `paint`, `whip` (ein Kabel schnellt zum Treffer, knallt und kommt zurück; ein Teil `loose` im Modell hängt sonst herunter) |
 | `loudness` | 0 bis 1, wie weit man den Schuss hört. Auch Bots richten sich danach |
 | `party` | Spaßwaffe. Es gibt sie nur in Modi, die solche Waffen erlauben |
 | `harmless` | `true`: Die Waffe macht kaum Schaden, sie ist für etwas anderes da, wie der Laubbläser. Bots nehmen sie nicht, und Gun Game lässt sie aus |
