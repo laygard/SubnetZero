@@ -14,7 +14,7 @@ namespace SubnetZero.Game;
 /// "tour" shows the arena with several simulated players and takes pictures, "tactical" a round of the tactical mode,
 /// "gungame" bots in that mode and "armory" the newer weapons, "fun" those of the mod, "ttt", "prophunt", "hill" and "flag" those modes, "effects" the power-ups and what they do.
 /// "mods" agrees to the mod in C# from --code-mod and changes to it while a match is running.
-/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|skigebiet|flugzeughalle|uboot|manage|menus|infos|loading|speed [--screenshots folder]
+/// Start with: godot -- --autotest host|join|tour|tactical|gungame|armory|fun|ttt|prophunt|hill|flag|effects|killcam|shield|mods|freibad|karawanserei|fischerdorf|switch|wadi|pegelturm|borgo|freight_yard|skigebiet|flugzeughalle|uboot|manage|menus|infos|loading|shaders|speed [--screenshots folder]
 /// </summary>
 public sealed partial class AutoTest : Node
 {
@@ -89,7 +89,7 @@ public sealed partial class AutoTest : Node
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "fun" => 3, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Role is "waves" or "duel" ? [] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],
@@ -142,7 +142,7 @@ public sealed partial class AutoTest : Node
     public override void _Process(double delta)
     {
         m_Time += delta;
-        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading" or "infos") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
+        if (m_Time > (m_Tour is null && m_Role is not ("manage" or "loading" or "infos" or "shaders") ? TimeoutSeconds : m_Role == "speed" ? SpeedTimeoutSeconds : TourTimeoutSeconds))
         {
             Finish(false, $"timeout; other moved: {m_SawOtherMove}, was hit: {m_WasHit}, menu: {m_Main.Menu.ShownText}, connecting: {m_Main.Connecting.ShownText}");
             return;
@@ -180,6 +180,24 @@ public sealed partial class AutoTest : Node
         if (m_Role == "infos")
         {
             DriveInfos();
+            return;
+        }
+
+        // Fills the cache of the engine for the packages, see tools/release/shaders.sh.
+        if (m_Role == "shaders")
+        {
+            if (!m_Started && m_Time > 1)
+            {
+                m_Started = true;
+                m_Main.StartHosting();
+            }
+
+            m_DoneAt = m_Main.Session?.KnowsShaders == true ? Math.Min(m_DoneAt, m_Time + 1) : m_DoneAt;
+            if (m_Time > m_DoneAt)
+            {
+                Finish(true, "the cache has every program");
+            }
+
             return;
         }
 
@@ -322,8 +340,9 @@ public sealed partial class AutoTest : Node
             }
             else if (m_Time > 3)
             {
-                // The same match as last time, and then its start.
-                m_Main.Menu.Select(m_Main.Menu.ShownText.Contains(Loca.Text("create.settings_title")) ? 1 : 3);
+                // The same match as last time, past its settings, and then its start.
+                string shown = m_Main.Menu.ShownText;
+                m_Main.Menu.Select(shown.Contains(Loca.Text("create.settings_title")) || shown.Contains(Loca.Text("create.modifiers_title")) ? 1 : 3);
             }
 
             return;

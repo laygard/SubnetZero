@@ -30,6 +30,20 @@ internal static class RuleTests
     }
 
     [Test]
+    public static void TheMenuOnlyOffersRulesThatMatterOnTheMap()
+    {
+        IReadOnlyDictionary<string, GameMap> maps = TestMatch.BaseContent.Maps;
+        string On(string rule) => string.Join(' ', maps.Values.Where(map => CommonRules.MattersOn(rule, map)).Select(map => map.Id["base:".Length..]).Order());
+        Check.That(On("water") == "pegelturm" && On("water_speed") == "pegelturm" && On("air_time") == "pegelturm", $"rising water: {On("water")}");
+        Check.That(On("permanent_alarm") == "uboot", $"alarm: {On("permanent_alarm")}");
+        Check.That(On("animals") == "fischerdorf", $"animals: {On("animals")}");
+        Check.That(!CommonRules.MattersOn("weather", maps["base:uboot"]) && !CommonRules.MattersOn("weather", maps["base:flugzeughalle"]) && CommonRules.MattersOn("weather", maps["base:borgo"]), $"weather: {On("weather")}");
+        Check.That(!CommonRules.MattersOn("time_of_day", maps["base:uboot"]) && On("time_of_day").Split(' ').Length == maps.Count - 1, $"day and night: {On("time_of_day")}");
+        Check.That(!CommonRules.MattersOn("breakable_walls", maps["base:range"]) && CommonRules.MattersOn("breakable_walls", maps["base:arena"]), $"walls: {On("breakable_walls")}");
+        Check.That(On("gravity").Split(' ').Length == maps.Count, "gravity is everywhere");
+    }
+
+    [Test]
     public static void EveryRuleStaysInsideItsLimits()
     {
         foreach (SettingInfo rule in CommonRules.All)

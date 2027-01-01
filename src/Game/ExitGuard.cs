@@ -10,8 +10,11 @@ namespace SubnetZero.Game;
 /// </summary>
 internal static class ExitGuard
 {
-    /// <summary>Closing usually takes well below one second.</summary>
-    private const double Patience = 5;
+    /// <summary>
+    /// Closing usually takes well below one second. Only the engine is left then, and while it still builds programs for the graphics card
+    /// the window would stand there for all of this time. Nothing is lost: what is missing gets built again at the next start.
+    /// </summary>
+    private const double Patience = 1.5;
 
     /// <summary>What the program returns, the same number that the engine would return.</summary>
     public static int Code { get; set; }

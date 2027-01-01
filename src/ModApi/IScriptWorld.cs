@@ -254,6 +254,25 @@ public sealed record BracketPlayer(ushort Id, string Name);
 /// <param name="Live">This one is fought at the moment.</param>
 public sealed record BracketDuel(byte Round, byte First, byte Second, byte FirstWins, byte SecondWins, byte Winner, bool Bye, bool Live);
 
+/// <summary>Wind or a pull: everything in a cone that can move gets faster. What is further away gets less of it, and walls keep it off.</summary>
+/// <param name="Direction">Middle of the cone, with the length 1.</param>
+/// <param name="Degrees">From one edge of the cone to the other.</param>
+/// <param name="Speed">Meters per second right in front. Below 0 it pulls instead, and then all the more the further away something is.</param>
+public sealed record PushDescription(Vector3 Position, Vector3 Direction, float Range, float Degrees, float Speed)
+{
+    /// <summary>Meters per second upwards.</summary>
+    public float Lift { get; init; }
+
+    /// <summary>Nobody gets faster than this by it, however often it happens.</summary>
+    public float Most { get; init; } = 30;
+
+    /// <summary>Otherwise only things.</summary>
+    public bool Players { get; init; } = true;
+
+    /// <summary>Who does it. Stays in place, and the own team as well if it cannot be hurt.</summary>
+    public IScriptPlayer? Owner { get; init; }
+}
+
 public interface IScriptEntity
 {
     ushort Id { get; }
@@ -372,6 +391,9 @@ public interface IScriptWorld
     void RestoreDecor(int id);
 
     void Explode(Vector3 position, float radius, int damage, IScriptPlayer? owner);
+
+    /// <summary>Pushes players, grenades, weapons on the ground and loose decoration. Objects of scripts stay where they are. Returns how many it has reached.</summary>
+    int Push(PushDescription push) => 0;
 
     WeaponCatalog Weapons { get; }
 

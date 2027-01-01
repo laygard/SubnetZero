@@ -224,7 +224,7 @@ public sealed partial class ModelView : SubViewportContainer
     private const float WidestTurn = 0.75f;
     private const float CameraFov = 28;
 
-    private readonly SubViewport m_Stage = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible };
+    private readonly SubViewport m_Stage = new() { OwnWorld3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible };
     private readonly Node3D m_Pivot = new();
     private readonly Camera3D m_Camera = new() { Fov = CameraFov, Near = 0.02f, Far = 30 };
     private double m_Time;
@@ -264,6 +264,8 @@ public sealed partial class ModelView : SubViewportContainer
         m_Camera.RotationDegrees = new Vector3(0, 90, 0);
         m_Pivot.Rotation = PoseAt(0);
     }
+
+    public override void _EnterTree() => WorldView.Smooth(m_Stage, GetViewport());
 
     public override void _Process(double delta)
     {

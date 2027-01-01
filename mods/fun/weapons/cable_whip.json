@@ -1,0 +1,38 @@
+{
+  "id": "fun:cable_whip",
+  "nameKey": "weapon.cable_whip",
+  "model": "assets/cable_whip.glb",
+  "class": "melee",
+  "slot": 3,
+  "menuPosition": 13,
+  "price": 0,
+  "armorPenetration": 1,
+  "damage": 18,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 75,
+  "automatic": true,
+  "magazine": 0,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 9,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.06,
+  "loudness": 0.5,
+  "spreadStanding": 0,
+  "spreadRunning": 0,
+  "spreadInAir": 0,
+  "swing": "slash",
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ],
+  "party": true,
+  "sounds": {
+    "shot": [
+      "assets/shot_whip_1.wav",
+      "assets/shot_whip_2.wav"
+    ]
+  }
+}

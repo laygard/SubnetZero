@@ -78,6 +78,19 @@ public static class CommonRules
         return settings;
     }
 
+    /// <summary>Whether a rule can change anything on this map. Without water, for example, nothing can rise.</summary>
+    public static bool MattersOn(string id, GameMap map) => id switch
+    {
+        "water" or "water_speed" or "air_time" => map.Water is not null,
+        "permanent_alarm" => map.Light.RedAlert,
+        "weather" => map.Light.HasWeather,
+        "time_of_day" => map.Light.HasDaylight,
+        // Where the script for the animals finds room for them.
+        "animals" => map.Zones.Any(zone => zone.Name == "chickens"),
+        "breakable_walls" => map.Breaches.Count > 0,
+        _ => true,
+    };
+
     /// <summary>What a rule is set to, wherever the value came from. 0 for a rule that does not exist.</summary>
     public static double ValueOf(GameSettings settings, string id) => Math.Round(Array.Find(m_Rules, rule => rule.Info.Id == id).Read?.Invoke(settings) ?? 0, 3);
 

@@ -7,7 +7,7 @@ using SubnetZero.Net;
 
 namespace SubnetZero.Game;
 
-/// <summary>The way to an own match: mode and map in any order, then only the settings that belong to them.</summary>
+/// <summary>The way to an own match: mode and map in any order, then only the settings that belong to them, and at last what is for fun.</summary>
 public sealed partial class Main
 {
     // Which question comes first. The answer to it decides what the second page offers.
@@ -101,19 +101,21 @@ public sealed partial class Main
         });
     }
 
-    /// <summary>The three steps in the order of this time. What has been answered can be opened again.</summary>
+    /// <summary>The steps in the order of this time. What has been answered can be opened again.</summary>
     private IReadOnlyList<MenuTab> Steps(string open)
     {
         MenuTab Step(int number, string key, string? answer, bool enabled, Action show) =>
-            new(answer is null ? Loca.Text(key) : $"{Loca.Text(key)}: {answer}", key == open, show) { Step = number, Done = answer is not null, Enabled = enabled };
+            new(answer ?? Loca.Text(key), key == open, show) { Step = number, Done = answer is not null, Enabled = enabled };
 
         MenuTab mode = Step(m_MapFirst ? 2 : 1, "create.step_mode", m_ModeChosen ? Loca.Text(HostedMode.NameKey) : null, !m_MapFirst || m_MapChosen, ShowModes);
         MenuTab map = Step(m_MapFirst ? 1 : 2, "create.step_map", m_MapChosen ? Loca.Text(HostedMap.NameKey) : null, m_MapFirst || m_ModeChosen, ShowMaps);
-        MenuTab settings = Step(3, "create.step_settings", null, m_ModeChosen && m_MapChosen && HostedMode.IsPlayableOn(HostedMap), ShowHostSettings);
-        return m_MapFirst ? [map, mode, settings] : [mode, map, settings];
+        bool ready = m_ModeChosen && m_MapChosen && HostedMode.IsPlayableOn(HostedMap);
+        MenuTab settings = Step(3, "create.step_settings", null, ready, ShowHostSettings) with { Done = open == "create.step_modifiers" };
+        MenuTab modifiers = Step(4, "create.step_modifiers", null, ready, ShowModifiers);
+        return m_MapFirst ? [map, mode, settings, modifiers] : [mode, map, settings, modifiers];
     }
 
-    /// <summary>The start, and the few settings that matter for this mode on this map. Everything else is behind "Rules".</summary>
+    /// <summary>The few settings that matter for this mode on this map. Everything else is behind "Rules".</summary>
     public void ShowHostSettings()
     {
         // Also after a visit to the rules or a start that has failed.
@@ -123,22 +125,41 @@ public sealed partial class Main
             BuildHostSettings,
             m_MapFirst ? ShowModes : ShowMaps,
             () => Loca.Text("create.back", Loca.Text(m_MapFirst ? "create.step_mode" : "create.step_map")),
-            () => m_Notice.Length > 0 ? m_Notice
-                : m_Settings.HostMaxPlayers > GameSettings.RecommendedPlayersWithoutDedicatedServer ? Loca.Text("host.many_players") : "",
+            NoteBeforeStart,
             () => PreviewOf(HostedMap, HostedMode)) { StartsMarked = true, Tabs = () => Steps("create.step_settings") });
     }
+
+    /// <summary>The last step: the start, and everything that turns a normal match into a strange one.</summary>
+    public void ShowModifiers()
+    {
+        (m_ModeChosen, m_MapChosen) = (true, true);
+        OpenMenu(new MenuPage(
+            () => Loca.Text("create.modifiers_title"),
+            () => [StartItem(ControlKind.Primary), .. ModifierItems()],
+            ShowHostSettings,
+            () => Loca.Text("create.back", Loca.Text("create.step_settings")),
+            NoteBeforeStart,
+            () => PreviewOf(HostedMap, HostedMode)) { StartsMarked = true, Tabs = () => Steps("create.step_modifiers") });
+    }
+
+    private string NoteBeforeStart() => m_Notice.Length > 0 ? m_Notice
+        : m_Settings.HostMaxPlayers > GameSettings.RecommendedPlayersWithoutDedicatedServer ? Loca.Text("host.many_players") : "";
+
+    private MenuItem StartItem(ControlKind kind) => new(Loca.Text(kind == ControlKind.Primary ? "host.start" : "create.start_now"), StartHosting)
+    {
+        Control = new MenuControl(kind),
+        Help = $"{Loca.Text("create.playing", Loca.Text(HostedMode.NameKey), Loca.Text(HostedMap.NameKey))}\n\n{ModeText.Describe(HostedMode)}\n\n{HelpOf("host.start")}",
+    };
 
     private IReadOnlyList<MenuItem> BuildHostSettings()
     {
         (GameModeInfo mode, GameMap map, HostRules rules) = (HostedMode, HostedMap, ChangedRules());
-        (string modeName, string mapName) = (Loca.Text(mode.NameKey), Loca.Text(map.NameKey));
+        int modifiers = ChangedModifiers();
         var items = new List<MenuItem>
         {
-            new(Loca.Text("host.start"), StartHosting)
-            {
-                Control = new MenuControl(ControlKind.Primary), Help = $"{Loca.Text("create.playing", modeName, mapName)}\n\n{ModeText.Describe(mode)}\n\n{HelpOf("host.start")}",
-            },
-            Heading(Loca.Text("create.group_rules", modeName)),
+            new(Loca.Text(modifiers > 0 ? "create.next_modifiers_changed" : "create.next_modifiers", modifiers), ShowModifiers) { Control = new MenuControl(ControlKind.Primary), Help = HelpOf("create.next_modifiers") },
+            StartItem(ControlKind.Link),
+            Heading(Loca.Text("create.group_rules", Loca.Text(mode.NameKey))),
         };
         if (mode.Settings.Count == 0 && mode.BestMap is null)
         {
@@ -154,8 +175,8 @@ public sealed partial class Main
         }
 
         items.Add(new MenuItem(Loca.Text(rules.Count > 0 ? "host.rules_changed" : "host.rules", rules.Count), ShowRules) { Help = HelpOf("host.rules") });
-        items.Add(Heading(Loca.Text("create.group_map", mapName)));
-        items.AddRange(CommonRuleItems(id => id == "time_of_day" || (id == "water" && map.Water is not null) || (id == "permanent_alarm" && map.Light.RedAlert)));
+        items.Add(Heading(m_Settings.HostMaps.Any(id => id != map.Id) ? Loca.Text("create.group_maps") : Loca.Text("create.group_map", Loca.Text(map.NameKey))));
+        items.AddRange(RuleItems(m_MapRules));
         items.Add(Heading(Loca.Text("create.group_players")));
         if (mode.Bots)
         {

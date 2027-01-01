@@ -68,6 +68,14 @@ public static class ShaderPrograms
         "vertex_color_use_as_albedo=1 normal_enabled=1 texture_repeat=0",
         "vertex_color_use_as_albedo=1 texture_repeat=0",
         "vertex_color_use_as_albedo=1",
+        "cull_mode=2 texture_filter=5",
+        "cull_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 texture_filter=5",
+        "cull_mode=2 normal_enabled=1 texture_filter=5",
+        "texture_filter=5",
+        "cull_mode=2 vertex_color_use_as_albedo=1 metallic_texture_channel=2 roughness_texture_channel=1 normal_enabled=1 ao_enabled=1 texture_filter=5",
+        "emission_enabled=1 texture_filter=5",
+        "transparency=4 cull_mode=2 texture_filter=5",
+        "cull_mode=2 metallic_texture_channel=2 roughness_texture_channel=1 texture_filter=5",
     ];
 
     /// <summary>How many of its own shaders the engine has to write.</summary>

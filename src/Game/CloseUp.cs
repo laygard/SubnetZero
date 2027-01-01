@@ -15,6 +15,9 @@ namespace SubnetZero.Game;
 /// </summary>
 public sealed class CloseUp : IDisposable
 {
+    /// <summary>For what somebody holds. It is mostly seen from behind at a flat angle.</summary>
+    public const BaseMaterial3D.TextureFilterEnum Filter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+
     private const int LargestPlain = 2048;
     private const int MostThreads = 8;
 
@@ -121,7 +124,7 @@ public sealed class CloseUp : IDisposable
     public static StandardMaterial3D Sharpen(StandardMaterial3D material)
     {
         var copy = (StandardMaterial3D)material.Duplicate();
-        copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+        copy.TextureFilter = Filter;
         PlainSurface.Follow(copy);
         return copy;
     }

@@ -49,6 +49,20 @@ public sealed partial class WorldView
     private bool HasSoftLamps => HasEverything && m_Graphics[GraphicsParts.SoftLamps] > 0;
     private bool HasWindowLight => HasEverything && m_Graphics[GraphicsParts.SoftLamps] > 1 && !m_IsNight;
 
+    /// <summary>
+    /// Areas draw their shadows in a curved way of their own. The engine only prepares the programs for it once a point has used it, otherwise
+    /// the picture stops as soon as the first shape gets near such a lamp. So a point that nobody ever sees asks for it.
+    /// </summary>
+    private void PrepareSoftLamps()
+    {
+        if (HasSoftLamps)
+        {
+            Rid point = RenderingServer.OmniLightCreate();
+            RenderingServer.LightOmniSetShadowMode(point, RenderingServer.LightOmniShadowMode.DualParaboloid);
+            RenderingServer.FreeRid(point);
+        }
+    }
+
     private void AddSoftLights(GameMap map, IReadOnlyList<Core.Aabb> bodies)
     {
         m_SoftLamps.Clear();

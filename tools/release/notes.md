@@ -2,31 +2,23 @@
 
 **Deutsch**
 
-- **Waffen mit viel mehr Details**: Schrauben, Riffelung, Beschriftung und Kratzer sind aus der Nähe scharf
-- **Raytracing kennt im Match die ganze Map**: In 0.21.0 fehlten den Strahlen die meisten Wände und Böden, das Licht war dadurch schwächer und ging durch Wände. Mit Raytracing wartet das Bild am Anfang eines Matches auch nicht mehr auf die Grafikkarte
-- **Wasser spiegelt mit Raytracing** wirklich, was darum herum steht
-- **Echte Zielfernrohre**: Beim Zielen ist nur das Bild in der Linse vergrößert, Waffe und Umgebung bleiben zu sehen. Das kostet beim Zielen Bildrate. Schneller ist unter „Optionen“ und „Grafik“ die Einstellung „Zielfernrohr: ganzer Bildschirm“
-- **Der Rotpunkt liegt auf dem Ziel** statt auf dem Glas
-- **Waffen liegen näher an den Augen**, und der linke Arm ist gerade
-- **Lackiertes Metall ist glatt** und sieht nicht mehr aus wie Leder
-- **Behoben**: In Räumen wächst kein Gras mehr, und unter Dachkanten gibt es keine geraden Streifen aus Moos. Beim Wechsel der Map hält Raytracing an, bis die neue Map fertig geladen ist, damit die Grafikkarte nicht hängen bleibt
-
-**Wer noch 0.21.0 spielt, lässt Raytracing dort besser aus.** Es sieht nicht richtig aus, und beim Wechsel der Map kann das Spiel damit abstürzen.
+- **Neues Startmenü**: Spiel erstellen hat jetzt vier Schritte. Der letzte heißt „Modifikatoren“, dort liegt alles für den Spaß: Power-ups, Fallen, verrückte Treffer, Spaßwaffen und andere Schwerkraft. Wer das nicht braucht, wählt vorher „Gleich starten“
+- **Einstellungen passend zur Map**: Wasser, Alarm, Tageszeit und Wetter stehen nur noch dort, wo die Map sie hat. Vor den Einträgen stehen keine Ziffern mehr, die Zifferntasten gehen weiter
+- **Vier neue Spaßwaffen**: Der Laubbläser pustet Spieler, Granaten und lose Dinge weg. Der Schrumpfstrahler macht klein, die Peitsche aus Netzwerkkabel zieht heran, und auf der Bananenschale rutscht man aus
+- **Die schwächsten Bots heißen jetzt „Alte-Leute-Modus“**
+- **Das allererste Laden nach dem Update ist kürzer**, dafür ist der Download größer
+- **Behoben**: Das Bild stockt nicht mehr, wenn das Waffenmenü eine Waffe zum ersten Mal zeigt oder die Kill-Cam beginnt. Beim Beenden schließt das Fenster schneller
 
 **English**
 
-- **Weapons with far more details**: screws, grooves, letters and scratches are sharp from close up
-- **Ray tracing knows the whole map in a match**: in 0.21.0 the rays missed most walls and floors, so the light was weaker and went through walls. With ray tracing the picture also no longer waits for the graphics card at the start of a match
-- **Water mirrors with ray tracing** what really stands around it
-- **Real scopes**: only the picture in the lens is magnified while aiming, the weapon and everything around it stay visible. This costs frame rate while aiming. "Scope: whole screen" under "Options" and "Graphics" is faster
-- **The red dot lies on the target** instead of on the glass
-- **Weapons are held closer to the eyes**, and the left arm is straight
-- **Painted metal is smooth** and no longer looks like leather
-- **Fixed**: no more grass grows in rooms, and there are no straight strips of moss below the edges of roofs. Ray tracing stops while the next map is loaded, so that the graphics card does not get stuck
+- **New menu for your own match**: it now has four steps. The last one is called "Modifiers" and has everything for fun: power-ups, traps, funny hits, fun weapons and different gravity. If you do not need it, choose "Start right now" before
+- **Settings that fit the map**: water, alarm, time of day and weather are only there if the map has them. There are no digits in front of the entries any more, but the digit keys still work
+- **Four new fun weapons**: the leaf blower blows away players, grenades and loose things. The shrink ray makes people small, the whip of network cable pulls them in, and the banana peel makes them slip
+- **The weakest bots are now called "Old folks mode"**
+- **The very first loading after the update is shorter**, but the download is larger
+- **Fixed**: the picture no longer stops when the weapon menu shows a weapon for the first time or the kill cam begins. The window closes faster when you quit
 
-**If you still play 0.21.0, better leave ray tracing off there.** It does not look right, and the game can crash with it when the map changes.
-
-Das allererste Laden nach dem Update dauert gut anderthalb Minuten. Danach geht es wie gewohnt. / The very first loading after the update takes a good one and a half minutes. After that it is as usual.
+Alle brauchen 0.23.0, wer noch 0.22.0 hat, kann nicht beitreten. / Everybody needs 0.23.0, nobody can join with 0.22.0.
 
 ## Download
 

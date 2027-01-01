@@ -135,6 +135,7 @@ public sealed partial class GameServer
     /// <summary>The same for everybody. Clients only draw what the server says.</summary>
     public bool IsNight => Settings.TimeOfDay switch
     {
+        _ when !m_Map.Light.HasDaylight => m_Map.Light.IsNight,
         TimeOfDay.Day => false,
         TimeOfDay.Night => true,
         TimeOfDay.Random => m_RandomNight,

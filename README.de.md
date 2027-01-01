@@ -62,11 +62,11 @@ Tief stehende Sonne, Efeu und Laub, Regen, Gewitter und Nacht. Kann deine Grafik
 
 ## 42 Waffen, ein Schild und ein Huhn
 
-<img src="docs/bilder/waffen-de.png" alt="Alle 42 Waffen, der Schild und die vier Waffen der Spaß-Mod" width="100%">
+<img src="docs/bilder/waffen-de.png" alt="Alle 42 Waffen, der Schild und die acht Waffen der Spaß-Mod" width="100%">
 
 <img src="docs/bilder/waffen-nah-de.jpg" alt="Sechs Waffen in der Hand: Kestrel R5, Ocelot 38, Walrus M6, Mule 44, Horizon 50 und Dragonfly 10" width="100%">
 
-Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Beim Zielfernrohr vergrößert nur die Linse, und im Magazin siehst du, ob noch Patronen drin sind. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Jede Taste lässt sich in den Optionen ändern, auch auf Maustasten und Mausrad. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn und seine drei Freunde gehören zur Spaß-Mod, und die ist ab Werk aus.
+Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Beim Zielfernrohr vergrößert nur die Linse, und im Magazin siehst du, ob noch Patronen drin sind. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Jede Taste lässt sich in den Optionen ändern, auch auf Maustasten und Mausrad. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod, genau wie Laubbläser, Schrumpfstrahler, Bananenschale und die Peitsche aus Netzwerkkabel. Du schaltest sie beim Erstellen unter **Modifikatoren** ein.
 
 ## Einer hat die Mod, gleich haben sie alle
 
@@ -94,7 +94,7 @@ Spielen und sagen, was hakt, hilft am meisten: einfach ein [Issue](https://githu
 
 - [Spielanleitung](docs/SPIELANLEITUNG.md), [Server](docs/SERVER.md), [Mod-Anleitung](docs/MODS.md), [Waffen](docs/WAFFEN.md)
 - [Konzept](docs/SubnetZero-Konzept.md), [Bauauftrag](docs/SubnetZero-Bauauftrag.md), [Entscheidungen](docs/ENTSCHEIDUNGEN.md)
-- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md), [Phase 13](docs/TEST-PHASE-13.md), [Phase 15](docs/TEST-PHASE-15.md), [Phase 16](docs/TEST-PHASE-16.md), [Phase 17](docs/TEST-PHASE-17.md), [Phase 18](docs/TEST-PHASE-18.md), [Phase 19](docs/TEST-PHASE-19.md), [Phase 20](docs/TEST-PHASE-20.md), [Phase 21](docs/TEST-PHASE-21.md), [Phase 22](docs/TEST-PHASE-22.md), [Phase 23](docs/TEST-PHASE-23.md), [Phase 24](docs/TEST-PHASE-24.md)
+- Testanleitungen: [Phase 1](docs/TEST-PHASE-1.md), [Phase 2](docs/TEST-PHASE-2.md), [Phase 3](docs/TEST-PHASE-3.md), [Phase 4](docs/TEST-PHASE-4.md), [Phase 5](docs/TEST-PHASE-5.md), [Phase 6](docs/TEST-PHASE-6.md), [Phase 7](docs/TEST-PHASE-7.md), [Phase 8](docs/TEST-PHASE-8.md), [Phase 9](docs/TEST-PHASE-9.md), [Phase 11](docs/TEST-PHASE-11.md), [Phase 12](docs/TEST-PHASE-12.md), [Phase 13](docs/TEST-PHASE-13.md), [Phase 15](docs/TEST-PHASE-15.md), [Phase 16](docs/TEST-PHASE-16.md), [Phase 17](docs/TEST-PHASE-17.md), [Phase 18](docs/TEST-PHASE-18.md), [Phase 19](docs/TEST-PHASE-19.md), [Phase 20](docs/TEST-PHASE-20.md), [Phase 21](docs/TEST-PHASE-21.md), [Phase 22](docs/TEST-PHASE-22.md), [Phase 23](docs/TEST-PHASE-23.md), [Phase 24](docs/TEST-PHASE-24.md), [Phase 25](docs/TEST-PHASE-25.md)
 
 </details>
 

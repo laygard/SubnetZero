@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="SubnetZero"
-config/version="0.22.0"
+config/version="0.23.0"
 run/main_scene="res://Main.tscn"
 config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
@@ -21,6 +21,10 @@ window/stretch/aspect="expand"
 
 project/assembly_name="SubnetZero"
 project/solution_directory="../.."
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/shader_cache/plugin.cfg")
 
 [shader_globals]
 

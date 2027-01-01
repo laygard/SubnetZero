@@ -55,8 +55,8 @@ public sealed record MenuPage(
 }
 
 /// <summary>
-/// Numbered menu. Keys 1 to 9 select, 0 goes back, and everything can be clicked. With a free mouse it is a sheet with
-/// controls, during the movement a small list.
+/// Keys 1 to 9 select, 0 goes back, and everything can be clicked. With a free mouse it is a sheet with controls and without
+/// any digits on it, during the movement a small numbered list.
 /// The arrow keys and Enter work as well. Next to the list there is room for a picture of the current entry.
 /// Mods create their menus through the same class.
 /// </summary>
@@ -323,9 +323,9 @@ public sealed partial class TextMenu : Control
         Refresh();
     }
 
-    /// <param name="number">Of an entry on a sheet, below 0 for the lines under them.</param>
+    /// <param name="number">Of an entry on a sheet, below 0 for the way back.</param>
     private Action ActionOf(int number) =>
-        number == MenuSheet.MoreNumber ? () => Select(ItemsPerPage) : number < 0 ? m_Page!.Back : m_Items[number].Action ?? (() => { });
+        number < 0 ? m_Page!.Back : m_Items[number].Action ?? (() => { });
 
     /// <summary>Arrows, Enter, Tab and Backspace on a sheet.</summary>
     private bool UseSheetKey(Key key)
@@ -406,7 +406,7 @@ public sealed partial class TextMenu : Control
     }
 
     /// <summary>The sheet instead of the list. False while the player looks around at the same time.</summary>
-    private bool ShowSheet(IReadOnlyList<MenuItem> items, int digits, string title, string back, string more, string note)
+    private bool ShowSheet(IReadOnlyList<MenuItem> items, string title, string back, string note)
     {
         m_Items = items;
         if (m_Page!.Grid is not null || Input.MouseMode == Input.MouseModeEnum.Captured)
@@ -418,16 +418,9 @@ public sealed partial class TextMenu : Control
 
         m_Panel.Visible = false;
         MoveEdit(m_Sheet.Slot);
-        var numbers = new List<int>();
-        int place = -m_FirstItem;
-        foreach (MenuItem item in items)
-        {
-            numbers.Add(!item.IsHeading && ++place >= 1 && place <= digits ? place : -1);
-        }
-
         IReadOnlyList<MenuTab> tabs = m_Page.Tabs?.Invoke() ?? [];
         float top = m_Page.Bare ? 230 : m_Corner.Y;
-        m_Sheet.Show(new SheetContent(title, tabs, items, numbers, back, more, note, m_Page.Cards, m_Page.Bare), m_Entry, Size.Y - top - 40);
+        m_Sheet.Show(new SheetContent(title, tabs, items, back, note, m_Page.Cards, m_Page.Bare), m_Entry, Size.Y - top - 40);
         m_Sheet.Position = m_Page.Bare ? new Vector2(m_Corner.X, Size.Y - m_Sheet.GetCombinedMinimumSize().Y - 40) : m_Corner;
         MenuItem? marked = m_Entry is int number && number >= 0 && number < items.Count ? items[number] : null;
         MenuPreview? preview = marked?.Preview ?? m_Page.Preview?.Invoke() ?? (m_Page.Bare ? null : items.FirstOrDefault(item => item.Chosen)?.Preview);
@@ -642,9 +635,7 @@ public sealed partial class TextMenu : Control
 
         // Rebuilding while the mouse button is down would swallow clicks, so only do it when something changed.
         string shown = string.Join('\n', [title, .. lines.Select(line => $"{line.Text}|{line.Action is not null}"), back, note]);
-        int later = items.Count - m_FirstItem - visibleCount;
-        string more = !paged ? "" : later > 0 ? Loca.Text("common.more_digits", Math.Min(later, visibleCount)) : Loca.Text("common.first_digits");
-        bool grid = ShowGrid(title, note) || ShowSheet(all, paged ? visibleCount : ItemsPerPage, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), more, note);
+        bool grid = ShowGrid(title, note) || ShowSheet(all, title, m_Page.BackText?.Invoke() ?? Loca.Text("common.back"), note);
         if (shown == m_Shown)
         {
             if (!grid)

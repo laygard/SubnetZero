@@ -62,6 +62,9 @@ public sealed partial class GameSession
     /// <summary>The world stands, the graphics card gets to know it.</summary>
     public bool IsPreparingGraphics { get; private set; }
 
+    /// <summary>Every program exists that the engine can translate without a graphics card.</summary>
+    public bool KnowsShaders { get; private set; }
+
     /// <summary>That takes unusually long, because it has never happened on this computer before.</summary>
     public bool TakesLonger => m_World.WarmUp.IsLong || (m_World.WarmUp.IsNewCard && !WaitsForPlayer);
 
@@ -264,6 +267,8 @@ public sealed partial class GameSession
         {
             yield return step;
         }
+
+        KnowsShaders = true;
 
         m_Files = new BackgroundWork(files);
         while (!m_Files.IsDone)

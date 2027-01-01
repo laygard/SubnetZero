@@ -106,6 +106,19 @@ public sealed partial class GameServer
             m_Projectiles.Remove(projectile);
             // Whoever has left cannot get any points for it.
             Session? owner = m_Sessions.ContainsValue(projectile.Owner) ? projectile.Owner : null;
+            if (projectile.Load is null && weapon.Projectile!.Radius <= 0 && !stopped && m_Scripts.HasHandlers("ProjectileLanded"))
+            {
+                Vector3 place = victim is null ? projectile.Entity.Position : hit.End;
+                double? landed = m_Scripts.RaiseChangeable(
+                    "ProjectileLanded", [("player", owner), ("weapon", weapon.Id), ("position", place), ("victim", victim), ("distance", Vector3.Distance(projectile.Start, place))], "distance");
+                // A script makes something of its own out of it.
+                if (landed is null && victim is null)
+                {
+                    projectile.Entity.Remove();
+                    continue;
+                }
+            }
+
             if (projectile.Load is string load)
             {
                 projectile.Entity.Remove();

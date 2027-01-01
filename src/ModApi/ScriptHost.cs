@@ -20,7 +20,7 @@ public sealed partial class ScriptHost
     private static readonly HashSet<string> m_KnownEvents =
     [
         "MatchStart", "MatchEnd", "PhaseChanged", "PhaseEnded", "PlayerJoin", "PlayerLeave", "TeamChanged", "PlayerSpawn", "PlayerDamage", "PlayerDeath",
-        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed",
+        "WeaponFired", "BuyRequest", "ItemBought", "WeaponPickup", "WeaponDropped", "UsePressed", "UseReleased", "ZoneEntered", "ZoneLeft", "ActionPressed", "ActionReleased", "EntityTouched", "EntityAlarmed", "ProjectileLanded",
         "DecorDamage", "DecorBroken", "WallBroken", "Tick",
     ];
 
@@ -337,6 +337,26 @@ public sealed partial class ScriptHost
                 (int)Math.Clamp(LuaConvert.ToNumber(values["damage"]) ?? 100, 0, 100000), FindPlayer(mod, values["owner"]));
             return null;
         });
+        Game("push", arguments =>
+        {
+            LuaTable values = LuaLibrary.Table(state, arguments, 0, "push");
+            Vector3 direction = Vector(state, [values["direction"]], 0, "push");
+            if (direction.LengthSquared() < 1e-6f)
+            {
+                throw state.Error("push needs a direction");
+            }
+
+            float Number(string key, double standard, double least, double most) => (float)Math.Clamp(LuaConvert.ToNumber(values[key]) ?? standard, least, most);
+            state.Step(500);
+            return (double)m_World.Push(new PushDescription(
+                Vector(state, [values["position"]], 0, "push"), Vector3.Normalize(direction), Number("range", 8, 0.1, 50), Number("angle", 30, 1, 180), Number("speed", 5, -30, 30))
+            {
+                Lift = Number("lift", 0, 0, 20),
+                Most = Number("most", 30, 0, 30),
+                Players = values["players"] is not false,
+                Owner = FindPlayer(mod, values["owner"]),
+            });
+        });
         Game("clear_field", _ =>
         {
             m_World.ClearField();
@@ -448,6 +468,7 @@ public sealed partial class ScriptHost
             (result["name"], result["class"]) = (weapon.NameKey, weapon.Class.ToString().ToLowerInvariant());
             result["banned"] = m_World.IsBanned(weapon.Id);
             result["party"] = weapon.Party;
+            result["harmless"] = weapon.Harmless;
             return result;
         });
         Game("weapons", _ =>

@@ -2,6 +2,14 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 25: Version 0.23.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Neue Spaßwaffen | Peitsche, Laubbläser, Schrumpfstrahler und Bananenschale liegen in der Mod „fun“ und arbeiten über Skripte | Wer keine will, hat sie nicht, und eigene Mods können dasselbe. |
+| Waffen ohne Schaden | Laubbläser und Bananenschale gibt es nicht in Gun Game, und Bots nehmen sie nicht | Dort käme man mit ihnen nicht weiter, und ein Bot würde damit nur herumstehen. |
+| Mitspieler mit 0.22.0 | Sie können nicht beitreten und bekommen gesagt, warum | Waffen und Skripte können mehr als vorher. Mit demselben Stand bei allen gibt es keine halben Fehler. |
+
 ## Phase 24: Version 0.22.0
 
 | Thema | Entscheidung | Grund |
@@ -125,7 +133,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
-| Ablauf | Drei Schritte: Modus, Map, Einstellungen. Modus und Map in beliebiger Reihenfolge | Manche wollen einen Modus spielen, andere eine Map. Eine Frage je Seite ist auch für Neue klar. |
+| Ablauf | Vier Schritte: Modus, Map, Einstellungen, Modifikatoren. Modus und Map in beliebiger Reihenfolge | Manche wollen einen Modus spielen, andere eine Map. Eine Frage je Seite ist auch für Neue klar. Der Spaß-Teil hat seine eigene Seite, wer ihn nicht will, startet gleich aus den Einstellungen. |
+| Einstellungen je Map | Nur was auf der Map etwas bewirkt: Wasser, Alarm, Tageszeit, Wetter, Tiere und sprengbare Wände fehlen, wo es sie nicht gibt | Ein Schalter ohne Wirkung verwirrt. Bei mehreren Maps nacheinander reicht es, wenn eine davon passt. |
+| Ziffern | In Menüs mit Maus nicht mehr zu sehen, die Tasten gehen weiter. Kaufmenü und kleine Liste zeigen sie | Sie lenken von den Bildern ab, und die meisten klicken. |
 | Wie zuletzt | Eigene Karte, die gleich zu den Einstellungen führt | Wer jeden Abend dasselbe spielt, soll nicht jedes Mal alles durchklicken. |
 | Passt nicht zusammen | Grau mit Grund, am Ende der Liste | Verschwundene Maps sucht man. Taktik ohne Ziele hat noch nie funktioniert. |
 | Einstellungen | Drei bis vier wichtige je Modus (`"main"` in seiner Datei), der Rest unter „Alle Regeln“ | Taktik hat zwanzig Zahlen, die meisten ändert niemand. |
@@ -231,7 +241,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Laden: Esc | Bricht beim Beitreten ab. Beim Mapwechsel öffnet es das Menü | Der Host würde sonst mit einer Taste das Spiel aller beenden. |
 | Granaten überall | Freie Waffenwahl: drei je Leben, einstellbar. Shop: kaufen. TTT: Rauch, Blend und Täuschung liegen herum. Nicht in Prop Hunt und Gun Game | Wunsch des Besitzers. Im TTT bleibt die tödliche Granate der Vorteil der Verräter. |
 | Granate mit einer Taste | `G`, Fallenlassen liegt auf `J` | `J` ist frei und liegt auf jeder Tastatur gleich. Weit genug weg, um die Waffe nicht aus Versehen zu verlieren. |
-| Schwächste Bots | „Pillermann“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
+| Schwächste Bots | „Alte-Leute-Modus“ hat intern die 5 | 0 bis 4 stehen schon in Einstellungen und Serverdateien und behalten ihre Bedeutung. |
 | PR 14 | Aus der älteren Fassung kommen Tempo mit Flagge, versteckte Flagge und Zurückholen nur durch Warten, alles einstellbar. Der zerbrechende Schild nicht | Der Schild hat mit seiner Größe und dem Tempo schon genug Nachteile. |
 
 ## Phase 13: Version 0.12.0
