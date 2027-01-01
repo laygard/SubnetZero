@@ -133,7 +133,7 @@ def _network_plug(m):
 
 
 def cable_whip(m):
-    """A network cable on a handle. The coil hangs in front of the hand and the plug swings ahead."""
+    """A network cable on a handle. The coil sits above the hand and the end with the plug hangs down."""
     cable = surface("stripe", (0.02, 0.17, 0.62), 0.42, 0.0, 0.3, (0.1, 0.3, 0.7), bump=0.00005, bump_scale=900)
     parts = [
         lathe([(-0.085, 0.006), (-0.082, 0.0155), (-0.074, 0.0175), (-0.066, 0.0155), (-0.02, 0.0138), (0.03, 0.0146), (0.062, 0.0165), (0.07, 0.0185), (0.078, 0.0165), (0.082, 0.009)], 0, m["rubber"], sides=40),
@@ -148,12 +148,13 @@ def cable_whip(m):
         a = k / steps * 2 * math.pi
         loose = 1 + 0.05 * math.sin(k * 1.7)
         way.append((-0.016 + 0.0105 * k / steps + 0.002 * math.sin(k * 2.3), 0.185 - 0.055 * math.cos(a) * loose, -0.052 + 0.058 * math.sin(a + 0.9) * loose))
-    way += [(0.022, 0.16, 0.012), (0.018, 0.23, 0.026), (0.008, 0.31, 0.018), (-0.006, 0.39, -0.006), (-0.01, 0.46, -0.012), (-0.004, 0.515, 0.004)]
     parts.append(_sweep(way, 0.0036, cable))
+    # The game lets this end swing and throws it out, see weapon_split.py.
+    parts.append(_sweep([(0.002, 0.244, 0.004), (0.006, 0.249, -0.06), (-0.003, 0.246, -0.14), (0.004, 0.248, -0.21), (0.002, 0.247, -0.27)], 0.0036, cable))
     parts.append(box((0.002, 0.185, 0.009), (0.05, 0.013, 0.013), m["polymer"], 0.003))
     for part in _network_plug(m):
-        parts.append(move(part, Matrix.Translation((-0.001, 0.548, 0.019)) @ Matrix.Rotation(0.35, 4, "X") @ Matrix.Scale(1.5, 4)))
-    return parts, (0, 0.56, 0.02), None
+        parts.append(move(part, Matrix.Translation((0.002, 0.247, -0.3)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Scale(1.5, 4)))
+    return parts, (0, 0.247, 0), None
 
 
 def leaf_blower(m):

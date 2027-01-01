@@ -48,6 +48,9 @@ public enum ShotLook
     Spark,
     Confetti,
     Paint,
+
+    /// <summary>A cord that lashes out to the place of the hit and comes back.</summary>
+    Whip,
 }
 
 /// <summary>What a thrown weapon does.</summary>

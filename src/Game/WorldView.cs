@@ -830,7 +830,7 @@ public sealed partial class WorldView : Node3D
         }
 
         // Paint, sparks and confetti hurt without a wound. A thing that bleeds would tell who hides in it.
-        if (weapon is null || weapon.Look is not (ShotLook.Bullet or ShotLook.Hidden) || victim.IsDisguised || direction == Vector3.Zero || Settings.Blood <= 0)
+        if (weapon is null || weapon.Look is not (ShotLook.Bullet or ShotLook.Hidden or ShotLook.Whip) || victim.IsDisguised || direction == Vector3.Zero || Settings.Blood <= 0)
         {
             return;
         }
@@ -1112,6 +1112,24 @@ public sealed partial class WorldView : Node3D
                 m_Impacts.Wade(target + (side * ((i * 0.9f) - 1.3f)) + (Vector3.Up * (1 - ground)), i == 3 ? 2.6f : 1, eye);
             }
         }
+    }
+
+    /// <summary>The end of a whip: a few short sparks across its way.</summary>
+    private void ShowCrack(Vector3 place, Vector3 way)
+    {
+        if (place.DistanceTo(Eye) < 0.8f)
+        {
+            return;
+        }
+
+        Vector3 side = (Mathf.Abs(way.Y) > 0.95f ? Vector3.Right : Vector3.Up).Cross(way).Normalized();
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 spark = ((side.Rotated(way, (i * Mathf.Tau / 6) + 0.3f) * 0.8f) - (way * 0.5f)).Normalized();
+            AddBeam(place + (spark * 0.05f), place + (spark * (i % 2 == 0 ? 0.22f : 0.14f)), 0.007f, m_SparkMaterial, 0.07);
+        }
+
+        AddTemporary(new OmniLight3D { Position = place - (way * 0.15f), LightColor = new Color(0.7f, 0.85f, 1), LightEnergy = 1.2f, OmniRange = 2 }, 0.05);
     }
 
     private void AddTemporary(Node3D node, double seconds)
@@ -1427,7 +1445,9 @@ public sealed partial class WorldView : Node3D
         m_ViewSun.Visible = m_SunShare > 0.01f;
     }
 
-    public void ShowShot(Vector3 from, IReadOnlyList<TraceResult> ends, Weapon weapon, uint seed)
+    /// <param name="held">What the shooter has in the hands.</param>
+    /// <param name="aim">Where the shooter looks.</param>
+    public void ShowShot(Vector3 from, IReadOnlyList<TraceResult> ends, Weapon weapon, uint seed, WeaponModel? held = null, Vector3 aim = default)
     {
         if (weapon.Projectile is not null || ends.Count == 0)
         {
@@ -1452,6 +1472,10 @@ public sealed partial class WorldView : Node3D
             case ShotLook.Paint:
                 ShowPaint(first, weapon, from, seed);
                 return;
+            case ShotLook.Whip:
+                // The cord needs some room, also if somebody stands right in front of it.
+                AddTemporary(new WhipCord(held, from, from.DistanceTo(first) < 1.5f ? from + (aim * 1.5f) : first, ShowCrack), WhipCord.Seconds);
+                break;
         }
 
         foreach (TraceResult end in ends)

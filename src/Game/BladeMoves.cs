@@ -117,6 +117,8 @@ public static class BladeMoves
                 : Along(share, rest, 0.18f, new(new(0.3f, 0.02f, -0.3f), 62, 2, -22, 15), new(new(0.08f, -0.09f, -0.58f), 10, 18, -40, -30), 0.52f, new(new(-0.16f, -0.27f, -0.46f), -10, 46, -52, -30)),
             SwingStyle.Claw => Claw(other, share),
             SwingStyle.Chop => Along(share, rest, 0.2f, new(new(0.2f, 0.05f, -0.27f), 74, 6, other ? -14 : 4, 15), new(new(0.11f, -0.13f, -0.55f), 18, 24, other ? -16 : 6, -35), 0.5f, new(new(other ? -0.02f : 0.06f, -0.27f, -0.5f), -2, 26, other ? -24 : 4, -35)),
+            // Like an axe over the shoulder, but it stops on the right, so that the cord is seen on its way from there to the middle.
+            SwingStyle.Lash => Along(share, rest, 0.2f, new(new(0.24f, 0.05f, -0.27f), 74, 2, 4, 15), new(new(0.27f, -0.17f, -0.55f), 20, 10, 4, -30), 0.5f, new(new(0.28f, -0.25f, -0.5f), 4, 14, 4, -33)),
             _ => other
                 ? Along(share, rest, 0.18f, new(new(-0.05f, -0.08f, -0.46f), 30, 60, 38, 8), new(new(0.1f, -0.13f, -0.56f), 16, 22, 46, -34), 0.52f, new(new(0.28f, -0.26f, -0.44f), -10, -18, 58, -35))
                 : Along(share, rest, 0.18f, new(new(0.28f, 0.04f, -0.29f), 66, 0, -16, 15), new(new(0.09f, -0.12f, -0.56f), 14, 22, -34, -34), 0.52f, new(new(-0.12f, -0.27f, -0.46f), -12, 40, -44, -35)),
@@ -153,5 +155,5 @@ public static class BladeMoves
     }
 
     /// <summary>How long a blow is shown.</summary>
-    public static float SecondsOf(Weapon weapon) => Math.Min(weapon.Swing == SwingStyle.Chop ? 0.85f : 0.6f, 60 / weapon.FireRateRpm * 0.95f);
+    public static float SecondsOf(Weapon weapon) => Math.Min(weapon.Swing is SwingStyle.Chop or SwingStyle.Lash ? 0.85f : 0.6f, 60 / weapon.FireRateRpm * 0.95f);
 }

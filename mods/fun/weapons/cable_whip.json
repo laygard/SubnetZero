@@ -11,7 +11,7 @@
   "headMultiplier": 1.5,
   "pellets": 1,
   "fireRateRpm": 75,
-  "automatic": true,
+  "automatic": false,
   "magazine": 0,
   "reserve": 0,
   "reloadSeconds": 0,
@@ -23,7 +23,8 @@
   "spreadStanding": 0,
   "spreadRunning": 0,
   "spreadInAir": 0,
-  "swing": "slash",
+  "swing": "lash",
+  "look": "whip",
   "recoilRecoveryPerSecond": 10,
   "recoil": [
     [0, 0]
