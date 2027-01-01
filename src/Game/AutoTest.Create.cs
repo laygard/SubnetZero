@@ -35,6 +35,11 @@ public sealed partial class AutoTest
             (() => Choose("map", "arena"), () => On("maps.title"), "grey-stays"),
             (m_Main.ShowMaps, () => On("maps.title"), "maps-again"),
             (() => Choose("map", "wadi"), () => On("create.settings_title") && settings.HostMap == "base:wadi" && Shown.Contains(Setting("start_money")), "settings-tactical"),
+            // The first entry leads on to the last step. What belongs to a modifier comes with it.
+            (() => Press(Key.Enter), () => On("create.modifiers_title") && !Shown.Contains(Loca.Text("rules.funny_hits_damage")) && Shown.Contains(Loca.Text("modifiers.not_in_mode")), "modifiers"),
+            (() => SelectLine(Loca.Text("rules.funny_hits")), () => On("create.modifiers_title") && Shown.Contains(Loca.Text("rules.funny_hits_damage")), "modifiers-more"),
+            (() => SelectLine(Loca.Text("rules.funny_hits")), () => !Shown.Contains(Loca.Text("rules.funny_hits_damage")), "modifiers-less"),
+            (() => Press(Key.Escape), () => On("create.settings_title"), "back-to-settings"),
             // Back goes one step, not out of the menu.
             (() => Press(Key.Escape), () => On("maps.title"), "back-to-maps"),
             (() => Press(Key.Escape), () => On("modes.title"), "back-to-modes"),
@@ -45,6 +50,10 @@ public sealed partial class AutoTest
             (() => Press(Key.Key9), () => Grey("mode", "tactical"), "modes-freibad-grey"),
             (m_Main.ShowModes, () => On("modes.title"), "modes-again"),
             (() => Choose("mode", "prop_hunt"), () => On("create.settings_title") && !Shown.Contains(Loca.Text("bots.title_short")) && Shown.Contains(Setting("hide_time")), "settings-prop-hunt"),
+            (() => Press(Key.Enter), () => On("create.modifiers_title"), "modifiers-prop-hunt"),
+            (() => SelectLine(Loca.Text("modifiers.fun_weapons")), () => On("create.modifiers_title") && settings.Mods.Contains("fun"), "fun-weapons"),
+            (() => SelectLine(Loca.Text("modifiers.fun_weapons")), () => On("create.modifiers_title") && !settings.Mods.Contains("fun"), "no-fun-weapons"),
+            (() => Press(Key.Escape), () => On("create.settings_title"), "settings-again"),
             (() => SelectLine(Loca.Text("host.rules")), () => Shown.Contains(Loca.Text("rules.presets")), "rules"),
             (() => Press(Key.Escape), () => On("create.settings_title"), "back-from-rules"),
             // The mode decides again, and its map is not allowed any more.

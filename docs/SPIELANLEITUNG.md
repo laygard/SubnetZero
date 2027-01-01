@@ -43,11 +43,11 @@ cd SubnetZero-*-linux
 
 ## 3. Beitreten
 
-Jedes Menü bedienst du mit den Zifferntasten oder der Maus, `0` geht zurück. Pfeiltasten und `Enter` gehen auch.
+Jedes Menü bedienst du mit der Maus oder mit Pfeiltasten und `Enter`, `Esc` geht zurück. Die Zifferntasten wählen die Einträge von oben nach unten, auch wenn sie nicht davorstehen.
 
-1. `1` **Spiel suchen (LAN)**. Server erscheinen nach höchstens zwei Sekunden.
+1. **Spiel suchen (LAN)**. Server erscheinen nach höchstens zwei Sekunden.
 2. Einen Server mit der Maus oder den Pfeilen auswählen. Rechts steht, was dich dort erwartet: Map, Modus, Bots, Power-ups und die anderen Einstellungen. Was der Host geändert hat, ist farbig. Dasselbe siehst du noch einmal, während die Map lädt.
-3. `Enter` oder die Ziffer vor dem Server drücken, beim ersten ist das `2`.
+3. Den Server anklicken oder `Enter` drücken.
 4. Fehlende Mods lädt das Spiel automatisch vom Host. Ist alles geladen, bleiben die Infos stehen, bis du **OK** drückst.
 5. In Modi mit Teams wählst du danach **Terror**, **Anti-Terror** oder **Automatisch**. Ein Team mit mehr Spielern ist gesperrt, solange die Teams ausgeglichen werden und dort kein Bot Platz machen kann. Bis zur Wahl kann dich niemand treffen, das Spiel der anderen läuft weiter.
 
@@ -55,10 +55,10 @@ Deinen Namen änderst du unter **Optionen**.
 
 ## 4. Hosten
 
-1. `2` **Spiel erstellen**.
-2. Aussuchen, womit du anfängst: **Zuerst den Modus**, **Zuerst die Map** oder **Wie zuletzt**. Oben siehst du die drei Schritte Modus, Map und Einstellungen, fertige kannst du wieder anklicken. Was nicht zusammenpasst, ist grau: Taktik geht nur auf Maps mit den Zielen A und B. Beim ersten Mal ist „Wie zuletzt“ ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
-   Zum Schluss stehen dort nur die Einstellungen, die zum Modus gehören, dazu Bots und Passwort. Alles andere liegt unter **Alle Regeln**. Mit der Tastatur wählen die Pfeile, `Enter` geht weiter und `Esc` einen Schritt zurück.
-3. `1` **Starten**, bei Bedarf die Firewall für private Netzwerke erlauben.
+1. **Spiel erstellen**.
+2. Aussuchen, womit du anfängst: **Zuerst den Modus**, **Zuerst die Map** oder **Wie zuletzt**. Oben siehst du die vier Schritte Modus, Map, Einstellungen und Modifikatoren, fertige kannst du wieder anklicken. Was nicht zusammenpasst, ist grau: Taktik geht nur auf Maps mit den Zielen A und B. Beim ersten Mal ist „Wie zuletzt“ ein Deathmatch, in dem Bots die freien Plätze bis acht Spieler füllen.
+   Unter **Einstellungen** steht nur, was zum Modus gehört, dazu Bots, Passwort und was es nur auf dieser Map gibt, zum Beispiel steigendes Wasser im Pegelturm oder den Alarm im U-Boot. **Gleich starten** überspringt den letzten Schritt. Dort, unter **Modifikatoren**, liegt alles für den Spaß: Power-ups, Fallen, verrückte Treffer, Spaßwaffen und andere Schwerkraft. Alles Übrige liegt unter **Alle Regeln**. Mit der Tastatur wählen die Pfeile, `Enter` geht weiter und `Esc` einen Schritt zurück.
+3. **Starten**, bei Bedarf die Firewall für private Netzwerke erlauben.
 
 Links am Bildschirm steht deine Adresse, falls jemand sie braucht. Später zeigt `Tab` sie wieder.
 

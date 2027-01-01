@@ -22,6 +22,9 @@ public static class MatchFacts
         ["power_up_time"] = "power_ups", ["funny_hits_damage"] = "funny_hits", ["funny_hits_time"] = "funny_hits", ["water_speed"] = "water", ["air_time"] = "water", ["kill_cam_time"] = "kill_cam",
     };
 
+    /// <summary>The rule without which this one means nothing, or null.</summary>
+    public static string? NeededBy(string id) => m_Needs.GetValueOrDefault(id);
+
     /// <summary>Said in another way, see <see cref="Of"/>.</summary>
     private static readonly string[] m_Special = ["time_of_day", "weather", "water"];
 
@@ -51,7 +54,7 @@ public static class MatchFacts
         }
 
         facts.Add(new(Loca.Text("rules.time_of_day"), Loca.Text(info.Night ? "rules.time_night" : "rules.time_day"), changed.ContainsKey("time_of_day")));
-        if (info.Weather != Weather.Dry || changed.ContainsKey("weather"))
+        if (info.Weather != Weather.Dry || (changed.ContainsKey("weather") && map?.Light.HasWeather != false))
         {
             facts.Add(new(Loca.Text("rules.weather"), Loca.Text(info.Weather switch { Weather.Rain => "rules.weather_rain", Weather.Storm => "rules.weather_storm", _ => "rules.weather_dry" }), changed.ContainsKey("weather")));
         }
@@ -80,7 +83,7 @@ public static class MatchFacts
         bool Matters(string id) => (id != "friendly_fire" || mode?.HasTeams != false) && (id != "balance_teams" || mode?.ChoosesTeams != false)
             && (id != "grenades" || mode is null || (mode.StartsWithGrenades && ValueOf("shop") < 0.5) || (mode.HasGrenades && ValueOf("grenades") == 0))
             && (id != "respawn_time" || mode?.Respawn != false)
-            && (id is not ("water_speed" or "air_time") || map?.Water is not null)
+            && (map is null ? id is not ("water_speed" or "air_time") : CommonRules.MattersOn(id, map))
             && (!m_Needs.TryGetValue(id, out string? other) || ValueOf(other) > 0);
     }
 

@@ -460,6 +460,19 @@ public sealed partial class Main : Node
             ModsNote));
     }
 
+    private void SwitchMod(string id, bool on)
+    {
+        List<string> wanted = [.. m_Settings.Mods.Where(other => other != id)];
+        if (on)
+        {
+            wanted.Add(id);
+        }
+
+        string? problem = TryLoadMods(wanted);
+        m_Notice = problem is null ? "" : Loca.Text("mods.problem", problem);
+        m_Settings.Mods = problem is null ? wanted : m_Settings.Mods;
+    }
+
     private MenuItem ModItem(string folder)
     {
         string id = Path.GetFileName(folder);
@@ -475,13 +488,7 @@ public sealed partial class Main : Node
             return new MenuItem($"{id}   ({Loca.Text("mods.broken")})", () => m_Notice = exception.Message);
         }
 
-        void Switch()
-        {
-            List<string> wanted = active ? m_Settings.Mods.Where(other => other != id).ToList() : [.. m_Settings.Mods, id];
-            string? problem = TryLoadMods(wanted);
-            m_Notice = problem is null ? "" : Loca.Text("mods.problem", problem);
-            m_Settings.Mods = problem is null ? wanted : m_Settings.Mods;
-        }
+        void Switch() => SwitchMod(id, !active);
 
         return new MenuItem(Loca.Text(active ? "mods.on" : "mods.off", name), () =>
         {
