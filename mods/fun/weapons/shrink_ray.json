@@ -1,0 +1,41 @@
+{
+  "id": "fun:shrink_ray",
+  "nameKey": "weapon.shrink_ray",
+  "model": "assets/shrink_ray.glb",
+  "class": "pistol",
+  "slot": 2,
+  "menuPosition": 7,
+  "price": 0,
+  "armorPenetration": 1,
+  "damage": 16,
+  "headMultiplier": 1.5,
+  "pellets": 1,
+  "fireRateRpm": 100,
+  "automatic": false,
+  "magazine": 6,
+  "reserve": 24,
+  "reloadSeconds": 1.8,
+  "range": 45,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.02,
+  "loudness": 0.5,
+  "spreadStanding": 0.4,
+  "spreadRunning": 1.5,
+  "spreadInAir": 4,
+  "aim": {
+    "eye": 0.3
+  },
+  "cycle": "none",
+  "reloadStyle": "front",
+  "look": "spark",
+  "recoilRecoveryPerSecond": 8,
+  "recoil": [
+    [0, 0],
+    [0.1, 1.2]
+  ],
+  "party": true,
+  "sounds": {
+    "shot": "assets/shot_shrink.wav"
+  }
+}
