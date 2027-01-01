@@ -11,13 +11,14 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows muzzle flashes, explosions and burning ground on a map, moment by moment, without a match. Start with:
-/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
+/// godot --fixed-fps 60 -- --fire folder --place map,x,y,z,yaw[,pitch] [--weapons id,id] [--blasts 8.5,5,0] [--burning 3.4] [--smokes 3.6 [--measure 1]] [--quality 0-3] [--size 960,540] [--parts glow=0]
 /// [--only-sights 1]: of each weapon only what one sees while aiming, [--sight-cost 1]: and what that costs, only with a real card
 /// [--compare rays=1/rays=2] [--stay 1] [--calm 3] [--weather 1|2] [--flash 3] [--moments 9,36] [--views "from x,y,z,to x,y,z,explosion x,y,z,radius,frames…;…"], a single number instead of an explosion: so many bullet holes
 /// [--map-views overview,street]: places, or how many of them, from <see cref="Tour.MapViews"/>
 /// [--turning 3]: one picture of a view that turns by so many degrees each time
 /// [--compare soft_lamps=1/soft_lamps=2]: each of these places once more with other parts, without loading again
 /// [--people x,z,yaw,character,person,weapon,speed[,crouched[,turn[,fall[,shoots[,pitch]]]]]/…]: figures that have just walked to these places, weapons by their number in the list, turn in degrees per second, a fall in meters, 1 to shoot, look up in degrees; [--film 6]: a picture of it every so many frames
+/// [--flood 10.6]: how high the water stands on a map where it rises
 /// [--hits upscaling=0/glow=0,reflections=0]: bullets, once for each group of changed parts
 /// </summary>
 public sealed partial class FireStage(ModContent content, string folder) : Node
@@ -72,7 +73,7 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
 
         float[] numbers = Numbers(string.Join(',', place.Skip(1)));
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
-        m_Camera.RotationDegrees = new Vector3(0, numbers[3], 0);
+        m_Camera.RotationDegrees = new Vector3(numbers.Length > 4 ? numbers[4] : 0, numbers[3], 0);
         m_World.SetNight(Value("--night") is not null);
         m_World.SetWeather((Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
         m_World.ShowAlert(Value("--alert") is not null, 1, Value("--emergency") is not null);
@@ -242,6 +243,8 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
             m_World.ClearField();
             m_Camera.LookAtFromPosition(new Vector3(at[0], at[1], at[2]), new Vector3(at[3], at[4], at[5]));
             m_Camera.Fov = at.Length > 6 ? at[6] : 75;
+            Flood();
+
             await Frames(2);
             await Draw($"{map}-look{number}");
             foreach (string parts in Value("--compare")?.Split('/') ?? [])
@@ -478,8 +481,17 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         }
     }
 
+    private void Flood()
+    {
+        if (Value("--flood") is string level)
+        {
+            m_World.ShowFlood(float.Parse(level, System.Globalization.CultureInfo.InvariantCulture), WaterPhase.Still, m_Camera.Position, 0);
+        }
+    }
+
     private async Task ShowWeapon(Weapon weapon)
     {
+        Flood();
         string name = weapon.Id.Split(':')[1];
         byte number = (byte)content.Weapons.All.ToList().FindIndex(other => other.Id == weapon.Id);
         CharacterLook look = content.Characters[0].LookOf(0);

@@ -70,7 +70,9 @@ public sealed partial class LensBlur : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
-        if (m_Failed || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
+        // Given back at once, see RayLight.
+        using RenderSceneBuffers? held = renderData.GetRenderSceneBuffers();
+        if (m_Failed || held is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
         {
             return;
         }

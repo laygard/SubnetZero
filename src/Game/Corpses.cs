@@ -17,7 +17,7 @@ public sealed partial class Corpses : Node3D
     private const float SinkSeconds = 1.6f;
     private const float SinkDepth = 0.5f;
 
-    /// <summary>The own body starts around the camera. Until it is out of the way, only its shadow is shown.</summary>
+    /// <summary>The own body starts around the camera, so for a moment only its shadow is shown.</summary>
     private const float RevealSeconds = 0.35f;
 
     private readonly List<Corpse> m_Bodies = [];
@@ -94,6 +94,7 @@ public sealed partial class Corpses : Node3D
     {
         body.Age += delta;
         FallPlan plan = body.Plan;
+        ShowUnlessAround(body);
         if (body.IsLying)
         {
             body.Left -= delta;
@@ -105,12 +106,6 @@ public sealed partial class Corpses : Node3D
             // Into the ground, that works with every material.
             body.Figure.Position = WorldView.ToGodot(plan.Rest) + (Vector3.Down * SinkDepth * Mathf.Min(1, -body.Left / SinkSeconds));
             return body.Vanishes || body.Left <= -SinkSeconds;
-        }
-
-        if (body.IsHidden && body.Age > RevealSeconds)
-        {
-            body.IsHidden = false;
-            body.Figure.Reveal();
         }
 
         float slide = 1 - Mathf.Pow(1 - Mathf.Min(1, body.Age / SlideSeconds), 3);
@@ -144,6 +139,29 @@ public sealed partial class Corpses : Node3D
         return false;
     }
 
+    /// <summary>
+    /// A camera inside a body sees the head and the clothes from within. That happens after the own death in a narrow place, where
+    /// a wall holds the body back, and when somebody falls into the own view. Then only the shadow is left until the way is free.
+    /// </summary>
+    private void ShowUnlessAround(Corpse body)
+    {
+        bool hidden = (body.IsOwn && body.Age <= RevealSeconds) || (GetViewport().GetCamera3D() is Camera3D camera && body.Figure.Surrounds(camera.GlobalPosition));
+        if (hidden == body.IsHidden)
+        {
+            return;
+        }
+
+        body.IsHidden = hidden;
+        if (hidden)
+        {
+            body.Figure.Conceal();
+        }
+        else
+        {
+            body.Figure.Reveal();
+        }
+    }
+
     /// <summary>Share of the clip after which most of the body is on the ground.</summary>
     private static float HitTime(FallStyle style) => style switch
     {
@@ -157,7 +175,7 @@ public sealed partial class Corpses : Node3D
     private static Vector3 MiddleOf(PlayerFigure figure, FallStyle style) =>
         figure.Position + (figure.Basis * new Vector3(0, 0, style switch { FallStyle.Forward => -1.05f, FallStyle.Backward => 0.8f, FallStyle.Thrown => 0.45f, _ => 0.3f }));
 
-    private sealed class Corpse(PlayerFigure figure, FallPlan plan, float length, float seconds, bool isHidden)
+    private sealed class Corpse(PlayerFigure figure, FallPlan plan, float length, float seconds, bool isOwn)
     {
         public PlayerFigure Figure { get; } = figure;
         public FallPlan Plan { get; } = plan;
@@ -169,7 +187,8 @@ public sealed partial class Corpses : Node3D
         public bool Vanishes { get; } = seconds <= 0;
         public float Age { get; set; }
         public float Left { get; set; } = seconds;
-        public bool IsHidden { get; set; } = isHidden;
+        public bool IsHidden { get; set; } = isOwn;
+        public bool IsOwn { get; } = isOwn;
         public bool HasLanded { get; set; }
         public bool IsLying { get; set; }
     }

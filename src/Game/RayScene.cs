@@ -21,9 +21,22 @@ public sealed class RayScene
 
     /// <summary>In meters. Smaller loose things change nothing about the light.</summary>
     private const float Smallest = 0.35f;
+    /// <summary>Which rays find a piece. Only those that ask for water find it, light goes through.</summary>
+    private const byte Solid = 1, Water = 2;
+
     private const int MaxPieces = 2048;
     private const int MaxBodies = 40;
     private const int MaxLooks = 255;
+
+    /// <summary>What never moves, and water that never moves.</summary>
+    private const int MaxStill = 8;
+    private const int MostInstances = MaxPieces + MaxBodies + MaxStill;
+
+    /// <summary>In pictures. A new shape only takes part once the graphics card has surely finished building it, whatever else it does.</summary>
+    private const int BuildTime = 4;
+
+    /// <summary>In meters. Nothing real is that far away, and rays into such a world never have to be sent.</summary>
+    private const float Farthest = 100_000;
 
     /// <summary>Two for each triangle.</summary>
     private const int MoreFaces = 1 << 18;
@@ -40,7 +53,7 @@ public sealed class RayScene
     private const int MostAtOnce = 12;
 
     /// <summary>A surface of a shape. Opening it takes a while, so that belongs into the background.</summary>
-    private sealed record Raw(Func<Corners> Open, int Look, Transform3D Space);
+    private sealed record Raw(Func<Corners> Open, int Look, Transform3D Space, bool IsWater);
 
     private sealed record Corners(Vector3[] Places, int[] Order, Color[]? Tints);
 
@@ -53,12 +66,15 @@ public sealed class RayScene
         public RDAccelerationStructureInstance? Instance { get; set; }
         public Transform3D Space { get; set; }
         public bool IsSeen { get; set; }
+        public bool IsWater { get; init; } = node.Mesh is { } mesh && mesh.GetSurfaceCount() > 0 && IsWaterLike(node.GetActiveMaterial(0));
+        public byte Mask => !IsSeen ? (byte)0 : IsWater ? Water : Solid;
     }
 
     private readonly RenderingDevice m_Device;
     private readonly List<Rid> m_Owned = [];
     private readonly Queue<MeshInstance3D> m_Unread = [];
     private readonly List<Raw> m_Still = [];
+    private readonly List<Raw> m_StillWater = [];
     private readonly List<Piece> m_Pieces = [];
     private readonly List<(Piece Piece, List<Raw> Raw)> m_New = [];
     private readonly HashSet<ulong> m_KnownNodes = [];
@@ -68,6 +84,8 @@ public sealed class RayScene
     private readonly List<RDAccelerationStructureInstance> m_Instances = [];
     private readonly Array<RDAccelerationStructureInstance> m_Seen = [];
     private readonly List<RDAccelerationStructureInstance> m_Bodies = [];
+    private readonly System.Collections.Generic.Dictionary<Rid, ulong> m_Fresh = [];
+    private ulong m_LastBuilt;
     private readonly long m_Hit;
     private int m_FacesWritten;
     private int m_FacesFit;
@@ -77,6 +95,7 @@ public sealed class RayScene
     private int m_Next;
     private bool m_IsChanged;
     private bool m_AreFacesChanged;
+    private bool m_IsWaterNext;
     private int m_BodiesSeen;
 
     /// <summary>Colors and pictures of the materials, in the order of their numbers.</summary>
@@ -88,14 +107,20 @@ public sealed class RayScene
     /// <summary>What rays can be sent into.</summary>
     public Rid World => m_World;
 
+    /// <summary>Whether any of it is water. Looking for some costs time.</summary>
+    public bool HasWater { get; private set; }
+
     /// <summary>Whether all of the map is in it.</summary>
     public bool IsReady { get; private set; }
+
+    /// <summary>Whether rays may be sent into it. A world that was never built, or whose last build failed, can stop the graphics card.</summary>
+    public bool IsBuilt { get; private set; }
 
     /// <param name="hit">What the engine wants to know for each piece, see <see cref="RayLight"/>.</param>
     public RayScene(RenderingDevice device, long hit)
     {
         (m_Device, m_Hit) = (device, hit);
-        m_World = Own(device.TlasCreate(MaxPieces + MaxBodies + 1, RenderingDevice.AccelerationStructureFlagBits.PreferFastTraceBit));
+        m_World = Own(device.TlasCreate(MostInstances, RenderingDevice.AccelerationStructureFlagBits.PreferFastTraceBit));
     }
 
     /// <summary>Remembers the surfaces of a shape that was made just now, three corners for each triangle.</summary>
@@ -104,10 +129,13 @@ public sealed class RayScene
     /// <summary>How much of the world never moves: walls, floors and ceilings.</summary>
     public int StillTriangles { get; private set; }
 
+    /// <summary>How many things are in it that can move or disappear, for tests.</summary>
+    public int Pieces => m_Pieces.Count;
+
     /// <summary>Whether something should be here and nobody has ever told about it.</summary>
     public bool Misses(MeshInstance3D node) =>
         node.Mesh is Mesh mesh && (node.Layers & (WorldView.WorldLayer | WorldView.MovingLayer)) != 0 && node.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
-        && !m_KnownNodes.Contains(node.GetInstanceId()) && Enumerable.Range(0, mesh.GetSurfaceCount()).Any(i => IsSolid(node.GetActiveMaterial(i)));
+        && !m_KnownNodes.Contains(node.GetInstanceId()) && Enumerable.Range(0, mesh.GetSurfaceCount()).Any(i => IsSolid(node.GetActiveMaterial(i)) || IsWaterLike(node.GetActiveMaterial(i)));
 
     /// <summary>Remembers where the surfaces of a shape can be read without asking the graphics card.</summary>
     public static void Keep(Mesh mesh, Func<int, Godot.Collections.Array> surfaces) => m_Sources.AddOrUpdate(mesh, surfaces);
@@ -172,20 +200,41 @@ public sealed class RayScene
         if (m_IsChanged && !m_AreFacesChanged)
         {
             m_IsChanged = false;
+            ulong now = Engine.GetProcessFrames();
             // Whoever is hidden stays out completely. Mesa 25 reads memory that is not its own when some have no mask.
             m_Seen.Clear();
             foreach (RDAccelerationStructureInstance instance in m_Instances)
             {
-                if (instance.Mask != 0)
+                if (instance.Mask == 0 || !IsSound(instance.Transform) || m_Seen.Count == MostInstances)
                 {
-                    m_Seen.Add(instance);
+                    continue;
                 }
+
+                if (m_Fresh.TryGetValue(instance.Blas, out ulong since) && now < since + BuildTime)
+                {
+                    // Not yet, but soon.
+                    m_IsChanged = true;
+                    continue;
+                }
+
+                m_Seen.Add(instance);
             }
 
-            m_Device.TlasBuild(m_World, m_Seen);
+            if (now >= m_LastBuilt + BuildTime)
+            {
+                m_Fresh.Clear();
+            }
+
+            IsBuilt = m_Device.TlasBuild(m_World, m_Seen) == Error.Ok;
         }
     }
 
+    /// <summary>What was squeezed to nothing or is nowhere has no inside, and the graphics card may search in it forever.</summary>
+    private static bool IsSound(Transform3D space) => space.IsFinite() && Mathf.Abs(space.Basis.Determinant()) > 1e-9f && IsNear(space.Origin);
+
+    private static bool IsNear(Vector3 place) => place.IsFinite() && place.LengthSquared() < Farthest * Farthest;
+
+    /// <summary>Gives everything back. No ray may be on its way any more.</summary>
     public void Release()
     {
         // What was made last is built from what was made first.
@@ -195,13 +244,14 @@ public sealed class RayScene
         }
 
         m_Owned.Clear();
+        m_Fresh.Clear();
         if (Faces.IsValid)
         {
             m_Device.FreeRid(Faces);
             Faces = default;
         }
 
-        IsReady = false;
+        IsReady = IsBuilt = false;
     }
 
     // ---------- Reading ----------
@@ -220,7 +270,10 @@ public sealed class RayScene
             Piece? piece = m_Pieces.Find(piece => piece.Node == node);
             if (piece is null)
             {
-                m_Still.AddRange(Read(node, mesh, node.GlobalTransform));
+                foreach (Raw raw in Read(node, mesh, node.GlobalTransform))
+                {
+                    (raw.IsWater ? m_StillWater : m_Still).Add(raw);
+                }
             }
             else if (m_Trees.TryGetValue(KeyOf(node, mesh), out (Rid Tree, uint Face) known))
             {
@@ -249,6 +302,13 @@ public sealed class RayScene
         {
             List<Raw> raw = [.. m_Still];
             m_Still.Clear();
+            m_Work = Task.Run(() => (Shape[])[Convert(raw)]);
+        }
+        else if (m_Unread.Count == 0 && m_StillWater.Count > 0)
+        {
+            List<Raw> raw = [.. m_StillWater];
+            m_StillWater.Clear();
+            m_IsWaterNext = true;
             m_Work = Task.Run(() => (Shape[])[Convert(raw)]);
         }
         else if (m_Unread.Count == 0)
@@ -280,7 +340,8 @@ public sealed class RayScene
         for (int i = 0; i < mesh.GetSurfaceCount(); i++)
         {
             Material? material = node.GetActiveMaterial(i);
-            if (!IsSolid(material))
+            bool isWater = IsWaterLike(material);
+            if (!isWater && !IsSolid(material))
             {
                 continue;
             }
@@ -303,7 +364,7 @@ public sealed class RayScene
                 open = () => Open(arrays, isTinted);
             }
 
-            yield return new Raw(open, LookOf(material), space);
+            yield return new Raw(open, LookOf(material), space, isWater);
         }
     }
 
@@ -327,6 +388,8 @@ public sealed class RayScene
         ShaderMaterial { Shader: Shader shader } => !shader.Code.Contains("ALPHA =", StringComparison.Ordinal) && !shader.Code.Contains("unshaded", StringComparison.Ordinal),
         _ => true,
     };
+
+    private static bool IsWaterLike(Material? material) => material?.ResourceName == WaterSurface.Name;
 
     private int LookOf(Material? material)
     {
@@ -374,6 +437,7 @@ public sealed class RayScene
             for (int i = 0; i < raw.Places.Length; i++)
             {
                 Vector3 place = raw.Space * raw.Places[i];
+                place = IsNear(place) ? place : Vector3.Zero;
                 int at = (corner + i) * 3;
                 (places[at], places[at + 1], places[at + 2]) = (place.X, place.Y, place.Z);
             }
@@ -385,7 +449,7 @@ public sealed class RayScene
                 Color tint = raw.Tints is null ? Colors.White : (raw.Tints[a] + raw.Tints[b] + raw.Tints[c]) / 3;
                 int face = (number + i) / 3 * 2;
                 (order[number + i], order[number + i + 1], order[number + i + 2]) = (corner + a, corner + b, corner + c);
-                faces[face] = Pack(normal.LengthSquared() > 0 ? normal.Normalized() : Vector3.Up);
+                faces[face] = Pack(normal.LengthSquared() is > 0 and < float.PositiveInfinity ? normal.Normalized() : Vector3.Up);
                 faces[face + 1] = Byte(tint.R) | (Byte(tint.G) << 8) | (Byte(tint.B) << 16) | ((uint)raw.Look << 24);
             }
 
@@ -419,7 +483,22 @@ public sealed class RayScene
         uint first = (uint)m_Faces.Count / 2;
         m_Faces.AddRange(shape.Faces);
         m_AreFacesChanged = true;
-        Rid tree = Plant(shape);
+        Rid tree = shape.Order.Length > 0 ? Plant(shape) : default;
+        if (!tree.IsValid)
+        {
+            // Nothing that a ray could hit
+            if (m_New.Count > 0)
+            {
+                m_New.RemoveAt(0);
+            }
+            else
+            {
+                m_IsWaterNext = false;
+            }
+
+            return;
+        }
+
         if (m_New.Count > 0)
         {
             Piece piece = m_New[0].Piece;
@@ -432,8 +511,19 @@ public sealed class RayScene
         }
         else
         {
-            StillTriangles += shape.Order.Length / 3;
-            m_Instances.Add(Instance((tree, first), Transform3D.Identity, twoSided: true));
+            RDAccelerationStructureInstance still = Instance((tree, first), Transform3D.Identity, twoSided: true);
+            m_Instances.Add(still);
+            if (m_IsWaterNext)
+            {
+                still.Mask = Water;
+                HasWater = true;
+                m_IsWaterNext = false;
+            }
+            else
+            {
+                StillTriangles += shape.Order.Length / 3;
+            }
+
             m_IsChanged = true;
         }
     }
@@ -452,7 +542,12 @@ public sealed class RayScene
             IndexCount = (uint)shape.Order.Length,
         };
         Rid tree = Own(m_Device.BlasCreate([geometry], RenderingDevice.AccelerationStructureFlagBits.PreferFastTraceBit));
-        m_Device.BlasBuild(tree);
+        if (!tree.IsValid || m_Device.BlasBuild(tree) != Error.Ok)
+        {
+            return default;
+        }
+
+        m_Fresh[tree] = m_LastBuilt = Engine.GetProcessFrames();
         return tree;
     }
 
@@ -460,7 +555,7 @@ public sealed class RayScene
     {
         Blas = shape.Tree,
         Id = shape.Face,
-        Mask = 255,
+        Mask = Solid,
         Transform = space,
         HitSbtRange = m_Hit,
         Flags = twoSided ? RenderingDevice.AccelerationStructureInstanceFlagBits.TriangleFacingCullDisableBit : 0,
@@ -471,7 +566,8 @@ public sealed class RayScene
         piece.Space = piece.Node.GlobalTransform;
         piece.IsSeen = piece.Node.IsVisibleInTree();
         piece.Instance = Instance(shape, piece.Space, twoSided: true);
-        piece.Instance.Mask = piece.IsSeen ? (byte)255 : (byte)0;
+        piece.Instance.Mask = piece.Mask;
+        HasWater |= piece.IsWater;
         m_Instances.Add(piece.Instance);
         m_IsChanged = true;
     }
@@ -524,7 +620,7 @@ public sealed class RayScene
             }
 
             (piece.IsSeen, piece.Space) = (isSeen, space);
-            piece.Instance.Mask = isSeen ? (byte)255 : (byte)0;
+            piece.Instance.Mask = piece.Mask;
             piece.Instance.Transform = space;
             m_IsChanged = true;
         }
@@ -560,7 +656,7 @@ public sealed class RayScene
             if (m_Bodies[count].Transform != space || count >= m_BodiesSeen)
             {
                 m_Bodies[count].Transform = space;
-                m_Bodies[count].Mask = 255;
+                m_Bodies[count].Mask = Solid;
                 m_IsChanged = true;
             }
 
@@ -603,6 +699,6 @@ public sealed class RayScene
             order.AddRange([top, top + i, top + i + 1, 0, i + 1, i]);
         }
 
-        return Convert([new Raw(() => new Corners([.. places], [.. order], [.. places.Select(_ => new Color(0.35f, 0.33f, 0.3f))]), look, Transform3D.Identity)]);
+        return Convert([new Raw(() => new Corners([.. places], [.. order], [.. places.Select(_ => new Color(0.35f, 0.33f, 0.3f))]), look, Transform3D.Identity, false)]);
     }
 }
