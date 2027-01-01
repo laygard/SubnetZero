@@ -2,6 +2,14 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 24: Version 0.22.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Zielfernrohre | Nur die Linse vergrößert. Das ganze Bild zu vergrößern bleibt als Einstellung | So sieht man beim Zielen noch, was neben einem passiert. Die Welt wird dafür zweimal gezeichnet, das ist nicht jeder Grafikkarte recht. |
+| Raytracing beim Wechsel der Map | Es hält an, bis die neue Map ganz da ist, und die alte wird erst ein paar Bilder später weggeräumt | In 0.21.0 blieb dabei einmal die Grafikkarte hängen. Die Ursache ist nicht bewiesen, mit dieser Absicherung trat es nicht mehr auf. |
+| U-Boot mit Raytracing | Es bleibt so dunkel, wie es ist | So gefällt es. |
+
 ## Phase 23: Version 0.21.0
 
 | Thema | Entscheidung | Grund |

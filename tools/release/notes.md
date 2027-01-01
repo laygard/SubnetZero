@@ -2,6 +2,7 @@
 
 **Deutsch**
 
+- **Waffen mit viel mehr Details**: Schrauben, Riffelung, Beschriftung und Kratzer sind aus der Nähe scharf
 - **Raytracing kennt im Match die ganze Map**: In 0.21.0 fehlten den Strahlen die meisten Wände und Böden, das Licht war dadurch schwächer und ging durch Wände. Mit Raytracing wartet das Bild am Anfang eines Matches auch nicht mehr auf die Grafikkarte
 - **Wasser spiegelt mit Raytracing** wirklich, was darum herum steht
 - **Echte Zielfernrohre**: Beim Zielen ist nur das Bild in der Linse vergrößert, Waffe und Umgebung bleiben zu sehen. Das kostet beim Zielen Bildrate. Schneller ist unter „Optionen“ und „Grafik“ die Einstellung „Zielfernrohr: ganzer Bildschirm“
@@ -14,6 +15,7 @@
 
 **English**
 
+- **Weapons with far more details**: screws, grooves, letters and scratches are sharp from close up
 - **Ray tracing knows the whole map in a match**: in 0.21.0 the rays missed most walls and floors, so the light was weaker and went through walls. With ray tracing the picture also no longer waits for the graphics card at the start of a match
 - **Water mirrors with ray tracing** what really stands around it
 - **Real scopes**: only the picture in the lens is magnified while aiming, the weapon and everything around it stay visible. This costs frame rate while aiming. "Scope: whole screen" under "Options" and "Graphics" is faster
