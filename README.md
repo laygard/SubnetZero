@@ -14,7 +14,7 @@ Terrorists against a counter-terror unit: every round you buy weapons, make a pl
 
 > **Early prototype.** You can host, find each other on the LAN and play all 13 modes. Maps, characters and weapons are still being refined.
 
-<img src="docs/bilder/szenen-en.jpg" alt="Pictures from matches: deathmatch, tactical, capture the flag, infection, together against bots and a smoke grenade" width="100%">
+<img src="docs/bilder/szenen-en.jpg" alt="Pictures from matches: deathmatch, tactical, capture the flag, infection, together against bots, smoke, an explosion and fire" width="100%">
 
 ## Playing in three steps
 

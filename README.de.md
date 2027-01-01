@@ -14,7 +14,7 @@ Terroristen gegen Anti-Terror-Einheit: Jede Runde kaufst du Waffen, planst mit d
 
 > **Früher Prototyp.** Du kannst hosten, dich im LAN finden und alle 13 Modi spielen. Maps, Figuren und Waffen werden gerade noch verfeinert.
 
-<img src="docs/bilder/szenen-de.jpg" alt="Bilder aus dem Spiel: Deathmatch, Taktik, Capture the Flag, Infektion, gemeinsam gegen Bots und eine Rauchgranate" width="100%">
+<img src="docs/bilder/szenen-de.jpg" alt="Bilder aus dem Spiel: Deathmatch, Taktik, Capture the Flag, Infektion, gemeinsam gegen Bots, Rauch, eine Explosion und Feuer" width="100%">
 
 ## In drei Schritten im Spiel
 
