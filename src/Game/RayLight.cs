@@ -399,11 +399,14 @@ public sealed partial class RayLight : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
+        // Given back at once. When a view such as the glass of a scope disappears, the last one who holds its pictures frees them, and the
+        // garbage collector would do that on a thread that must not touch the graphics card.
+        using RenderSceneBuffers? held = renderData.GetRenderSceneBuffers();
         if (m_Rests)
         {
             m_Rests = false;
             Enabled = false;
-            (renderData.GetRenderSceneBuffers() as RenderSceneBuffersRD)?.ClearContext(m_Own);
+            (held as RenderSceneBuffersRD)?.ClearContext(m_Own);
             return;
         }
 
@@ -412,7 +415,7 @@ public sealed partial class RayLight : CompositorEffect
             FollowLead(m_Lead);
         }
 
-        if (m_Failed || m_Device is null || IsHeld || Scene is not { IsReady: true } world || !Results.Light.IsValid || renderData.GetRenderSceneBuffers() is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
+        if (m_Failed || m_Device is null || IsHeld || Scene is not { IsReady: true } world || !Results.Light.IsValid || held is not RenderSceneBuffersRD buffers || renderData.GetRenderSceneData() is not RenderSceneData scene)
         {
             return;
         }
@@ -1198,7 +1201,8 @@ public sealed partial class RayMemory : CompositorEffect
 
     public override void _RenderCallback(int effectCallbackType, RenderData renderData)
     {
-        if (renderData.GetRenderSceneBuffers() is RenderSceneBuffersRD buffers)
+        using RenderSceneBuffers? held = renderData.GetRenderSceneBuffers();
+        if (held is RenderSceneBuffersRD buffers)
         {
             m_Light?.Remember(buffers);
         }
