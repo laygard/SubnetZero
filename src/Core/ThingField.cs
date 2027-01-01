@@ -188,7 +188,21 @@ public sealed class ThingField
             places.Add(new ThingPlace(ThingWhere.Home));
         }
 
-        places[index] = new ThingPlace(ThingWhere.Away);
+        // What stands on it loses its support and falls next. Until then it must not hold down what is below.
+        Queue<int> stack = new([index]);
+        while (stack.TryDequeue(out int lower))
+        {
+            int[] load = [.. LoadOf(map, places, lower)];
+            places[lower] = new ThingPlace(ThingWhere.Away);
+            foreach (int upper in load)
+            {
+                if (places[upper].Where != ThingWhere.Away)
+                {
+                    stack.Enqueue(upper);
+                }
+            }
+        }
+
         TumbleShape shape = thing.Shape;
         float radius = shape.Size.Length() / 2, reach = radius + SearchMeters + (new Vector2(velocity.X, velocity.Z).Length() * 1.6f), high = radius + 0.5f + MathF.Max(0, velocity.Y * velocity.Y / (2 * Tumble.Gravity));
         var around = new Aabb(start.Center - new Vector3(reach, float.PositiveInfinity, reach), start.Center + new Vector3(reach, high, reach));

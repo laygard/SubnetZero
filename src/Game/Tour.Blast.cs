@@ -42,7 +42,7 @@ internal sealed partial class Tour
             .. Spread([.. map.Panes.Where(pane => !map.IsOutside(pane.Center))]).Select(pane => ("window", pane.Center + (pane.Normal * 1.2f), pane.Normal)),
             .. Spread([.. map.Breaches.Where(breach => !breach.IsCeiling)]).Select(breach => ("wall", breach.ToMap(new(0, -0.4f), breach.HalfDepth + 0.5f), System.Numerics.Vector3.Normalize(breach.ToMap(default, 1) - breach.Center))),
             .. Spread([.. Enumerable.Range(0, things.Count).Select(index => things[index]).DistinctBy(piece => piece.Type.Id)]).Select(piece => (piece.Type.Id, piece.Center + new System.Numerics.Vector3(0.5f, 0.3f, 0.5f), System.Numerics.Vector3.UnitX)),
-            .. map.Things.GroupBy(thing => thing.Kind).SelectMany(kind => Spread([.. kind])).Select(thing => (thing.Kind.ToString(), new System.Numerics.Vector3(thing.Bounds.Max.X + 0.5f, (thing.Bounds.Min.Y + thing.Bounds.Max.Y) / 2, (thing.Bounds.Min.Z + thing.Bounds.Max.Z) / 2), System.Numerics.Vector3.UnitX)),
+            .. map.Things.GroupBy(thing => thing.Kind).SelectMany(kind => Spread([.. kind])).Select(thing => Beside(map, thing)),
         ];
         if (AutoTest.Argument("--at") is string at)
         {
@@ -85,5 +85,26 @@ internal sealed partial class Tour
         }
 
         IEnumerable<T> Spread<T>(List<T> all) => Enumerable.Range(0, Math.Min(most, all.Count)).Select(index => all[index * all.Count / Math.Min(most, all.Count)]);
+    }
+
+    /// <summary>Half a meter beside a thing, on a side where there is room for a grenade.</summary>
+    private static (string Name, System.Numerics.Vector3 Place, System.Numerics.Vector3 Way) Beside(GameMap map, MapThing thing)
+    {
+        System.Numerics.Vector3 middle = (thing.Bounds.Min + thing.Bounds.Max) / 2, half = (thing.Size / 2) + new System.Numerics.Vector3(0.5f);
+        System.Numerics.Vector3[] ways = [System.Numerics.Vector3.UnitX, -System.Numerics.Vector3.UnitX, System.Numerics.Vector3.UnitZ, -System.Numerics.Vector3.UnitZ];
+        // Fences stand in the border, so their place may be a little further away from them.
+        foreach (float further in new[] { 0, 1f })
+        {
+            foreach (System.Numerics.Vector3 way in ways)
+            {
+                System.Numerics.Vector3 place = middle + (way * (half + new System.Numerics.Vector3(further)));
+                if (!map.IsOutside(place) && map.BoxAt(place) is null)
+                {
+                    return (thing.Kind.ToString(), place, way);
+                }
+            }
+        }
+
+        return (thing.Kind.ToString(), middle + (ways[0] * half), ways[0]);
     }
 }

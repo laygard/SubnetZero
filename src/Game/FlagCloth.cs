@@ -68,6 +68,9 @@ public static class FlagCloth
         return Color.FromHsv(isRed ? 0.985f : hue, Mathf.Min(0.95f, saturation * (isRed ? 1.45f : 1.35f)), value * (isRed ? 0.6f : 0.72f));
     }
 
+    /// <summary>To get the graphics card ready: flags are only read when a mode needs them.</summary>
+    public static ShaderMaterial CreateSample() => new() { ResourceName = Cloth, Shader = m_Shader ??= ShaderPrograms.Get(Code) };
+
     /// <summary>Paints a copy of a model. Nothing happens to models without these materials.</summary>
     /// <param name="color">Like the color of a marker, so "team_1" follows the choice of the player. Empty leaves it as it is.</param>
     public static void Dress(Node3D model, string color)

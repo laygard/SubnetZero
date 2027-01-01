@@ -145,7 +145,8 @@ jobs:
           failed=0
           for role in host join; do
             # Separate user folders: two instances must not write the same shader cache at the same time.
-            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+            # At 2 frames per second the game itself runs slower than the clock. Two free cores need 187 s for this, and some machines here are slower.
+            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 320 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
               --rendering-method gl_compatibility --windowed --resolution 960x540 \
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 & jobs+=($!)
           done
@@ -264,6 +265,15 @@ jobs:
           godot --headless --path src/Game --import
       - name: Install what draws without a graphics card
         run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+      # Everything that a graphics card would keep lies in the memory here: 13.6 GB for the power plant. Without more room the machine stops now and then,
+      # and GitHub only says "The runner has received a shutdown signal".
+      - name: More memory
+        if: matrix.folder == 'high'
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 8G /swap-pictures && sudo chmod 600 /swap-pictures
+          sudo mkswap /swap-pictures && sudo swapon /swap-pictures
+          free -m && df -h /
       # A picture that is missing makes the job red.
       - name: Take pictures of maps
         if: matrix.maps

@@ -135,7 +135,7 @@ public sealed partial class Main
         (m_ModeChosen, m_MapChosen) = (true, true);
         OpenMenu(new MenuPage(
             () => Loca.Text("create.modifiers_title"),
-            () => [StartItem(ControlKind.Primary), .. ModifierItems()],
+            () => [StartItem("host.start"), .. ModifierItems()],
             ShowHostSettings,
             () => Loca.Text("create.back", Loca.Text("create.step_settings")),
             NoteBeforeStart,
@@ -145,9 +145,9 @@ public sealed partial class Main
     private string NoteBeforeStart() => m_Notice.Length > 0 ? m_Notice
         : m_Settings.HostMaxPlayers > GameSettings.RecommendedPlayersWithoutDedicatedServer ? Loca.Text("host.many_players") : "";
 
-    private MenuItem StartItem(ControlKind kind) => new(Loca.Text(kind == ControlKind.Primary ? "host.start" : "create.start_now"), StartHosting)
+    private MenuItem StartItem(string name) => new(Loca.Text(name), StartHosting)
     {
-        Control = new MenuControl(kind),
+        Control = new MenuControl(ControlKind.Start),
         Help = $"{Loca.Text("create.playing", Loca.Text(HostedMode.NameKey), Loca.Text(HostedMap.NameKey))}\n\n{ModeText.Describe(HostedMode)}\n\n{HelpOf("host.start")}",
     };
 
@@ -157,8 +157,8 @@ public sealed partial class Main
         int modifiers = ChangedModifiers();
         var items = new List<MenuItem>
         {
-            new(Loca.Text(modifiers > 0 ? "create.next_modifiers_changed" : "create.next_modifiers", modifiers), ShowModifiers) { Control = new MenuControl(ControlKind.Primary), Help = HelpOf("create.next_modifiers") },
-            StartItem(ControlKind.Link),
+            new(Loca.Text(modifiers > 0 ? "create.next_modifiers_changed" : "create.next_modifiers", modifiers), ShowModifiers) { Control = new MenuControl(ControlKind.Next), Help = HelpOf("create.next_modifiers") },
+            StartItem("create.start_now"),
             Heading(Loca.Text("create.group_rules", Loca.Text(mode.NameKey))),
         };
         if (mode.Settings.Count == 0 && mode.BestMap is null)

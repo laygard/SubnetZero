@@ -2,6 +2,13 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 26: Version 0.24.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ruckler im ersten Match | Flaggen, Markierungen, Konfetti und der Punkt im Visier werden schon beim Laden einmal gezeichnet, und was die Grafikkarte daraus macht, bleibt da | Sonst baut sie es mitten im Match, und das Bild steht so lange. |
+| Mitspieler mit 0.23.0 | Sie können nicht beitreten und bekommen gesagt, warum | Explosionen bewegen jetzt mehr als vorher. Mit demselben Stand bei allen gibt es keine halben Fehler. |
+
 ## Phase 25: Version 0.23.0
 
 | Thema | Entscheidung | Grund |
@@ -48,6 +55,7 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 | Wege | Vor jedem Stoß wird geprüft: Alle Plätze bleiben erreichbar, kein Startpunkt wird verdeckt. Sonst wird der Stoß schwächer, und zur Not bleibt die Sache stehen | Bots und Spieler sollen nie eingesperrt sein. |
 | Schräge Deckung | Eine gedrehte Kiste besteht für Kugeln und Spieler aus schmalen geraden Quadern | Bewegung, Schüsse und Wegesuche kennen nur gerade Quader und bleiben, wie sie sind. |
 | Nur Explosionen | Schüsse und Spieler schieben nichts. Direkt neben einer Granate fliegt alles mit mindestens rund 4 m/s los, Fahrzeuge höchstens mit 5,8 m/s. Steht eine Wand im Weg oder ginge ein Weg zu, probiert der Server andere Richtungen | Deckung soll sich nicht nebenbei auflösen. |
+| Deckung vor Explosionen | Steht etwas Festes dazwischen, bewegt sich nichts. Nur die unsichtbare Grenze zählt für Zäune und ihre Füße nicht. In einem Stapel hält die obere Kiste die untere nicht fest, sie fällt hinterher | Die Zäune stehen in der Grenze und wären sonst aus der Map heraus nie zu bewegen. |
 | Bild | Kisten und Sonnenschirme werden beim Laden aus dem Modell der Map geschnitten. Die Map-Datei nennt nur Mitte und Größe | Die Modelle müssen nicht neu gebaut werden. |
 | Schäden an Fahrzeugen | Dellen entstehen im Shader aus der Liste der Treffer. Nur beschädigte Fahrzeuge bekommen ihn. Um Räder und Kennzeichen herum bleibt das Blech gerade | Alle sehen dieselben Dellen, und heile Fahrzeuge kosten nichts. |
 | Prop Hunt | Alles bleibt fest, auch Reifen. Es gilt `stillDecor` | Bewegung würde verraten, wer echt ist. |

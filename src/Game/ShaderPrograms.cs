@@ -17,6 +17,10 @@ public static class ShaderPrograms
     private static readonly Dictionary<ulong, string> m_Sources = [];
     private static readonly HashSet<string> m_Missed = [];
     private static readonly List<StandardMaterial3D> m_Samples = [];
+
+    /// <summary>For <see cref="Keep"/>, by kind. Only the main thread uses these two.</summary>
+    private static readonly Dictionary<string, StandardMaterial3D> m_Kept = [];
+    private static readonly HashSet<ulong> m_Seen = [];
     private static readonly System.Threading.Lock m_Lock = new();
     private static readonly ThreadShared m_Held = new();
 
@@ -179,6 +183,36 @@ public static class ShaderPrograms
             sample.GetRid();
             m_Samples.Add(sample);
             yield return LoadStep.Wait;
+        }
+    }
+
+    /// <summary>
+    /// For samples that are only there while a map loads. The engine throws a program of its own materials away as soon as the last one
+    /// that uses it is gone, together with everything the graphics card has made of it. Then the next one needs all of that once more.
+    /// </summary>
+    public static void Keep(Node sample)
+    {
+        foreach (GeometryInstance3D node in ModAssets.FindAll<GeometryInstance3D>(sample).Concat(sample is GeometryInstance3D self ? [self] : []))
+        {
+            Mesh? mesh = (node as MeshInstance3D)?.Mesh ?? (node as MultiMeshInstance3D)?.Multimesh?.Mesh ?? (node as CpuParticles3D)?.Mesh;
+            for (int i = 0; i < (mesh?.GetSurfaceCount() ?? 0); i++)
+            {
+                // With rays most of them have a program of ours, which stays anyway.
+                if ((node.MaterialOverride ?? (node as MeshInstance3D)?.GetActiveMaterial(i) ?? mesh!.SurfaceGetMaterial(i)) is not StandardMaterial3D material
+                    || PlainSurface.Has(material) || !m_Seen.Add(material.GetInstanceId()))
+                {
+                    continue;
+                }
+
+                string kind = KindOf(material);
+                if (!m_Kept.ContainsKey(kind))
+                {
+                    // A new one, so that no pictures stay in the memory.
+                    StandardMaterial3D kept = SampleOf(kind);
+                    kept.GetRid();
+                    m_Kept[kind] = kept;
+                }
+            }
         }
     }
 

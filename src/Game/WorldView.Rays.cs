@@ -144,6 +144,7 @@ public sealed partial class WorldView
                 }
             }
 
+            ShaderPrograms.Keep(thing);
             hidden.AddChild(thing);
             yield return LoadStep.Next;
         }
@@ -151,12 +152,21 @@ public sealed partial class WorldView
         (m_KnowsLaterThings, m_KnowsLaterThingsWithRays) = (true, PlainSurface.IsWanted);
     }
 
+    /// <summary>One after the other: what is made but not yet hung up would never be freed if the game closes in between.</summary>
     private IEnumerable<Node3D> SmallSamples()
     {
         Label3D name = PlayerFigure.CreateName();
         name.Text = "0";
-        return [name, Effects.Jet(Vector3.Zero, Vector3.Forward), DecorView.CreateDebrisSample(), .. new[] { m_TracerMaterial, m_SparkMaterial, LineMaterial(Colors.White), new StandardMaterial3D() }
-            .Select(material => new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 0.004f }, MaterialOverride = material })];
+        yield return name;
+        yield return Effects.Jet(Vector3.Zero, Vector3.Forward);
+        yield return Effects.Confetti(Vector3.Zero, Vector3.Up);
+        yield return DecorView.CreateDebrisSample();
+        yield return MarkerView.CreateSample();
+        // The last one is the dot of a sight.
+        foreach (StandardMaterial3D material in new[] { m_TracerMaterial, m_SparkMaterial, LineMaterial(Colors.White), new StandardMaterial3D(), new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded } })
+        {
+            yield return new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 0.004f }, MaterialOverride = material };
+        }
     }
 
     /// <summary>Whether <see cref="HangLaterThings"/> still has something to do.</summary>

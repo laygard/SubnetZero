@@ -12,6 +12,12 @@ public enum ControlKind
 
     /// <summary>The most important entry of a page, such as the start.</summary>
     Primary,
+
+    /// <summary>Starts the match. Larger than everything else, because that is what the whole page is for.</summary>
+    Start,
+
+    /// <summary>On to the next step. Only has a frame, so that it does not look like the start.</summary>
+    Next,
     Toggle,
 
     /// <summary>One of a few values, with an arrow on both sides.</summary>
@@ -450,7 +456,7 @@ public abstract partial class SheetEntry : Control
     public virtual void Update(MenuItem item, bool marked)
     {
         // Records compare their actions as well, and those are new each time. So only look at what is visible.
-        bool same = Item.Text == item.Text && Marked == marked && Enabled == item.Action is not null && Item.Subtitle == item.Subtitle && Item.Chosen == item.Chosen
+        bool same = Item.Text == item.Text && Item.Control?.Kind == item.Control?.Kind && Marked == marked && Enabled == item.Action is not null && Item.Subtitle == item.Subtitle && Item.Chosen == item.Chosen
             && Item.Control?.Value == item.Control?.Value && Item.Control?.Share == item.Control?.Share && Item.Control?.On == item.Control?.On && Item.Control?.Index == item.Control?.Index && Item.Control?.Changed == item.Control?.Changed
             && Item.Control?.Warning == item.Control?.Warning && Item.Reset is null == item.Reset is null;
         (Item, Marked) = (item, marked);
@@ -495,6 +501,7 @@ public sealed partial class SheetHeading : SheetEntry
 public sealed partial class SheetLine : SheetEntry
 {
     private const float Height = 52;
+    private const float StartHeight = 76;
     private const float ControlWidth = 380;
     private const float ArrowWidth = 44;
     private const float ValueWidth = 96;
@@ -579,6 +586,12 @@ public sealed partial class SheetLine : SheetEntry
         base._GuiInput(@event);
     }
 
+    public override void Update(MenuItem item, bool marked)
+    {
+        base.Update(item, marked);
+        CustomMinimumSize = new Vector2(0, item.Control?.Kind == ControlKind.Start ? StartHeight : Height);
+    }
+
     public override void _Draw()
     {
         MenuControl? control = Item.Control;
@@ -591,7 +604,20 @@ public sealed partial class SheetLine : SheetEntry
             return;
         }
 
+        if (control?.Kind == ControlKind.Start && Enabled)
+        {
+            DrawStart();
+            return;
+        }
+
         DrawRect(new Rect2(Vector2.Zero, Size), Marked ? HudTheme.Accent with { A = 0.15f } : new Color(1, 1, 1, 0.035f));
+        if (control?.Kind == ControlKind.Next && Enabled)
+        {
+            DrawRect(new Rect2(1, 1, Size.X - 2, Size.Y - 2), HudTheme.Accent with { A = Marked ? 1 : 0.6f }, filled: false, width: 2);
+            DrawString(HudTheme.Font, new Vector2(0, 34), $"{Item.Text}  ›", HorizontalAlignment.Center, Size.X, FontSize, HudTheme.Accent);
+            return;
+        }
+
         if (Marked)
         {
             DrawRect(new Rect2(0, 0, 3, Size.Y), HudTheme.Accent);
@@ -638,6 +664,28 @@ public sealed partial class SheetLine : SheetEntry
 
                 break;
         }
+    }
+
+    /// <summary>A large button with the sign for "play" in front of its name.</summary>
+    private void DrawStart()
+    {
+        const int size = 34;
+        const float sign = 24, gap = 18;
+        var dark = new Color(0.06f, 0.07f, 0.08f);
+        var area = new Rect2(0, 4, Size.X, Size.Y - 8);
+        DrawRect(area, Marked ? HudTheme.Accent.Lightened(0.25f) : HudTheme.Accent);
+        // A darker edge below, and a frame around it when it is chosen
+        DrawRect(new Rect2(area.Position.X, area.End.Y - 5, area.Size.X, 5), dark with { A = 0.28f });
+        if (Marked)
+        {
+            DrawRect(area.Grow(-1.5f), HudTheme.Text, filled: false, width: 3);
+        }
+
+        string name = Item.Text.ToUpper();
+        float width = Mathf.Min(HudTheme.Font.GetStringSize(name, HorizontalAlignment.Left, -1, size).X, area.Size.X - sign - gap - 40);
+        float left = (area.Size.X - width - sign - gap) / 2, middle = area.GetCenter().Y - 1;
+        DrawColoredPolygon([new Vector2(left, middle - (sign / 2)), new Vector2(left + sign, middle), new Vector2(left, middle + (sign / 2))], dark);
+        MenuGrid.DrawFittedText(this, name, new Vector2(left + sign + gap, middle + 12), width + 2, size, dark);
     }
 
     /// <summary>The texts are "name: value" for the list with digits. Here the value has its own place.</summary>
