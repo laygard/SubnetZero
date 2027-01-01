@@ -72,7 +72,7 @@ public sealed partial class WorldView
             {
                 if (breach == index && IsInstanceValid(node))
                 {
-                    node.Visible = index >= map.Stages.Count || (BreachStage)map.Stages[index] != BreachStage.Open;
+                    node.Visible = index >= map.Stages.Count || (BreachStage)map.Stages[index] < BreachStage.Open;
                 }
             }
 

@@ -22,7 +22,7 @@ public sealed partial class GameServer
     /// <summary>Where players hide as things, nothing else may change either.</summary>
     private bool WallsBreak => Settings.BreakableWalls && !m_Mode.StillDecor;
 
-    private void BlastBreaches(Vector3 origin, float radius, int damage, Session? owner)
+    private void BlastBreaches(Vector3 origin, float radius, float damage, Session? owner)
     {
         if (!WallsBreak || damage <= 0)
         {
@@ -87,13 +87,13 @@ public sealed partial class GameServer
         byte stage = (byte)m_Breaches.StageOf(index);
         m_Map = m_Map.WithStages(m_Breaches.Describe());
         SendToAll(new BreachMessage((byte)index, stage, direction));
-        if (stage == (byte)BreachStage.Open && m_Grid is not null)
+        if (stage >= (byte)BreachStage.Open && m_Grid is not null)
         {
             FindWays();
         }
 
         Breach breach = m_Map.Breaches[index];
-        if (stage == (byte)BreachStage.Open)
+        if (stage >= (byte)BreachStage.Open)
         {
             HitWithRubble(breach, direction, attacker);
             LoosenThings(breach.Bounds);
@@ -101,7 +101,7 @@ public sealed partial class GameServer
 
         if (m_Scripts.HasHandlers("WallBroken"))
         {
-            m_Scripts.Raise("WallBroken", ("player", attacker), ("id", index), ("kind", breach.Kind.ToString().ToLowerInvariant()), ("position", breach.Center), ("open", stage == (byte)BreachStage.Open));
+            m_Scripts.Raise("WallBroken", ("player", attacker), ("id", index), ("kind", breach.Kind.ToString().ToLowerInvariant()), ("position", breach.Center), ("open", stage >= (byte)BreachStage.Open));
         }
     }
 

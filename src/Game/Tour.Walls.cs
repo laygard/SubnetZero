@@ -74,6 +74,16 @@ internal sealed partial class Tour
             }
 
             Picture(0.2, $"{name}-open");
+            if (AutoTest.Argument("--sizes") is not null)
+            {
+                foreach (BreachStage larger in new[] { BreachStage.Wide, BreachStage.Full }.Where(stage => stage <= breach.Largest))
+                {
+                    Step(0.2, () => Blow(breach.Health * 0.85f));
+                    Step(1.5, () => Look(side));
+                    Picture(0.2, $"{name}-{larger.ToString().ToLowerInvariant()}");
+                }
+            }
+
             Step(0.5, () => Look(-side));
             Picture(0.2, $"{name}-back");
             if (!breach.IsCeiling && AutoTest.Argument("--close") is not null)

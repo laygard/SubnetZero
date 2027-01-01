@@ -166,13 +166,13 @@ internal static class SpecialWeaponTests
     [Test]
     public static void TheHostDecidesHowFarGrenadesReach()
     {
-        foreach (int percent in new[] { 100, 50, 200 })
+        foreach (int percent in new[] { 150, 50, 200, 500 })
         {
-            foreach ((string id, float usual) in new[] { ("base:grenade_frag", 8.5f), ("base:grenade_sticky", 5.5f), ("base:grenade_launcher", 5) }.Take(percent == 100 ? 1 : 3))
+            foreach ((string id, float usual) in new[] { ("base:grenade_frag", 8.5f), ("base:grenade_sticky", 5.5f), ("base:grenade_launcher", 5) }.Take(percent is 150 or 500 ? 1 : 3))
             {
                 using var match = new TestMatch(TestMatch.Defaults with { Rules = new Dictionary<string, double> { ["explosion_radius"] = percent } });
                 (TestPlayer a, TestPlayer b) = FaceToFace(match, 7);
-                Check.That(match.Server.Describe().Match!.Changed.Any(entry => entry.Id == "explosion_radius") == (percent != 100), "whoever joins is told if it differs");
+                Check.That(match.Server.Describe().Match!.Changed.Any(entry => entry.Id == "explosion_radius") == (percent != 150), "whoever joins is told if it differs");
                 Check.That(a.Client.Session.Match!.ValueOf("explosion_radius") == percent, "the weapon menu knows it");
                 // To the side, otherwise it rolls to the other one.
                 a.Yaw = 0;
@@ -205,7 +205,7 @@ internal static class SpecialWeaponTests
                 float distance = Vector3.Distance(blast.Position, new Vector3(-17, 1, 0));
                 Check.That(distance is > 4.5f and < 9, $"{id} lies near the thrower, {distance} m away");
                 bool hurt = b.Client.Health < 100;
-                Check.That(percent == 100 || hurt == (percent == 200), $"{id} with {percent} %: {b.Client.Health} left at {distance} m");
+                Check.That(percent == 150 || hurt == (percent >= 200), $"{id} with {percent} %: {b.Client.Health} left at {distance} m");
             }
         }
 

@@ -21,8 +21,14 @@ public enum BreachStage : byte
     /// <summary>Cracks and a hole to look and shoot through, but nobody fits in.</summary>
     Cracked,
 
-    /// <summary>Large enough to walk through.</summary>
+    /// <summary>Just large enough for one to walk through.</summary>
     Open,
+
+    /// <summary>More explosions make it larger, see <see cref="Breach.Largest"/>.</summary>
+    Wide,
+
+    /// <summary>Everything that can fall is gone.</summary>
+    Full,
 }
 
 /// <summary>
@@ -47,12 +53,25 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
 
     private const float RowHeight = 0.3f;
 
+    /// <summary>Half the width of the first hole that somebody fits through, and how high the first two are above the ground.</summary>
+    private const float OpenHalfWidth = 0.7f;
+    private const float OpenHeight = 2.3f;
+    private const float WideHeight = 2.35f;
+
     private Vector2[][]? m_Outlines;
 
     /// <summary>Direction through the wall: 0 for x, 1 for y (a ceiling), 2 for z.</summary>
     public int Axis { get; } = ShortestSide(Bounds.Max - Bounds.Min);
 
     public bool IsCeiling => Axis == 1;
+
+    /// <summary>A narrow wall has fewer sizes, because nobody would see the difference.</summary>
+    public BreachStage Largest => (MathF.Min(HalfSize.X, IsCeiling ? HalfSize.Y : HalfSize.X) - OpenHalfWidth) switch
+    {
+        >= 0.33f => BreachStage.Full,
+        >= 0.12f => BreachStage.Wide,
+        _ => BreachStage.Open,
+    };
 
     /// <summary>Damage it takes until it is open. A strong grenade right next to it does about 100.</summary>
     public float Health => Kind switch
@@ -106,8 +125,8 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
     /// </summary>
     public (Vector2 Middle, IReadOnlyList<Vector2> Line) Outline(BreachStage stage)
     {
-        m_Outlines ??= [CreateOutline(false), CreateOutline(true)];
-        return (Middle(stage == BreachStage.Open), m_Outlines[stage == BreachStage.Open ? 1 : 0]);
+        m_Outlines ??= CreateOutlines();
+        return (Middle(stage >= BreachStage.Open), m_Outlines[Math.Clamp((int)stage, 1, m_Outlines.Length) - 1]);
     }
 
     /// <summary>The hole as boxes for the collision, never larger than what can be seen.</summary>
@@ -162,31 +181,89 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
         return left == float.MinValue || right == float.MaxValue ? (0, 0) : (left, right);
     }
 
-    private Vector2 Middle(bool open) => IsCeiling ? Vector2.Zero : new Vector2(0, HalfSize.Y * (open ? -0.12f : 0.05f));
-
-    private Vector2[] CreateOutline(bool open)
+    private static float RadiusOf(Vector2[] line, Vector2 middle, Vector2 way)
     {
-        Vector2 half = HalfSize;
-        Vector2 middle = Middle(open);
-        float width = open ? half.X : MathF.Min(0.32f, half.X * 0.4f);
-        float up = open ? half.Y - middle.Y : 0.27f;
+        float result = float.MaxValue;
+        for (int i = 0; i < line.Length; i++)
+        {
+            Vector2 from = line[i] - middle, edge = line[(i + 1) % line.Length] - line[i];
+            float across = (way.X * edge.Y) - (way.Y * edge.X);
+            if (MathF.Abs(across) < 1e-7f)
+            {
+                continue;
+            }
+
+            float far = ((from.X * edge.Y) - (from.Y * edge.X)) / across, share = ((from.X * way.Y) - (from.Y * way.X)) / across;
+            result = far > 0 && share is >= -0.001f and <= 1.001f ? MathF.Min(result, far) : result;
+        }
+
+        return result;
+    }
+
+    private Vector2 Middle(bool open) => IsCeiling ? Vector2.Zero : open ? new Vector2(Shift, HalfSize.Y * -0.12f) : new Vector2(0, HalfSize.Y * 0.05f);
+
+    /// <summary>How far the first hole lies beside the middle of the wall: there where bots walk, because little room is left beside them.</summary>
+    private float Shift
+    {
+        get
+        {
+            float middle = Center[Along], room = MathF.Max(0, HalfSize.X - OpenHalfWidth);
+            return Largest == BreachStage.Open ? 0 : Math.Clamp((MathF.Round(middle / NavGrid.CellSize) * NavGrid.CellSize) - middle, -room, room);
+        }
+    }
+
+    private Vector2[][] CreateOutlines()
+    {
+        var result = new Vector2[(int)Largest][];
+        for (int i = result.Length; i > 0; i--)
+        {
+            result[i - 1] = CreateOutline((BreachStage)i, i > 1 && i < result.Length ? result[i] : null);
+        }
+
+        return result;
+    }
+
+    /// <summary>All open ones have the same middle.</summary>
+    /// <param name="next">The next larger hole. This one stays inside of it.</param>
+    private Vector2[] CreateOutline(BreachStage stage, Vector2[]? next)
+    {
+        bool open = stage >= BreachStage.Open;
+        Vector2 half = HalfSize, middle = Middle(open);
+        // To the left and to the right of the middle
+        (float left, float right) = (half.X + middle.X, half.X - middle.X);
+        if (open && stage < Largest)
+        {
+            float share = stage == BreachStage.Open ? 0 : 0.5f;
+            (left, right) = (float.Lerp(MathF.Min(OpenHalfWidth, left), left, share), float.Lerp(MathF.Min(OpenHalfWidth, right), right, share));
+            half.Y = IsCeiling ? float.Lerp(MathF.Min(OpenHalfWidth, half.Y), half.Y, share) : half.Y;
+        }
+
+        float lower = !open || IsCeiling || stage == Largest ? 0 : MathF.Max(0, (half.Y * 2) - (stage == BreachStage.Open ? OpenHeight : WideHeight));
+        if (!open)
+        {
+            left = right = MathF.Min(0.32f, half.X * 0.4f);
+        }
+
+        float up = open ? half.Y - middle.Y - lower : 0.27f, down = up + lower;
         float floor = -half.Y;
         var random = new Random((Variant * 7919) + ((int)Kind * 131) + (open ? 1 : 0));
         float[] turns = [.. Enumerable.Range(0, 5).Select(_ => (float)random.NextDouble() * MathF.Tau)];
-        float power = open && !IsCeiling ? 3.4f : 2.1f;
+        // The smaller it is the more it has to look like a door, or nobody could walk upright through it.
+        float power = !open || IsCeiling ? 2.1f : stage == BreachStage.Open && stage < Largest ? 8 : stage < Largest || half.Y < 1.1f ? 5 : 3.4f;
+        float uneven = power > 7 ? 0.025f : 0.055f;
         if (Kind is BreachKind.Brick or BreachKind.Wood)
         {
             return CreateSteps();
         }
 
-        const int corners = 44;
+        int corners = power > 7 ? 72 : 44;
         var line = new Vector2[corners];
         for (int i = 0; i < corners; i++)
         {
             float angle = (i + (((float)random.NextDouble() - 0.5f) * 0.55f)) * MathF.Tau / corners;
             var way = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            float length = Reach(way) * (0.97f + ((float)random.NextDouble() * 0.03f));
-            line[i] = middle + (way * ToFloor(way, length));
+            float length = Reach(way) * (1 - ((float)random.NextDouble() * (power > 7 ? 0.015f : 0.03f)));
+            line[i] = middle + (way * ToFloor(way, next is null ? length : MathF.Min(length, RadiusOf(next, middle, way))));
         }
 
         return line;
@@ -196,8 +273,8 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
         {
             float angle = MathF.Atan2(way.Y, way.X);
             float bulge = (MathF.Sin((angle * 2) + turns[0]) * 0.4f) + (MathF.Sin((angle * 3) + turns[1]) * 0.35f) + (MathF.Sin((angle * 5) + turns[2]) * 0.25f);
-            float x = MathF.Abs(way.X) / width, y = MathF.Abs(way.Y) / up;
-            return MathF.Pow(MathF.Pow(x, power) + MathF.Pow(y, power), -1 / power) * (0.945f + (bulge * 0.055f));
+            float x = MathF.Abs(way.X) / (way.X < 0 ? left : right), y = MathF.Abs(way.Y) / (way.Y < 0 ? down : up);
+            return MathF.Pow(MathF.Pow(x, power) + MathF.Pow(y, power), -1 / power) * (1 - uneven + (bulge * uneven));
         }
 
         float ToFloor(Vector2 way, float length) => open && !IsCeiling && way.Y < -0.001f ? MathF.Min(length, (floor - middle.Y) / way.Y) : length;
@@ -215,12 +292,17 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
             var high = new float[count];
             for (int i = 0; i < count; i++)
             {
-                float off = MathF.Abs(((levels[i] + levels[i + 1]) / 2) - middle.Y) / up;
+                float beside = ((levels[i] + levels[i + 1]) / 2) - middle.Y, off = MathF.Abs(beside) / (beside < 0 ? down : up);
                 float share = MathF.Pow(MathF.Max(0.02f, 1 - MathF.Pow(MathF.Min(off, 1), power)), 1 / power);
                 // Boards end wherever they were weak.
                 float least = bricks ? 0.9f : 0.78f;
-                low[i] = Round(-1, width * share * (least + ((float)random.NextDouble() * (1 - least))));
-                high[i] = Round(1, width * share * (least + ((float)random.NextDouble() * (1 - least))));
+                low[i] = Round(-1, left * share * (least + ((float)random.NextDouble() * (1 - least))));
+                high[i] = Round(1, right * share * (least + ((float)random.NextDouble() * (1 - least))));
+                foreach (float height in next is null ? [] : new[] { levels[i] + 0.002f, levels[i + 1] - 0.002f })
+                {
+                    (float start, float end) = WidthAt(next!, middle, height);
+                    (low[i], high[i]) = (MathF.Min(low[i], middle.X - start), MathF.Min(high[i], end - middle.X));
+                }
             }
 
             // A standing hole stays wide down to the ground.
@@ -271,7 +353,7 @@ public sealed record Breach(BreachKind Kind, Aabb Bounds, int Variant)
 
                 float start = Center[Along] + middle.X;
                 float result = ((MathF.Round((start + (side * value)) / HalfBrick) * HalfBrick) - start) * side;
-                return result > width + 0.001f ? result - HalfBrick : result < HalfBrick / 2 ? result + HalfBrick : result;
+                return result > (side < 0 ? left : right) + 0.001f ? result - HalfBrick : result < HalfBrick / 2 ? result + HalfBrick : result;
             }
 
             List<float> Courses(float low, float high)
@@ -303,10 +385,25 @@ public sealed class BreachField(GameMap map)
     /// <summary>A bomb right behind the wall counts, one behind the next house does not.</summary>
     public const float CrackedShare = 0.55f;
 
+    /// <summary>What it takes until the hole is larger, and as large as possible.</summary>
+    public const float WideShare = 1.9f;
+    public const float FullShare = 2.8f;
+
     private readonly float[] m_Damage = new float[map.Breaches.Count];
 
-    public BreachStage StageOf(int index) => m_Damage[index] >= map.Breaches[index].Health ? BreachStage.Open
-        : m_Damage[index] >= map.Breaches[index].Health * CrackedShare ? BreachStage.Cracked : BreachStage.Whole;
+    public BreachStage StageOf(int index)
+    {
+        BreachStage stage = (m_Damage[index] / map.Breaches[index].Health) switch
+        {
+            >= FullShare => BreachStage.Full,
+            >= WideShare => BreachStage.Wide,
+            >= 1 => BreachStage.Open,
+            >= CrackedShare => BreachStage.Cracked,
+            _ => BreachStage.Whole,
+        };
+        BreachStage largest = map.Breaches[index].Largest;
+        return stage < largest ? stage : largest;
+    }
 
     /// <summary>Returns true if there is something new to see.</summary>
     public bool Hurt(int index, float points)

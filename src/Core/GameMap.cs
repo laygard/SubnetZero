@@ -686,7 +686,7 @@ public sealed class GameMap
             return original;
         }
 
-        List<Aabb> holes = [.. original.Breaches.SelectMany((breach, index) => index < stages.Count ? breach.Openings((BreachStage)Math.Min(stages[index], (byte)BreachStage.Open)) : [])];
+        List<Aabb> holes = [.. original.Breaches.SelectMany((breach, index) => index < stages.Count ? breach.Openings((BreachStage)Math.Min(stages[index], (byte)breach.Largest)) : [])];
         List<MapBox> boxes = [];
         List<Aabb> rest = [], next = [];
         for (int i = 0; i < original.Boxes.Count; i++)

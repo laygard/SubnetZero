@@ -456,7 +456,7 @@ public sealed partial class GameSession : Node3D
 
                     break;
                 case BreachMessage breach:
-                    m_World.BreakWall(m_Client.Map, breach.Index, breach.Stage == (byte)BreachStage.Open, WorldView.ToGodot(breach.Direction));
+                    m_World.BreakWall(m_Client.Map, breach.Index, breach.Stage >= (byte)BreachStage.Open, WorldView.ToGodot(breach.Direction));
                     break;
                 case PaneMessage pane:
                     m_World.HitGlass(pane.Index, pane.Stage, pane.Place, WorldView.ToGodot(pane.Direction));

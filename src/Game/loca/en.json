@@ -429,7 +429,7 @@
   "rules.gravity_change": "Random gravity every (s)",
   "rules.gravity_change_help": "Every few seconds there is another gravity, from almost weightless to very heavy. 0 switches it off.",
   "rules.explosion_radius": "Explosion radius (%)",
-  "rules.explosion_radius_help": "How far frag grenades, sticky grenades and the grenade launcher reach. 100 is normal, 50 half as far, 200 twice as far. The damage in the middle stays the same. Smoke, fire and flashbangs do not change.",
+  "rules.explosion_radius_help": "How far frag grenades, sticky grenades and the grenade launcher reach. 150 is normal, 75 half as far, 300 twice as far. The damage in the middle stays the same. Above 150 they also tear larger holes into walls. Smoke, fire and flashbangs do not change.",
   "rules.grenades": "Grenades per life",
   "rules.grenades_help": "Everybody has so many grenades at the start of a life and chooses the kinds in the weapon menu. In modes with a shop they are still bought, in TTT so many for each player lie around. 0 = no grenades anywhere.",
   "rules.kill_cam": "Kill-cam",

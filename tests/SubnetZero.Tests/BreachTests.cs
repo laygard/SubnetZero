@@ -35,7 +35,7 @@ internal static class BreachTests
                 var ceiling = new Breach(kind, new Aabb(new Vector3(-1.2f, 3, -1), new Vector3(1.2f, 3.3f, 1)), variant);
                 foreach (Breach breach in new[] { wall, ceiling })
                 {
-                    foreach (BreachStage stage in new[] { BreachStage.Cracked, BreachStage.Open })
+                    foreach (BreachStage stage in Enum.GetValues<BreachStage>().Where(stage => stage != BreachStage.Whole))
                     {
                         (Vector2 middle, IReadOnlyList<Vector2> line) = breach.Outline(stage);
                         float turned = 0;
@@ -53,13 +53,18 @@ internal static class BreachTests
                 }
 
                 // Somebody can stand in the open hole, but not in the small one.
-                Check.That(Fits(BreachStage.Open), $"{kind} {variant}: wide and high enough");
-                Check.That(!Fits(BreachStage.Cracked), $"{kind} {variant}: too small for a body");
+                Check.That(Fits(BreachStage.Open, 3), $"{kind} {variant}: wide and high enough");
+                Check.That(Fits(BreachStage.Wide, 5) && Fits(BreachStage.Full, 7), $"{kind} {variant}: the larger ones give more room");
+                Check.That(Area(BreachStage.Open) < Area(BreachStage.Full) * 0.7f && Area(BreachStage.Wide) < Area(BreachStage.Full) * 0.85f && Area(BreachStage.Wide) > Area(BreachStage.Open) * 1.2f, $"{kind} {variant}: three sizes, {Area(BreachStage.Open)}, {Area(BreachStage.Wide)} and {Area(BreachStage.Full)}");
+                Check.That(!Fits(BreachStage.Cracked, 1), $"{kind} {variant}: too small for a body");
 
-                bool Fits(BreachStage stage)
+                float Area(BreachStage stage) => wall.Openings(stage).Sum(part => (part.Max.X - part.Min.X) * (part.Max.Y - part.Min.Y));
+
+                // At so many places side by side
+                bool Fits(BreachStage stage, int places)
                 {
                     GameMap map = GameMap.Parse("test:hall", $$"""{ "boxes": [ { "center": [0, 1.5, 0], "size": [8, 3, 0.4], "material": "a" } ], "breaches": [ { "kind": "{{kind}}", "variant": {{variant}}, "center": [0, 1.25, 0], "size": [2.4, 2.5, 0.4] } ], "spawns": [ { "position": [0, 0, 3], "yaw": 0 } ] }""").WithStages([(byte)stage]);
-                    return Enumerable.Range(-3, 7).Count(step => map.IsFree(PlayerState.BoundsAt(new Vector3(step * 0.085f, 0.01f, 0), PlayerState.StandingHeight))) == 7;
+                    return Enumerable.Range(-(places / 2), places).Any(step => !map.IsFree(PlayerState.BoundsAt(new Vector3(step * 0.085f, 0.01f, 0), PlayerState.StandingHeight))) is false;
                 }
             }
         }
@@ -125,6 +130,30 @@ internal static class BreachTests
             match.Server.Explode(place, 8.5f, 98, null);
             match.Run(0.3);
         }
+    }
+
+    [Test]
+    public static void MoreAndStrongerExplosionsMakeTheHoleLarger()
+    {
+        using var match = new TestMatch(new GameSettings { MapId = "test:hall", SpawnProtectionSeconds = 0 }, Content(Hall("brick")));
+        TestPlayer early = match.Join("A");
+        List<byte> seen = [];
+        for (int i = 0; i < 5; i++)
+        {
+            match.Server.Explode(new Vector3(2, 0.5f, 0.6f), 8.5f, 98, null);
+            match.Run(0.3);
+            seen.Add(early.Client.Map.Stages[0]);
+        }
+
+        Check.That(seen is [1, 2, 3, 4, 4], $"every grenade does something until nothing is left: {string.Join(' ', seen)}");
+        TestPlayer late = match.Join("B");
+        match.Run(0.5);
+        Check.That(late.Client.Map.Stages is [4] && late.Client.Map.Boxes.Count == early.Client.Map.Boxes.Count, "whoever comes later sees the same size");
+        ((IScriptWorld)match.Server).ClearField();
+        match.Run(0.3);
+        match.Server.Explode(new Vector3(2, 0.5f, 0.6f), 8.5f, 400, null);
+        match.Run(0.3);
+        Check.That(early.Client.Map.Stages is [4], "one huge explosion takes all of it at once");
     }
 
     [Test]
@@ -227,12 +256,12 @@ internal static class BreachTests
     {
         foreach (GameMap map in TestMatch.BaseContent.Maps.Values)
         {
-            for (int i = 0; i < map.Breaches.Count; i++)
+            foreach ((int i, BreachStage size) in Enumerable.Range(0, map.Breaches.Count).SelectMany(i => Enumerable.Range((int)BreachStage.Open, (int)map.Breaches[i].Largest - 1).Select(size => (i, (BreachStage)size))))
             {
                 Breach breach = map.Breaches[i];
-                string place = $"{map.Id} {i} at {breach.Center}";
+                string place = $"{map.Id} {i} {size} at {breach.Center}";
                 byte[] stages = new byte[map.Breaches.Count];
-                stages[i] = 2;
+                stages[i] = (byte)size;
                 GameMap open = map.WithStages(stages);
                 Vector3 way = Vector3.Zero;
                 way[breach.Axis] = 1;
@@ -243,7 +272,8 @@ internal static class BreachTests
                 {
                     foreach (float side in new[] { -1f, 0, 1 })
                     {
-                        Vector3 feet = (breach.Center + (way * side * (breach.HalfDepth + 0.42f))) with { Y = breach.Bounds.Min.Y + 0.02f };
+                        Vector3 middle = breach.ToMap(new Vector2(breach.Outline(size).Middle.X, 0), 0);
+                        Vector3 feet = (middle + (way * side * (breach.HalfDepth + 0.42f))) with { Y = breach.Bounds.Min.Y + 0.02f };
                         Check.That(open.IsFree(PlayerState.BoundsAt(feet, PlayerState.StandingHeight)), $"{place}: free place to walk through, side {side}");
                         Check.That(!open.IsFree(PlayerState.BoundsAt(feet - new Vector3(0, 0.3f, 0), PlayerState.StandingHeight)), $"{place}: with ground below, side {side}");
                     }

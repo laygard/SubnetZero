@@ -47,11 +47,12 @@ public sealed partial class WallBreaks : Node3D
         {
             WallCutter.Skin? skin = i < walls.Skins.Length ? walls.Skins[i] : null;
             HoleBuilder.Paint? paint = skin is null ? null : new(Held(skin.Name), WorldSurface.IsPossible ? skin.Tint : skin.Tint.SrgbToLinear());
-            foreach (byte stage in new byte[] { 1, 2 })
+            for (byte number = 1; number <= (byte)map.Breaches[i].Largest; number++)
             {
                 foreach (bool forward in new[] { true, false })
                 {
                     int index = i;
+                    byte stage = number;
                     m_Shapes[(i, stage, forward)] = new(() => HoleBuilder.Create(map.Breaches[index], (BreachStage)stage, map, surfaces, m_Materials, paint, forward ? 1 : -1, index));
                 }
             }
@@ -73,7 +74,13 @@ public sealed partial class WallBreaks : Node3D
     {
         for (int i = 0; i < walls.Rings.GetLength(0); i++)
         {
-            walls.Rings[i, 0].GIMode = walls.Rings[i, 1].GIMode = LightOf(map.Breaches[i]);
+            for (int ring = 0; ring < walls.Rings.GetLength(1); ring++)
+            {
+                if (walls.Rings[i, ring] is MeshInstance3D part)
+                {
+                    part.GIMode = LightOf(map.Breaches[i]);
+                }
+            }
         }
     }
 
@@ -123,7 +130,7 @@ public sealed partial class WallBreaks : Node3D
         List<int> changed = [];
         for (int i = 0; i < m_Shown.Length; i++)
         {
-            byte stage = i < stages.Count ? stages[i] : (byte)0;
+            byte stage = i < stages.Count ? Math.Min(stages[i], (byte)m_Map.Breaches[i].Largest) : (byte)0;
             if (stage == m_Shown[i])
             {
                 continue;
@@ -134,10 +141,9 @@ public sealed partial class WallBreaks : Node3D
             m_Holes[i]?.QueueFree();
             m_Holes[i] = null;
             m_Remains[i] = null;
-            if (i < m_Walls.Rings.GetLength(0))
+            for (int ring = 0; i < m_Walls.Rings.GetLength(0) && ring < m_Walls.Rings.GetLength(1); ring++)
             {
-                m_Walls.Rings[i, 0].Visible = stage == 0;
-                m_Walls.Rings[i, 1].Visible = stage < (byte)BreachStage.Open;
+                m_Walls.Rings[i, ring]?.Visible = stage <= ring;
             }
 
             if (stage != 0)

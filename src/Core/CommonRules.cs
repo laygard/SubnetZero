@@ -36,7 +36,7 @@ public static class CommonRules
         Rule("reload_time", m_Default.ReloadTime, 50, 200, settings => settings.ReloadTime, (settings, value) => settings with { ReloadTime = (float)value }),
         Rule("tactical_reload", 0, 0, 1, settings => settings.TacticalReload ? 1 : 0, (settings, value) => settings with { TacticalReload = value >= 0.5 }),
         Rule("grenades", m_Default.Grenades, 0, 8, settings => settings.Grenades, (settings, value) => settings with { Grenades = (int)value }),
-        Rule("explosion_radius", m_Default.ExplosionRadius, 50, 200, settings => settings.ExplosionRadius, (settings, value) => settings with { ExplosionRadius = (float)value }),
+        Rule("explosion_radius", m_Default.ExplosionRadius, 50, GameSettings.MostExplosionRadius, settings => settings.ExplosionRadius, (settings, value) => settings with { ExplosionRadius = (float)value }),
         Rule("fall_damage", m_Default.FallDamage, 0, 10, settings => settings.FallDamage, (settings, value) => settings with { FallDamage = (float)value }),
         Rule("breakable_walls", 1, 0, 1, settings => settings.BreakableWalls ? 1 : 0, (settings, value) => settings with { BreakableWalls = value >= 0.5 }),
         Rule("traps", m_Default.Traps, 0, 40, settings => settings.Traps, (settings, value) => settings with { Traps = (int)value }),

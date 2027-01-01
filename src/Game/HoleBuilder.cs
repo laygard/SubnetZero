@@ -79,7 +79,7 @@ internal sealed partial class HoleBuilder
         m_Random = new Random((number * 977) + (int)stage);
         m_Hole = HoleOf(breach, stage);
         m_Edge = EdgeOf(breach, stage);
-        m_Standing = stage == BreachStage.Open && !breach.IsCeiling;
+        m_Standing = stage >= BreachStage.Open && !breach.IsCeiling;
         m_Ground = -breach.HalfSize.Y;
     }
 
@@ -99,8 +99,8 @@ internal sealed partial class HoleBuilder
         WallLine hole = HoleOf(breach, stage);
         var random = new Random((breach.Variant * 53) + (int)stage + ((int)breach.Kind * 7));
         float floor = -breach.HalfSize.Y + Floor;
-        bool standing = stage == BreachStage.Open && !breach.IsCeiling;
-        float small = stage == BreachStage.Open ? 1 : 0.55f;
+        bool standing = stage >= BreachStage.Open && !breach.IsCeiling;
+        float small = stage switch { BreachStage.Cracked => 0.55f, BreachStage.Open when breach.Largest > stage => 0.65f, _ => 1 };
         List<Vector2> points = [];
         if (breach.Kind == BreachKind.Brick)
         {
@@ -120,7 +120,7 @@ internal sealed partial class HoleBuilder
         else if (breach.Kind == BreachKind.Sheet)
         {
             // Every tear is a long pointed cut into the wall, and between two of them stands a petal.
-            int corners = PetalPoints * (stage == BreachStage.Open ? 10 : 7);
+            int corners = PetalPoints * (stage >= BreachStage.Open ? 10 : 7);
             for (int i = 0; i < corners; i++)
             {
                 bool tear = i % PetalPoints == 0;
@@ -153,6 +153,18 @@ internal sealed partial class HoleBuilder
             {
                 Vector2 way = points[i] - hole.Middle;
                 points[i] = points[i].Y < floor ? hole.Middle + (way * ((floor - hole.Middle.Y) / way.Y)) : points[i];
+            }
+        }
+
+        if (stage >= BreachStage.Open && stage < breach.Largest)
+        {
+            // The next larger hole is cut around this one, so this edge has to stay inside of that.
+            WallLine next = EdgeOf(breach, stage + 1);
+            for (int i = 0; i < points.Count; i++)
+            {
+                Vector2 way = points[i] - hole.Middle;
+                float most = Radius(next, way.Normalized()) * 0.995f;
+                points[i] = points[i].Y > floor + 0.001f && way.Length() > most ? hole.Middle + (way.Normalized() * most) : points[i];
             }
         }
 

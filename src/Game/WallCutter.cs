@@ -41,15 +41,15 @@ public static class WallCutter
     public sealed record Skin(string Name, Color Tint);
 
     /// <summary>Everything that was cut out of a model. The numbers are those of the walls of the map.</summary>
-    /// <param name="Rings">For every wall what falls first and what falls then. They belong to the model.</param>
-    public sealed record Parts(MeshInstance3D[,] Rings, Skin?[] Skins)
+    /// <param name="Rings">For every wall what falls first and what falls then. Narrow walls have fewer of them. They belong to the model.</param>
+    public sealed record Parts(MeshInstance3D?[,] Rings, Skin?[] Skins)
     {
-        public static Parts None { get; } = new(new MeshInstance3D[0, 0], []);
+        public static Parts None { get; } = new(new MeshInstance3D?[0, 0], []);
     }
 
     /// <summary>The lines to cut along for every breakable wall, from the smallest to the largest. Ring 0 is inside of the first one.</summary>
     internal static List<(Breach Breach, WallLine[] Lines, Godot.Aabb Bounds)> LinesOf(GameMap map) =>
-        [.. map.Breaches.Select(breach => (breach, (WallLine[])[HoleBuilder.EdgeOf(breach, BreachStage.Cracked), HoleBuilder.EdgeOf(breach, BreachStage.Open)])).Select(entry => (entry.breach, entry.Item2, BoundsOf(entry.breach, entry.Item2)))];
+        [.. map.Breaches.Select(breach => (breach, (WallLine[])[.. Enumerable.Range(1, (int)breach.Largest).Select(stage => HoleBuilder.EdgeOf(breach, (BreachStage)stage))])).Select(entry => (entry.breach, entry.Item2, BoundsOf(entry.breach, entry.Item2)))];
 
     /// <summary>
     /// The same lines, but down into the ground. The foot of a wall is cut along them, otherwise a few millimeters of it would
@@ -73,11 +73,11 @@ public static class WallCutter
     internal static Parts AddRings(Node3D model, GameMap map, List<Piece> pieces, Func<string, bool> isPaint)
     {
         int count = map.Breaches.Count;
-        var result = new Parts(new MeshInstance3D[count, 2], new Skin?[count]);
+        var result = new Parts(new MeshInstance3D[count, (int)BreachStage.Full], new Skin?[count]);
         for (int i = 0; i < count; i++)
         {
             List<Piece> own = pieces.FindAll(piece => piece.Breach == map.Breaches[i]);
-            for (int ring = 0; ring < 2; ring++)
+            for (int ring = 0; ring < (int)map.Breaches[i].Largest; ring++)
             {
                 result.Rings[i, ring] = new MeshInstance3D { Mesh = Join(own.Where(piece => piece.Ring == ring)), Transform = model.Transform.AffineInverse() };
                 model.AddChild(result.Rings[i, ring]);

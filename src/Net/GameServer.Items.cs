@@ -51,7 +51,11 @@ public sealed partial class GameServer
     /// <summary>What the host has set for grenades and launchers. Gas bottles, charges and scripts keep their own radius.</summary>
     private float BlastFactor => Settings.ExplosionRadius / 100;
 
-    private void Explode(Vector3 position, float radius, int damage, Session? owner, byte weapon)
+    /// <summary>More reach than usual also tears larger holes into walls.</summary>
+    private float WallFactor => MathF.Max(1, Settings.ExplosionRadius / GameSettings.UsualExplosionRadius);
+
+    /// <param name="walls">How much more walls take than everything else.</param>
+    private void Explode(Vector3 position, float radius, int damage, Session? owner, byte weapon, float walls = 1)
     {
         SendToAll(new ExplosionMessage(position, radius));
         TellBots(position, 40, owner);
@@ -81,7 +85,7 @@ public sealed partial class GameServer
         // Before the walls, so that a new hole does not let the same explosion through.
         BlastPanes(origin, radius, damage);
         BlastThings(origin, radius, damage);
-        BlastBreaches(origin, radius, damage, owner);
+        BlastBreaches(origin, radius, damage * walls, owner);
     }
 
     /// <summary>Whether head, body or feet can be seen from a point.</summary>
@@ -139,7 +143,7 @@ public sealed partial class GameServer
         {
             case GrenadeEffect.Explosion:
                 // Whoever has left cannot get any points for it.
-                Explode(position, info.Radius * BlastFactor, weapon.Damage, m_Sessions.ContainsValue(grenade.Owner) ? grenade.Owner : null, grenade.Weapon);
+                Explode(position, info.Radius * BlastFactor, weapon.Damage, m_Sessions.ContainsValue(grenade.Owner) ? grenade.Owner : null, grenade.Weapon, WallFactor);
                 break;
             case GrenadeEffect.Flash:
                 Blind(position, info);

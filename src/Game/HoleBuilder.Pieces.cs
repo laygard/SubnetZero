@@ -133,7 +133,7 @@ internal sealed partial class HoleBuilder
     private void AddRubble()
     {
         bool stones = m_Breach.Kind is BreachKind.Concrete or BreachKind.Brick;
-        bool open = m_Stage == BreachStage.Open, heap = m_Standing && stones;
+        bool open = m_Stage >= BreachStage.Open, heap = m_Standing && stones;
         if (stones)
         {
             AddDust();
@@ -318,7 +318,7 @@ internal sealed partial class HoleBuilder
     private void AddDust()
     {
         const int corners = 36, rings = 7;
-        float reach = m_Stage == BreachStage.Open ? 2.2f : 0.9f;
+        float reach = m_Stage >= BreachStage.Open ? 2.2f : 0.9f;
         float wide = m_Breach.IsCeiling ? 1 : (m_Breach.HalfSize.X + 1) / 2.2f;
         float middle = m_Standing || m_Breach.IsCeiling ? 0 : m_Away * (m_Breach.HalfDepth + 0.3f);
         var places = new (Vector3 Place, float Alpha)?[corners, rings + 1];
