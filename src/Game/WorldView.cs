@@ -627,6 +627,7 @@ public sealed partial class WorldView : Node3D
         m_Sun.ShadowContactShadowsBlur = 0;
         SetFineness(graphics);
         PrepareLens(graphics);
+        PrepareSoftLamps();
         PrepareRays();
         LeaveToRays();
         if (GetViewport() is Viewport viewport)
