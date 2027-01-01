@@ -34,7 +34,7 @@ PARTS = {
     "Cube.012": ("receiver", 1500), "Cube.007": ("receiver", 1100), "Cube.010": ("cover", 1500), "Plane.008": ("receiver", 350), "Plane.004": ("receiver", 900),
     "Cube.009": ("receiver", 200), "Circle.005": ("receiver", 350), "Circle.004": ("receiver", 560), "Circle.013": ("receiver", 200), "Circle.021": ("receiver", 380),
     "clip": ("magazine", 3600), "Cube.006": ("magazine", 160), "clip.001": ("receiver", 160), "clip.002": ("receiver", 120), "Cube.005": ("receiver", 160),
-    "Cube.016": ("bolt", 650), "Cube.011": ("steel", 320), "Circle.033": ("selector", 800), "Plane.001": ("receiver", 600), "Plane": ("blued", 260), "Plane.002": ("receiver", 160), "Cube.008": ("receiver", 80),
+    "Cube.016": ("bolt", 650), "Cube.011": ("selector", 320), "Circle.033": ("selector", 800), "Plane.001": ("receiver", 600), "Plane": ("blued", 260), "Plane.002": ("receiver", 160), "Cube.008": ("receiver", 80),
     "Circle.003": ("receiver", 120), "Circle.029": ("receiver", 1000), "Plane.005": ("receiver", 700), "Cube.014": ("receiver", 80), "Circle.039": ("receiver", 500), "Circle.030": ("receiver", 360), "Plane.006": ("dark", 80),
     "Circle.011": ("blued", 420), "Circle.006": ("receiver", 900), "Circle.023": ("receiver", 800), "Circle.022": ("receiver", 200), "Circle.017": ("receiver", 1100), "Circle.018": ("receiver", 140), "Circle.019": ("steel", 140), "Circle.020": ("receiver", 160),
     "Circle.025": ("steel", 260), "Circle.026": ("receiver", 160), "Circle.027": ("steel", 90), "Circle.016": ("receiver", 220), "Circle.015": ("receiver", 100),
