@@ -27,3 +27,10 @@ Auf Kraftwerk oder Arena, mit Granaten oder dem Granatwerfer.
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
 | 9 | Mit 0.23.0 einem Spiel mit 0.24.0 beitreten | Das Spiel sagt, dass die Versionen nicht zusammenpassen |
+
+## Spiel erstellen
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 10 | Modus und Map wählen und die Einstellungen ansehen | „Gleich starten“ ist der größte und auffälligste Knopf der Seite |
+| 11 | Weiter zu den Modifikatoren | „Starten“ sieht genauso aus und steht ganz oben |
