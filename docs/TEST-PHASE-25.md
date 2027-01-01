@@ -29,3 +29,10 @@ Mit „Spaßwaffen“ unter **Modifikatoren**, am besten zu zweit.
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
 | 11 | Mit 0.22.0 einem Spiel mit 0.23.0 beitreten | Das Spiel sagt, dass die Versionen nicht zusammenpassen |
+
+## Laden
+
+| Nr. | Schritt | Erwartet |
+|:---:|---|---|
+| 12 | Das Spiel nach dem Update zum ersten Mal starten und eine Map laden | Es lädt kürzer als beim ersten Start von 0.22.0 |
+| 13 | Im Match zum ersten Mal das Waffenmenü öffnen und durch die Waffen gehen | Das Bild bleibt nicht stehen |

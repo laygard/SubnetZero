@@ -62,11 +62,11 @@ Tief stehende Sonne, Efeu und Laub, Regen, Gewitter und Nacht. Kann deine Grafik
 
 ## 42 Waffen, ein Schild und ein Huhn
 
-<img src="docs/bilder/waffen-de.png" alt="Alle 42 Waffen, der Schild und die vier Waffen der Spaß-Mod" width="100%">
+<img src="docs/bilder/waffen-de.png" alt="Alle 42 Waffen, der Schild und die acht Waffen der Spaß-Mod" width="100%">
 
 <img src="docs/bilder/waffen-nah-de.jpg" alt="Sechs Waffen in der Hand: Kestrel R5, Ocelot 38, Walrus M6, Mule 44, Horizon 50 und Dragonfly 10" width="100%">
 
-Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Beim Zielfernrohr vergrößert nur die Linse, und im Magazin siehst du, ob noch Patronen drin sind. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Jede Taste lässt sich in den Optionen ändern, auch auf Maustasten und Mausrad. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn und seine drei Freunde gehören zur Spaß-Mod, und die ist ab Werk aus.
+Echte Hersteller gibt es keine, dafür Rückstoß, Streuung und Durchschlag. Beim Zielfernrohr vergrößert nur die Linse, und im Magazin siehst du, ob noch Patronen drin sind. Drei Tasten, ein Gewehr: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> kauft den Kestrel R5. Jede Taste lässt sich in den Optionen ändern, auch auf Maustasten und Mausrad. Alle Werte stehen in der [Waffenübersicht](docs/WAFFEN.md). Das Gummihuhn gehört zur Spaß-Mod, genau wie Laubbläser, Schrumpfstrahler, Bananenschale und die Peitsche aus Netzwerkkabel. Du schaltest sie beim Erstellen unter **Modifikatoren** ein.
 
 ## Einer hat die Mod, gleich haben sie alle
 

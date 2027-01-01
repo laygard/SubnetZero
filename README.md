@@ -62,11 +62,11 @@ A low sun, ivy and fallen leaves, rain, storms and night. If your graphics card 
 
 ## 42 weapons, a shield and a chicken
 
-<img src="docs/bilder/waffen-en.png" alt="All 42 weapons, the shield and the four weapons of the fun mod" width="100%">
+<img src="docs/bilder/waffen-en.png" alt="All 42 weapons, the shield and the eight weapons of the fun mod" width="100%">
 
 <img src="docs/bilder/waffen-nah-en.jpg" alt="Six weapons in the hand: Kestrel R5, Ocelot 38, Walrus M6, Mule 44, Horizon 50 and Dragonfly 10" width="100%">
 
-No real manufacturers, but recoil, spread and penetration. Through a scope only the lens magnifies, and in the magazine you see whether there are rounds left. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. Every key can be changed in the options, mouse buttons and wheel included. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken and its three friends belong to the fun mod, which is off by default.
+No real manufacturers, but recoil, spread and penetration. Through a scope only the lens magnifies, and in the magazine you see whether there are rounds left. Three keys, one rifle: <kbd>B</kbd> <kbd>4</kbd> <kbd>3</kbd> buys the Kestrel R5. Every key can be changed in the options, mouse buttons and wheel included. All values are in the [weapon overview](docs/WAFFEN.md) (German). The rubber chicken belongs to the fun mod, like the leaf blower, the shrink ray, the banana peel and the whip made of network cable. You switch them on under **Modifiers** when you create a match.
 
 ## One has the mod, soon everybody has
 
