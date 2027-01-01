@@ -205,6 +205,7 @@ public sealed partial class WorldView
         m_Haze.Heat(place, 0.01f, 0, 60);
         AddChild(m_SmokeSample = new SmokeCloud(0.01f, 60, m_SmokeLight, 1, _ => 1) { Position = place });
         AddChild(m_FireSample = new FirePatch(0.0001f, 60, null) { Position = place });
+        ShaderPrograms.Keep(m_FireSample);
     }
 
     private FirePatch? m_FireSample;
