@@ -75,7 +75,7 @@ public sealed partial class WorldView
     }
 
     /// <summary>Drops have no color, they carry the light of the sky.</summary>
-    private void ShowRain() => m_RainView.Show(m_Weather, Snow, m_IsNight ? new Color(0.13f, 0.16f, 0.22f) : m_Weather == Weather.Storm ? new Color(0.5f, 0.54f, 0.58f) : new Color(0.62f, 0.66f, 0.69f));
+    private void ShowRain() => m_RainView.Show(m_Weather, Snow, m_IsNight ? new Color(0.06f, 0.075f, 0.1f) : m_Weather == Weather.Storm ? new Color(0.5f, 0.54f, 0.58f) : new Color(0.62f, 0.66f, 0.69f));
 
     /// <summary>After everything that sets the light of the map.</summary>
     private void KeepCalmLight()

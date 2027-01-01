@@ -48,12 +48,12 @@ public sealed partial class WorldView
     {
         LightColor = new Color(0.78f, 0.87f, 1), LightSpecular = 0, LightVolumetricFogEnergy = 0, LightBakeMode = Light3D.BakeMode.Disabled, ShadowEnabled = false, Visible = false, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
     };
-    private const float NightAmbient = 1.8f;
+    private const float NightAmbient = 0.5f;
     private bool m_IsNight;
     private GraphicsChoice m_Graphics = new(1);
 
     /// <summary>Spray has no shade of its own, by moonlight it would shine.</summary>
-    private float WaterLight => m_IsNight ? 0.32f : 1;
+    private float WaterLight => m_IsNight ? 0.14f : 1;
 
     /// <summary>Can change at any time. Nothing happens if it is already like that.</summary>
     public void SetNight(bool night)
@@ -244,7 +244,7 @@ public sealed partial class WorldView
     {
         var glass = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true };
         var iron = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.1f, 0.11f), Roughness = 0.6f, Metallic = 0.5f };
-        var light = new Color(1, 0.86f, 0.62f);
+        var light = new Color(0.9f, 0.66f, 0.36f);
         // The light is 20 cm in front of the wall and the lamp hangs around it. One on the ground stands below its light.
         static Vector3 Middle(NightLamp lamp) => ToGodot(lamp.Position) - new Vector3(0, lamp.Wall!.Value.Y * 0.33f, 0);
         AddBoxes(parent, glass, lamps.Select(lamp => (Middle(lamp), new Vector3(0.13f, 0.2f, 0.13f), light)).ToList());
@@ -265,7 +265,7 @@ public sealed partial class WorldView
         {
             Vector3 middle = ToGodot((window.Min + window.Max) / 2);
             float tone = Mathf.PosMod(middle.X * 3.7f + (middle.Z * 2.3f) + middle.Y, 1);
-            return (middle, ToGodot(window.Max - window.Min) + (Vector3.One * 0.03f), new Color(0.86f, 0.56f + (tone * 0.14f), 0.26f + (tone * 0.22f)));
+            return (middle, ToGodot(window.Max - window.Min) + (Vector3.One * 0.03f), new Color(0.52f, 0.31f + (tone * 0.08f), 0.13f + (tone * 0.1f)));
         }).ToList());
     }
 

@@ -108,7 +108,7 @@ public static class CloudySky
                 float towards_sun = layers(place + to_sun.xz * 0.16);
                 float bright = clamp(0.62 + (thickness - towards_sun) * 2.2, 0.35, 1.0);
                 vec3 cloud = mix(vec3(0.5, 0.54, 0.6), vec3(1.0, 0.98, 0.94), bright) + sun_color * pow(near_sun, 24.0) * 0.25;
-                color = mix(color, cloud * gloom * mix(0.05, 1.0, day), clouds * 0.9);
+                color = mix(color, cloud * gloom * mix(0.018, 1.0, day), clouds * 0.9);
                 // The clouds glow from behind around the place where it flashes.
                 float at_flash = max(dot(normalize(EYEDIR.xz), storm.xy), 0.0);
                 color += vec3(0.72, 0.8, 1.0) * storm.z * (0.12 + 0.9 * pow(at_flash, 6.0) * exp(-EYEDIR.y * 2.2)) * (0.45 + 0.75 * bright);

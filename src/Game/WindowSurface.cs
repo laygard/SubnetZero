@@ -54,7 +54,7 @@ public static class WindowSurface
             if (COLOR.a > 0.05 && number < lit) {
                 float behind = smoothstep(0.03, 0.1, orm.b);
                 METALLIC *= 1.0 - behind;
-                EMISSION = (texture(albedo_map, UV).rgb * 0.7 + 0.3) * vec3(0.86, 0.5 + 0.12 * fract(number * 37.0), 0.24 + 0.16 * fract(number * 53.0)) * behind;
+                EMISSION = (texture(albedo_map, UV).rgb * 0.7 + 0.3) * vec3(0.86, 0.5 + 0.12 * fract(number * 37.0), 0.24 + 0.16 * fract(number * 53.0)) * behind * 0.45;
             }
         }
         """;

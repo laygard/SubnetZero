@@ -14,14 +14,14 @@ public sealed record NightLamp(Vector3 Position, string Color, float Energy, flo
 /// </summary>
 public static class NightLamps
 {
-    private const string Warm = "#ffcb8c";
-    private const float UsualRange = 9;
+    private const string Warm = "#ffb871";
+    private const float UsualRange = 7.5f;
 
     /// <summary>Lamps of the model that are closer together share one light.</summary>
     private const float Apart = 5;
 
     /// <summary>No automatic lamp if there is another one within this distance.</summary>
-    private const float AutomaticApart = 11;
+    private const float AutomaticApart = 17;
     private const float AutomaticHeight = 2.7f;
     private const float WallDistance = 7;
 
@@ -139,7 +139,7 @@ public static class NightLamps
     {
         float height = map.FirstHit(body, -Vector3.UnitY, 20) is (float distance, _) ? distance : 3;
         float range = Math.Clamp(height * 1.7f, UsualRange, 20);
-        return new NightLamp(body + new Vector3(0, height < 1 ? 0.4f : -0.45f, 0), Warm, 1.3f * range / UsualRange, range);
+        return new NightLamp(body + new Vector3(0, height < 1 ? 0.4f : -0.45f, 0), Warm, 0.8f * range / UsualRange, range);
     }
 
     /// <summary>On the closest wall that is high and wide enough, or null.</summary>
@@ -165,7 +165,7 @@ public static class NightLamps
                 && (side.X != 0 ? wall.Max.Z - wall.Min.Z : wall.Max.X - wall.Min.X) > 0.9f && IsInside(map, point, 0.6f)
                 && map.IsFree(new Aabb(point + (normal * 0.2f) - new Vector3(0.1f), point + (normal * 0.2f) + new Vector3(0.1f))))
             {
-                (best, nearest) = (new NightLamp(point + (normal * 0.2f), Warm, 1.3f, UsualRange, normal), distance);
+                (best, nearest) = (new NightLamp(point + (normal * 0.2f), Warm, 0.75f, UsualRange, normal), distance);
             }
         }
 
@@ -181,7 +181,7 @@ public static class NightLamps
             Vector3 place = piece.Position + (side * 0.7f);
             if (map.IsFreeLine(piece.Position + middle, side) && map.FirstHit(place + middle, -Vector3.UnitY, 0.6f) is (float distance, _) && MathF.Abs(distance - middle.Y) < 0.06f)
             {
-                return new NightLamp(place + middle, Warm, 1.2f, UsualRange, Vector3.UnitY);
+                return new NightLamp(place + middle, Warm, 0.6f, UsualRange, Vector3.UnitY);
             }
         }
 

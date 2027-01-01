@@ -75,6 +75,14 @@ public sealed partial class FireStage(ModContent content, string folder) : Node
         m_Camera.Position = new Vector3(numbers[0], numbers[1], numbers[2]);
         m_Camera.RotationDegrees = new Vector3(numbers.Length > 4 ? numbers[4] : 0, numbers[3], 0);
         m_World.SetNight(Value("--night") is not null);
+        if (Value("--torch") is not null)
+        {
+            m_Camera.AddChild(new SpotLight3D
+            {
+                Position = new Vector3(0.16f, -0.14f, -0.4f), LightColor = new Color("#fff1d6"), LightEnergy = 5, SpotRange = 30, SpotAngle = 19, SpotAngleAttenuation = 0.7f, SpotAttenuation = 1, ShadowEnabled = true,
+            });
+        }
+
         m_World.SetWeather((Weather)int.Parse(Value("--weather") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
         m_World.ShowAlert(Value("--alert") is not null, 1, Value("--emergency") is not null);
         // With "--flash 3" the third lightning stands in the sky.

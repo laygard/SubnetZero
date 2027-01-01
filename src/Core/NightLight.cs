@@ -25,22 +25,22 @@ public sealed record NightLight
     public float? MoonYaw { get; init; }
 
     public string MoonColor { get; init; } = "#b8ccff";
-    public float MoonEnergy { get; init; } = 0.34f;
+    public float MoonEnergy { get; init; } = 0.11f;
 
     /// <summary>Brightness of the shade.</summary>
     public float Ambient { get; init; } = 0.6f;
 
-    public string ZenithColor { get; init; } = "#081024";
-    public string HorizonColor { get; init; } = "#1d2c4d";
-    public float Clouds { get; init; } = 0.25f;
-    public string HazeColor { get; init; } = "#1c2740";
+    public string ZenithColor { get; init; } = "#04070f";
+    public string HorizonColor { get; init; } = "#0b1220";
+    public float Clouds { get; init; } = 0.4f;
+    public string HazeColor { get; init; } = "#0b1019";
     public float Haze { get; init; } = 0.6f;
 
     /// <summary>0 for a sky without stars and moon, for example the ceiling of a room, 1 for a clear night.</summary>
     public float Stars { get; init; } = 1;
 
     /// <summary>Share of the windows with light behind them.</summary>
-    public float Windows { get; init; } = 0.3f;
+    public float Windows { get; init; } = 0.12f;
 
     /// <summary>Hangs lamps on walls wherever there is none close by.</summary>
     public bool AutoLamps { get; init; } = true;
