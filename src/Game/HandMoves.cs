@@ -144,6 +144,9 @@ public sealed class HandMoves
             m_Model.HasRounds = true;
         }
 
+        m_Model.EmptyBarrel(0, false);
+        m_Model.EmptyBarrel(1, false);
+        m_Model.IsDrumEmpty = false;
         if (m_Cartridge is not null)
         {
             m_Cartridge.Visible = false;
@@ -569,6 +572,8 @@ public sealed class HandMoves
             CasesPoured?.Invoke(CaseKind.Pistol, 6, drum + new Vector3(0, 0, 0.04f), Vector3.Back);
         }
 
+        // Nothing is left in it until the loader has pushed the new ones in.
+        m_Model.IsDrumEmpty = now is >= 0.24f and < 0.57f;
         Vector3 behind = drum + new Vector3(0, 0, (box.Size.Z / 2) + 0.018f);
         Node3D loader = Cartridge();
         loader.Visible = now is > 0.34f and < 0.7f;
@@ -601,6 +606,9 @@ public sealed class HandMoves
             CasesPoured?.Invoke(CaseKind.Shell, m_Weapon.Magazine, folded * (chamber + new Vector3(0, 0.01f, 0.06f)), (folded.Basis * Vector3.Back) + new Vector3(0, 0.6f, 0));
         }
 
+        // Empty from the moment the cases fly out until the new shell is in, each barrel for itself.
+        m_Model.EmptyBarrel(0, now is >= 0.29f and < 0.54f);
+        m_Model.EmptyBarrel(1, now is >= 0.29f and < 0.68f);
         bool second = now > 0.59f;
         float side = second ? 0.0125f : -0.0125f;
         float at = second ? 0.68f : 0.54f;

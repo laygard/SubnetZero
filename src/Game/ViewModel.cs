@@ -504,6 +504,12 @@ public sealed partial class ViewModel : Node3D
 
             HandsAreQuiet = false;
             model.HasRounds = !empty;
+            if (model.HasChambers)
+            {
+                // A grenade that has been fired is no longer in the drum.
+                model.ShowChambers(state.Active.Magazine, 0);
+            }
+
             model.HeldOpen = empty && weapon.Slot == 2 && weapon.Cycle == WeaponCycle.Self && weapon.Class == WeaponClass.Pistol;
             if (model.Round is not null)
             {

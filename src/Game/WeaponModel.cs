@@ -35,6 +35,10 @@ public sealed partial class WeaponModel : Node3D
     private float m_SinceShot = LongAgo;
     private float m_Turned;
     private readonly List<Node3D> m_Loaded = [];
+
+    /// <summary>Dark ends of the chambers of barrels that fold down, and the cartridges in the drum of a revolver. They belong to the model and cannot be taken out of it.</summary>
+    private readonly List<MeshInstance3D> m_Empty = [];
+    private readonly List<(MeshInstance3D Mesh, int Surface, Material? Before)> m_Darkened = [];
     private float m_SpinAngle;
     private bool m_LeftTurn;
 
@@ -73,6 +77,11 @@ public sealed partial class WeaponModel : Node3D
             }
 
             m_Barrels = PartOf("barrels");
+            if (m_Barrels is not null && weapon.ReloadStyle == ReloadStyle.Break)
+            {
+                CoverBarrels(m_Barrels, Math.Clamp((int)weapon.Magazine, 1, 2));
+            }
+
             m_Spinning = PartOf("spinning");
             m_Round = PartOf("round");
             m_Cover = PartOf("cover");
@@ -120,6 +129,16 @@ public sealed partial class WeaponModel : Node3D
     /// <summary>Distance of the chambers of a drum from its axis.</summary>
     public const float ChamberDistance = 0.0335f;
 
+    /// <summary>Two barrels side by side: from their middle to the axis of each, and the size of the end of a shell.</summary>
+    public const float BarrelSide = 0.0128f;
+    private const float BarrelEnd = 0.012f;
+
+    /// <summary>Material of the cartridges that are part of a drum.</summary>
+    private const string Brass = "brass";
+
+    /// <summary>Whether <see cref="ShowChambers"/> has something to show.</summary>
+    public bool HasChambers => m_Loaded.Count > 0;
+
     /// <summary>A drum that gets its grenades one after another: how many are in it. The next empty chamber is always at the top.</summary>
     /// <param name="turning">Share of the way to the next chamber.</param>
     public void ShowChambers(int loaded, float turning)
@@ -128,6 +147,72 @@ public sealed partial class WeaponModel : Node3D
         for (int i = 0; i < m_Loaded.Count; i++)
         {
             m_Loaded[i].Visible = i < loaded;
+        }
+    }
+
+    /// <summary>Barrels that fold down: whether the one from the left with this number has neither a cartridge nor a case in it.</summary>
+    public void EmptyBarrel(int index, bool isEmpty)
+    {
+        if (index < m_Empty.Count)
+        {
+            m_Empty[index].Visible = isEmpty;
+        }
+    }
+
+    /// <summary>The drum of a revolver: all its cases have fallen out.</summary>
+    public bool IsDrumEmpty
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            if (!value)
+            {
+                m_Darkened.ForEach(part => part.Mesh.SetSurfaceOverrideMaterial(part.Surface, part.Before));
+                m_Darkened.Clear();
+            }
+            else if (m_Cylinder is not null)
+            {
+                IEnumerable<MeshInstance3D> meshes = ModAssets.FindAll<MeshInstance3D>(m_Cylinder.Node);
+                foreach (MeshInstance3D mesh in m_Cylinder.Node is MeshInstance3D self ? meshes.Prepend(self) : meshes)
+                {
+                    for (int i = 0; i < (mesh.Mesh?.GetSurfaceCount() ?? 0); i++)
+                    {
+                        if (mesh.Mesh!.SurfaceGetMaterial(i)?.ResourceName == Brass)
+                        {
+                            m_Darkened.Add((mesh, i, mesh.GetSurfaceOverrideMaterial(i)));
+                            mesh.SetSurfaceOverrideMaterial(i, Hollow());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>So little light comes back out of a barrel that its end is simply dark.</summary>
+    private static StandardMaterial3D Hollow() => new() { AlbedoColor = new Color(0.004f, 0.004f, 0.005f), Roughness = 1, MetallicSpecular = 0 };
+
+    private void CoverBarrels(MovingPart barrels, int count)
+    {
+        StandardMaterial3D dark = Hollow();
+        for (int i = 0; i < count; i++)
+        {
+            var end = new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = BarrelEnd, BottomRadius = BarrelEnd, Height = 0.0008f, RadialSegments = 24, Rings = 1 },
+                MaterialOverride = dark,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Rotation = new Vector3(Mathf.Pi / 2, 0, 0),
+                Position = PlaceOf(barrels.Node).AffineInverse() * new Vector3(count == 1 ? 0 : i == 0 ? -BarrelSide : BarrelSide, Muzzle.Y, barrels.Bounds.End.Z),
+                Visible = false,
+            };
+            barrels.Node.AddChild(end);
+            m_Empty.Add(end);
         }
     }
 
