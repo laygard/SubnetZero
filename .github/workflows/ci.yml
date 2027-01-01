@@ -145,7 +145,8 @@ jobs:
           failed=0
           for role in host join; do
             # Separate user folders: two instances must not write the same shader cache at the same time.
-            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 200 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
+            # At 2 frames per second the game itself runs slower than the clock. Two free cores need 187 s for this, and some machines here are slower.
+            XDG_DATA_HOME="$RUNNER_TEMP/$role" timeout 320 xvfb-run -a -s "-screen 0 960x540x24" godot --path src/Game --audio-driver Dummy \
               --rendering-method gl_compatibility --windowed --resolution 960x540 \
               -- --autotest $role --screenshots "$PWD/screenshots" > shots-$role.log 2>&1 & jobs+=($!)
           done
