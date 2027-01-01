@@ -18,7 +18,7 @@ Auf Kraftwerk oder Arena, mit Granaten oder dem Granatwerfer.
 | Nr. | Schritt | Erwartet |
 |:---:|---|---|
 | 5 | Das Spiel nach dem Update zum ersten Mal starten, „Spaßwaffen“ einschalten und mit der Konfettikanone schießen | Das Bild bleibt nicht stehen |
-| 6 | Im selben Match sterben und die Kill-Cam ansehen | Das Bild bleibt höchstens ganz kurz stehen |
+| 6 | Im selben Match sterben und die Kill-Cam ansehen | Das Bild steht höchstens einmal, und kürzer als eine Sekunde |
 | 7 | „Capture the Flag“ starten und zu einer Flagge laufen | Flaggen und Markierungen sehen aus wie in 0.23.0 |
 
 ## Beitreten
