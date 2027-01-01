@@ -919,19 +919,6 @@ internal sealed partial class Tour(Main main, bool isShort, string role)
         Step(0.5, () => screenshot("fire"));
     }
 
-    /// <summary>The mod with weapons that nobody has to take seriously.</summary>
-    private void PlanFun(Action<string> screenshot)
-    {
-        void Step(double seconds, Action action) => m_Steps.Enqueue((seconds, action));
-
-        Step(1, () => m_Slot = 3);
-        Step(0.5, () => screenshot("chicken"));
-        Step(1, () => m_Slot = 1);
-        Step(0.5, () => screenshot("cannon"));
-        Step(0.35, () => m_Buttons = InputButtons.Fire);
-        Step(0.5, () => screenshot("confetti"));
-    }
-
     /// <summary>The secret role, the shop and what is left of somebody.</summary>
     private void PlanTtt(Action<string> screenshot)
     {

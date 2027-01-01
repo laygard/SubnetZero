@@ -89,7 +89,7 @@ public sealed partial class AutoTest : Node
             "ttt" => new() { ["base:ttt"] = new() { Values = new() { ["prepare_time"] = 12 } } },
             _ => [],
         },
-        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
+        HostBots = m_Role switch { "blast" => 15, "tactical" => 10, "gungame" => 7, "hill" or "flag" => 9, "infection" => 11, "duel" => 5, "effects" => 6, "fun" => 3, "killcam" or "streaks" or "evening" => 7, "loading" => 7, "mods" => 3, "manage" => 4, _ => 0 },
         HostKillLimit = m_Tour is null && m_Role is not ("mods" or "manage" or "loading") ? 1 : 30,
         // Only the host switches these on. The guest has to get everything from the host.
         Mods = m_Role == "fun" ? ["fun"] : m_Role is "waves" or "duel" ? [] : m_Hosting || m_Tour is not null ? ["example_weapon", "example_skin", "example_character", "example_double_jump", "example_map"] : [],

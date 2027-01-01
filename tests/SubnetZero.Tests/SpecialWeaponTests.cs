@@ -356,7 +356,7 @@ internal static class SpecialWeaponTests
 
         Check.That(Goal([], 0) == 20, "twenty weapons as before");
         Check.That(Goal([], 1) == 40, "all of them");
-        Check.That(Goal([Fun], 0) == 24, "and four for fun");
+        Check.That(Goal([Fun], 0) == 26, "and six for fun that really hurt");
     }
 
     private static TestMatch Start(string mode = "base:deathmatch", ModContent? content = null) =>

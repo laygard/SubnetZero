@@ -140,6 +140,9 @@ public sealed record Weapon
     /// <summary>Not meant seriously. Only available in modes that allow such weapons.</summary>
     public bool Party { get; init; }
 
+    /// <summary>Hardly does any damage, its use is another one. Bots do not take it, and Gun Game leaves it out.</summary>
+    public bool Harmless { get; init; }
+
     /// <summary>Only for scripts, which give it to somebody. Nobody can choose or buy it.</summary>
     public bool Reserved { get; init; }
 

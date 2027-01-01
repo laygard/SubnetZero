@@ -18,7 +18,7 @@ internal static class FeelTests
     public static void EveryFirearmKicksHoldsAndReturnsSmoothly()
     {
         ModContent content = ModContent.LoadFolders([TestMatch.ModsFolder], ["fun"]);
-        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Shield is null && weapon.Slot != 3))
+        foreach (Weapon weapon in content.Weapons.All.Where(weapon => !weapon.IsGrenade && weapon.Shield is null && weapon.Slot != 3 && !weapon.Harmless))
         {
             PlayerState state = Armed(weapon, content.Weapons);
             // The trigger is released at once, a burst runs on by itself.

@@ -1,0 +1,40 @@
+{
+  "id": "fun:banana_peel",
+  "nameKey": "weapon.banana_peel",
+  "model": "assets/banana_peel.glb",
+  "class": "grenade",
+  "slot": 3,
+  "menuPosition": 9,
+  "price": 0,
+  "armorPenetration": 1,
+  "damage": 4,
+  "headMultiplier": 1,
+  "pellets": 1,
+  "fireRateRpm": 70,
+  "automatic": false,
+  "magazine": 3,
+  "reserve": 0,
+  "reloadSeconds": 0,
+  "range": 40,
+  "damageKeptPer25m": 1,
+  "penetrationMeters": 0,
+  "speedFactor": 1.1,
+  "loudness": 0.1,
+  "spreadStanding": 0.3,
+  "spreadRunning": 1.6,
+  "spreadInAir": 3,
+  "harmless": true,
+  "projectile": {
+    "speed": 15,
+    "gravity": 1,
+    "model": "assets/banana_trap.glb"
+  },
+  "recoilRecoveryPerSecond": 10,
+  "recoil": [
+    [0, 0]
+  ],
+  "party": true,
+  "sounds": {
+    "shot": "assets/shot_banana.wav"
+  }
+}
