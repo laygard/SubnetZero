@@ -23,7 +23,6 @@ public sealed partial class WeaponIcons : Node
         Size = m_Size,
         OwnWorld3D = true,
         TransparentBg = true,
-        Msaa3D = Viewport.Msaa.Msaa4X,
         RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
     };
 
@@ -110,6 +109,7 @@ public sealed partial class WeaponIcons : Node
         Aabb bounds = BoundsOf(model);
         m_Camera.Position = bounds.GetCenter() + new Vector3(10, 0, 0);
         m_Camera.Size = Mathf.Max(0.01f, Mathf.Max(bounds.Size.Y, bounds.Size.Z * m_Size.Y / m_Size.X) * 1.05f);
+        WorldView.Smooth(m_Studio, GetViewport());
         m_Studio.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 
