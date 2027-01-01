@@ -2,7 +2,7 @@
 
 Woher du das Spiel bekommst, steht in der [Anleitung zu Phase 1](TEST-PHASE-1.md).
 
-Beim ersten Start nach dem Update lädt die erste Map etwa ein bis anderthalb Minuten, danach geht es schnell.
+Beim ersten Start nach dem Update lädt die erste Map gut anderthalb Minuten, danach wie gewohnt.
 
 ## Waffen
 
