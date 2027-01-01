@@ -49,6 +49,9 @@ public sealed record MarkerMessage(string Id, Vector3 Position, float Radius, st
 {
     /// <summary>The player it moves along with, 0 for a fixed place.</summary>
     public ushort Player { get; init; }
+
+    /// <summary>A huge arrow points down at it.</summary>
+    public bool Arrow { get; init; }
 }
 
 public sealed record MarkerRemovedMessage(string Id) : ServerMessage;
@@ -306,7 +309,7 @@ internal static class ModMessageFormat
                 writer.Byte(65).UShort((ushort)panes.Stages.Length).Bytes(panes.Stages);
                 break;
             case MarkerMessage marker:
-                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Player);
+                writer.Byte(26).Text(marker.Id).Vector(marker.Position).Float(marker.Radius).Text(marker.Color).Text(Short(marker.Label)).Text(Short(marker.Status)).UShort(marker.Player).Bool(marker.Arrow);
                 break;
             case BracketMessage tree:
                 BracketFormat.Write(writer.Byte(72), tree.Bracket);
@@ -472,7 +475,7 @@ internal static class ModMessageFormat
                 break;
             case 26:
                 message = new MarkerMessage(
-                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort() };
+                    reader.Text(), reader.Vector(), reader.Float(), TextRules.Clean(reader.Text(), 9), TextRules.Clean(reader.Text(), MaxText), TextRules.Clean(reader.Text(), MaxText)) { Player = reader.UShort(), Arrow = reader.Bool() };
                 break;
             case 72:
                 message = new BracketMessage(BracketFormat.Read(ref reader));

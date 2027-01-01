@@ -218,6 +218,7 @@ public sealed partial class GameServer : IScriptWorld
             TextRules.Clean(id, 60), marker.Position, marker.Radius, TextRules.Clean(marker.Color, 9), marker.Label, marker.Status)
         {
             Player = marker.Player,
+            Arrow = marker.Arrow,
         };
         if (marker.Player != 0)
         {

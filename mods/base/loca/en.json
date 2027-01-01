@@ -74,6 +74,7 @@
   "setting.objective_money_help": "Reward for planting or defusing the charge.",
   "traps.caught": "Mousetrap! Caught for a moment.",
   "traps.alarm": "Alarm! Now everybody knows where you are.",
+  "traps.alarm_here": "Alarm",
   "traps.gift": "A present: health and ammunition",
   "traps.bad_gift": "That was not a nice present …",
   "power.shield": "Shield",

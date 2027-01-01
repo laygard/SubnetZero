@@ -3,11 +3,13 @@
 local COMES_BACK = 12   -- seconds
 local FROM_STARTS = 4   -- meters between a trap and somebody who has just started
 local APART = 7         -- meters between two traps
+local ARROW_SECONDS = 10 -- so long everybody sees where the alarm has gone off
 local QUIET = { result = true, round_end = true, waiting = true }
 
 local traps = {}
 local coming_back = 0 -- used ones that have to wait
 local round = 0
+local alarmed = {}    -- by player id: until when
 
 local function distance(a, b)
     local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
@@ -49,8 +51,25 @@ local function flash(player, place)
     player:cover("#ffffff", 1.6)
 end
 
+-- A huge arrow points at whoever has set off the alarm, for everybody and through walls.
+local function point_at(player)
+    alarmed[player.id] = game.time() + ARROW_SECONDS
+    game.marker("alarm_" .. player.id, { player = player, color = "#ff2a1a", label = "traps.alarm_here", arrow = true })
+end
+
+game.every(0.2, function()
+    for id, ends in pairs(alarmed) do
+        local player = game.player(id)
+        if not (player and player:alive()) or game.time() >= ends then
+            alarmed[id] = nil
+            game.marker("alarm_" .. id, nil)
+        end
+    end
+end)
+
 local function alarm(player, place)
     player:notice("traps.alarm")
+    point_at(player)
     for i = 0, 2 do
         game.after(i * 1.1, function() game.sound("assets/sounds/trap_alarm.wav", place, 80) end)
     end
@@ -129,6 +148,8 @@ game.every(1, fill)
 game.on("PhaseChanged", function(event)
     if QUIET[event.phase] then
         clear()
+        for id in pairs(alarmed) do game.marker("alarm_" .. id, nil) end
+        alarmed = {}
         coming_back = 0
         round = round + 1
     end
@@ -137,6 +158,11 @@ end)
 -- Nobody starts right next to one.
 game.on("PlayerSpawn", function(event)
     local start = event.player:position()
+    -- A new life begins without the arrow of the last one.
+    if alarmed[event.player.id] then
+        alarmed[event.player.id] = nil
+        game.marker("alarm_" .. event.player.id, nil)
+    end
     for i = #traps, 1, -1 do
         if distance(traps[i].place, start) < FROM_STARTS then
             traps[i].entity:remove()

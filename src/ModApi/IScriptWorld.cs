@@ -200,6 +200,9 @@ public sealed record MarkerDescription(Vector3 Position, float Radius, string Co
 {
     /// <summary>The mark moves along with this player. 0 for a fixed place.</summary>
     public ushort Player { get; init; }
+
+    /// <summary>A huge arrow points down at it, seen through walls.</summary>
+    public bool Arrow { get; init; }
 }
 
 /// <summary>The tree of a tournament, for everybody.</summary>

@@ -195,6 +195,9 @@ public sealed partial class GameClient : IDisposable
     /// <summary>The same without those that the player carries around.</summary>
     public IReadOnlyCollection<MarkerMessage> OtherMarkers => Markers.Where(marker => marker.Player != Session.PlayerId).ToList();
 
+    /// <summary>What stands in the world. Whoever looks up sees the arrow above the own head, too.</summary>
+    public IReadOnlyCollection<MarkerMessage> WorldMarkers => Markers.Where(marker => marker.Arrow || marker.Player != Session.PlayerId).ToList();
+
     /// <summary>The tree of a tournament, or null if the mode has none at the moment.</summary>
     public BracketDescription? Bracket { get; private set; }
 

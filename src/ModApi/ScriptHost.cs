@@ -431,7 +431,7 @@ public sealed partial class ScriptHost
             IScriptPlayer? carrier = FindPlayer(mod, values["player"]);
             var marker = new MarkerDescription(
                 carrier?.Position ?? Vector(state, [values["position"]], 0, "marker"), (float)Math.Clamp(LuaConvert.ToNumber(values["radius"]) ?? 0, 0, 100),
-                values["color"] as string ?? "#ffffff", Words("label"), Words("status")) { Player = carrier?.Id ?? 0 };
+                values["color"] as string ?? "#ffffff", Words("label"), Words("status")) { Player = carrier?.Id ?? 0, Arrow = values["arrow"] is true };
             return m_World.SetMarker(id, marker) ? null : throw state.Error("too many markers");
         });
         Game("places", arguments =>

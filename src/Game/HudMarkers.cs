@@ -36,7 +36,12 @@ public sealed partial class HudMarkers : Control
             // Whoever stands inside sees the ring.
             if (new Vector2(way.X, way.Z).Length() > marker.Radius)
             {
-                m_Shown.Add(Find(marker, way, view));
+                (Vector2 Place, Vector2? Way, Color Color, string Label, string Distance, float Opacity) found = Find(marker, way, view);
+                // The huge arrow itself is enough, only outside of the picture one has to be told where it is.
+                if (!marker.Arrow || found.Way is not null)
+                {
+                    m_Shown.Add(found);
+                }
             }
         }
 

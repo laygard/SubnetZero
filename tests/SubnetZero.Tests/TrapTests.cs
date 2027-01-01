@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -70,6 +71,64 @@ internal static class TrapTests
         }
 
         Check.That(seen.Count == 6, string.Join(", ", seen));
+    }
+
+    [Test]
+    public static void AnAlarmPointsAtWhoeverHasSetItOff()
+    {
+        bool found = false;
+        for (int attempt = 0; attempt < 8 && !found; attempt++)
+        {
+            using TestMatch match = Start(20);
+            TestPlayer player = match.Join("A"), other = match.Join("B");
+            match.Run(3);
+            if (player.Client.Entities.FirstOrDefault(entity => entity.Description.Model?.Contains("trap_alarm", StringComparison.Ordinal) == true) is not RemoteEntity trap)
+            {
+                continue;
+            }
+
+            found = true;
+            IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single(entry => entry.Name == "A");
+            Check.That(other.Client.Markers.Count == 0, "nobody is marked before");
+            body.Position = trap.Position;
+            match.Run(0.6);
+            Check.That(other.Client.OtherMarkers.Single() is { Arrow: true } marker && marker.Player == body.Id, "the others see the arrow");
+            Check.That(player.Client.OtherMarkers.Count == 0 && player.Client.WorldMarkers.Single().Arrow, "the player only sees it when looking up");
+            match.Run(8);
+            Check.That(other.Client.Markers.Count == 1, "it stays for a while");
+            match.Run(2.5);
+            Check.That(other.Client.Markers.Count == 0 && player.Client.Markers.Count == 0, "and goes away");
+            Check.That(match.Log.Count == 0, string.Join("\n", match.Log));
+        }
+
+        Check.That(found, "there was an alarm");
+    }
+
+    [Test]
+    public static void TheArrowOfAnAlarmGoesWithTheDead()
+    {
+        bool found = false;
+        for (int attempt = 0; attempt < 8 && !found; attempt++)
+        {
+            using TestMatch match = new(TestMatch.Defaults with { ModeId = "base:deathmatch", MapId = "base:arena", Traps = 20, KillLimit = 0, SpawnProtectionSeconds = 0 });
+            TestPlayer player = match.Join("A"), other = match.Join("B");
+            match.Run(3);
+            if (player.Client.Entities.FirstOrDefault(entity => entity.Description.Model?.Contains("trap_alarm", StringComparison.Ordinal) == true) is not RemoteEntity trap)
+            {
+                continue;
+            }
+
+            found = true;
+            IScriptPlayer body = ((IScriptWorld)match.Server).Players.Single(entry => entry.Name == "A");
+            body.Position = trap.Position;
+            match.Run(0.6);
+            Check.That(other.Client.Markers.Count == 1, "marked");
+            body.Hurt(1000, null);
+            match.Run(0.6);
+            Check.That(other.Client.Markers.Count == 0, $"no arrow above the dead, alive: {body.Alive}, health: {body.Health}");
+        }
+
+        Check.That(found, "there was an alarm");
     }
 
     [Test]

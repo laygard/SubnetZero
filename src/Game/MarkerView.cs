@@ -40,12 +40,44 @@ public sealed partial class MarkerView : Node3D
         }
         """;
 
+    private const float ArrowAbove = 2.35f;
+    private const float ArrowHead = 2.6f;
+    private const float ArrowShaft = 4.2f;
+
+    /// <summary>From this far away on it grows with the distance, so it stays huge on the largest map.</summary>
+    private const float ArrowGrowsFrom = 14;
+
+    /// <summary>Seen through walls. It moves up and down and flashes like a warning light, and needs no light of its own at night.</summary>
+    private const string ArrowCode = """
+        shader_type spatial;
+        render_mode unshaded, cull_back, shadows_disabled, depth_draw_never, depth_test_disabled, fog_disabled;
+        uniform vec3 tint : source_color = vec3(1.0);
+        varying vec3 facing;
+
+        void vertex() {
+            VERTEX.y += 0.35 + 0.35 * sin(TIME * 5.0);
+            facing = NORMAL;
+        }
+
+        void fragment() {
+            vec3 n = normalize(facing);
+            float light = 0.68 + 0.24 * dot(n, normalize(vec3(0.5, 0.45, 0.75))) + 0.12 * sin(TIME * 10.0);
+            float rim = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 3.0);
+            ALBEDO = mix(tint * light, vec3(1.0, 0.85, 0.7), rim * 0.35);
+            // Drawn after everything else because of this, but nothing shines through.
+            ALPHA = 1.0;
+        }
+        """;
+
     /// <summary>For <see cref="ShaderPrograms"/>.</summary>
-    public static IEnumerable<string> Programs => [BeamCode];
+    public static IEnumerable<string> Programs => [BeamCode, ArrowCode];
+
+    private static Shader? m_ArrowShader;
 
     private static Shader? m_BeamShader;
 
     private readonly Dictionary<string, (MeshInstance3D Node, StandardMaterial3D Material, ShaderMaterial Beam, MarkerMessage Marker)> m_Shown = [];
+    private readonly Dictionary<string, (Node3D Node, ShaderMaterial Head, ShaderMaterial Shaft)> m_Arrows = [];
 
     public void Show(IReadOnlyCollection<MarkerMessage> markers, GameMap map, float delta)
     {
@@ -55,8 +87,20 @@ public sealed partial class MarkerView : Node3D
             m_Shown.Remove(gone);
         }
 
+        foreach (string gone in m_Arrows.Keys.Where(id => markers.All(marker => marker.Id != id || !marker.Arrow)).ToList())
+        {
+            m_Arrows[gone].Node.QueueFree();
+            m_Arrows.Remove(gone);
+        }
+
         foreach (MarkerMessage marker in markers)
         {
+            if (marker.Arrow)
+            {
+                ShowArrow(marker);
+                continue;
+            }
+
             Color color = HudTheme.MarkerColor(marker.Color);
             bool known = m_Shown.TryGetValue(marker.Id, out var shown);
             if (known && (shown.Marker.Position == marker.Position || marker.Player != 0) && shown.Marker.Player == marker.Player && shown.Marker.Radius == marker.Radius)
@@ -89,6 +133,44 @@ public sealed partial class MarkerView : Node3D
         }
     }
 
+    private void ShowArrow(MarkerMessage marker)
+    {
+        if (!m_Arrows.TryGetValue(marker.Id, out var arrow))
+        {
+            m_Arrows[marker.Id] = arrow = BuildArrow();
+            AddChild(arrow.Node);
+        }
+
+        Vector3 place = WorldView.ToGodot(marker.Position) + (Vector3.Up * ArrowAbove), eye = GetViewport().GetCamera3D()?.GlobalPosition ?? place;
+        float scale = Math.Max(1, eye.DistanceTo(place) / ArrowGrowsFrom);
+        (arrow.Node.Position, arrow.Node.Scale) = (place, Vector3.One * scale);
+        // It ignores the depth of the picture, so the nearer half has to come last: from below the head, from above the shaft.
+        bool below = eye.Y < place.Y + (ArrowHead * scale);
+        (arrow.Head.RenderPriority, arrow.Shaft.RenderPriority) = below ? (11, 10) : (10, 11);
+        Color color = HudTheme.MarkerColor(marker.Color);
+        arrow.Head.SetShaderParameter("tint", color);
+        arrow.Shaft.SetShaderParameter("tint", color);
+    }
+
+    private static (Node3D Node, ShaderMaterial Head, ShaderMaterial Shaft) BuildArrow()
+    {
+        var node = new Node3D();
+        ShaderMaterial Part(float top, float bottom, float height, float middle)
+        {
+            var material = new ShaderMaterial { Shader = m_ArrowShader ??= ShaderPrograms.Get(ArrowCode) };
+            node.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = top, BottomRadius = bottom, Height = height, RadialSegments = 40, Rings = 1 },
+                Position = Vector3.Up * middle,
+                MaterialOverride = material,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            return material;
+        }
+
+        return (node, Part(1.7f, 0, ArrowHead, ArrowHead / 2), Part(0.75f, 0.75f, ArrowShaft, ArrowHead + (ArrowShaft / 2)));
+    }
+
     private static StandardMaterial3D RingMaterial(Color color) => new()
     {
         AlbedoColor = color,
@@ -107,6 +189,7 @@ public sealed partial class MarkerView : Node3D
         ArrayMesh shape = BuildBeam();
         var sample = new MeshInstance3D { Mesh = shape, MaterialOverride = RingMaterial(Colors.White) };
         sample.AddChild(new MeshInstance3D { Mesh = shape, MaterialOverride = BeamMaterial() });
+        sample.AddChild(BuildArrow().Node);
         return sample;
     }
 
