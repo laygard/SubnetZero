@@ -99,6 +99,9 @@ public sealed partial class ModAssets
                 var far = (StandardMaterial3D)original.Duplicate();
                 far.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
                 yield return new MeshInstance3D { Mesh = shape, MaterialOverride = far };
+                // The cloth of a flag, first as it is in the file: the engine gets a model ready as soon as it is read, before anybody has dressed it.
+                yield return new MeshInstance3D { Mesh = shape, MaterialOverride = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled } };
+                yield return new MeshInstance3D { Mesh = shape, MaterialOverride = FlagCloth.CreateSample() };
                 if (known.Count == 1)
                 {
                     var sleeve = (StandardMaterial3D)original.Duplicate();
