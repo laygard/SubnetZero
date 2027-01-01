@@ -34,13 +34,13 @@ def finishes():
         m["accent"] = surface("metal", (0.2, 0.004, 0.004), 0.38, 0.5, 0.7, (0.25, 0.22, 0.22), bump=0.00003, rounding=0.0005, dusty=0.3)
     elif STYLE == "savage":
         for name in ("metal", "park", "grey_metal", "aluminium"):
-            m[name] = surface("metal", (0.009, 0.0088, 0.0092), 0.44, 0.85, 1.0, (0.5, 0.49, 0.47), bump=0.00014, bump_scale=700, rounding=0.0008, touch=0.9, dusty=0.5)
+            m[name] = surface("metal", (0.009, 0.0088, 0.0092), 0.44, 0.85, 1.0, (0.5, 0.49, 0.47), bump=0.00007, bump_scale=1100, rounding=0.0008, touch=0.9, dusty=0.5)
         m["blued"] = surface("metal", (0.006, 0.006, 0.007), 0.3, 0.9, 1.0, (0.52, 0.51, 0.5), bump=0.00006, pattern="brushed", rounding=0.0008, touch=0.7, dusty=0.4)
         for name in ("steel", "bright", "knurl"):
             m[name] = surface("steel", (0.16, 0.155, 0.15), 0.3, 1.0, 0.9, (0.6, 0.59, 0.57), bump=0.00005, pattern="brushed", rounding=0.0006, dusty=0.5)
         for name in ("polymer", "wood", "checker"):
-            m[name] = surface("polymer", (0.0075, 0.0072, 0.0072), 0.68, 0.0, 0.8, (0.09, 0.085, 0.08), bump=0.00032, bump_scale=800, rounding=0.0009, touch=0.7, dusty=0.4)
-        m["earth"] = m["accent"] = surface("metal", (0.13, 0.0022, 0.0026), 0.36, 0.55, 1.0, (0.42, 0.38, 0.36), bump=0.0001, bump_scale=700, rounding=0.0008, touch=0.8, dusty=0.4)
+            m[name] = surface("polymer", (0.0045, 0.0043, 0.0043), 0.78, 0.0, 0.8, (0.09, 0.085, 0.08), bump=0.00014, bump_scale=1200, rounding=0.0009, touch=0.7, dusty=0.4)
+        m["earth"] = m["accent"] = surface("metal", (0.13, 0.0022, 0.0026), 0.36, 0.55, 1.0, (0.42, 0.38, 0.36), bump=0.00005, bump_scale=1100, rounding=0.0008, touch=0.8, dusty=0.4)
         m["blade"] = surface("steel", (0.03, 0.03, 0.032), 0.36, 1.0, 0.8, (0.6, 0.59, 0.57), bump=0.00005, pattern="brushed", rounding=0.0006, dusty=0.3)
         m["edge"] = surface("steel", (0.52, 0.51, 0.5), 0.2, 1.0, 0.5, (0.75, 0.74, 0.72), bump=0.00003, pattern="brushed", rounding=0.0003)
     else:
@@ -150,9 +150,9 @@ def savage_pistol(m, parts):
     parts += [plate([(y1 - 0.006, height - 0.0032), (y1 - 0.006, height + 0.0032), (y1 + 0.016, height + up)], 0.0068, m["steel"], 0.0009, 2, x=x) for x in (-0.0105, 0.0105) for height, up in ((0.0362, -0.0022), (0.0612, 0.0022))]
     # Blade under the frame and a guard with spikes in front of the fingers
     parts += [plate([(0.062, 0.0195), (0.136, 0.0195), (0.13, 0.006), (0.072, 0.006)], 0.016, m["metal"], 0.002, 2), *blade(m, 0.078, 0.208, 0.0125, 0.0215, teeth=4, thick=0.0038)]
-    guard = prism([(0.046, -0.02), (0.06, -0.022), (0.052, -0.05), (0.04, -0.081), (0.026, -0.1), (-0.008, -0.1), (-0.008, -0.091), (0.018, -0.091), (0.03, -0.076), (0.041, -0.048)], 0.0125, m["accent"])
+    guard = prism([(0.044, -0.0125), (0.0595, -0.0125), (0.0605, -0.022), (0.052, -0.05), (0.04, -0.081), (0.026, -0.1), (-0.008, -0.1), (-0.008, -0.091), (0.018, -0.091), (0.03, -0.076), (0.041, -0.048)], 0.0125, m["accent"])
     parts += [guard, *[move(lathe([(0, 0.0062), (0.0035, 0.0058), (0.016, 0.0006)], 0, m["steel"], sides=4), Matrix.Translation((0, y, height)) @ Matrix.Rotation(math.radians(-18), 4, "X")) for y, height in ((0.0545, -0.033), (0.0475, -0.052), (0.0395, -0.071))]]
-    parts += scales(m, 0.088, 0.116, 0.0385, 0.058, 0.0142, 1, 0.006, 0.0022, "accent")
+    parts += scales(m, 0.082, 0.11, 0.0425, 0.06, 0.0142, 1, 0.006, 0.0022, "accent")
     return parts, muzzle
 
 
