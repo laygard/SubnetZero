@@ -153,8 +153,9 @@ internal static class MapPlanTests
     {
         foreach (GameMap map in Tactical.Where(map => m_Bordered.Contains(map.Id)))
         {
-            // Every match is different. Now and then the attackers never get to place the charge, but not twice in a row.
-            Check.That(PlaysRounds(map) || PlaysRounds(map), $"{map.Id}: the charge is used in none of two matches");
+            // Every match is different. On the water tower both targets are on the upper floor, and whoever carries the charge mostly falls
+            // on the way up: it is placed in 24 of 125 rounds (elsewhere in about every second one), and one match in ten goes without it.
+            Check.That(Enumerable.Range(0, 4).Any(_ => PlaysRounds(map)), $"{map.Id}: the charge is used in none of four matches");
         }
 
         static bool PlaysRounds(GameMap map)

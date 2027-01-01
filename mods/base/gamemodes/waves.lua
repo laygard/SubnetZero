@@ -210,13 +210,18 @@ local function place_for_enemy()
     local viewers, alive = standing(), select(function(player) return player:alive() end)
     local water = game.water_level(20) or -math.huge
     local second = nil
-    local function look(list, tries)
-        for _ = 1, tries do
-            local place = pick(list)
+    -- Every place gets its turn, from a random one on. Few are far enough away on a small map with defenders in its middle,
+    -- so picking some at random would often miss them, and nobody would come for seconds.
+    local function look(list, looks)
+        local from = math.random(#list)
+        for i = 0, #list - 1 do
+            local place = list[(from + i - 1) % #list + 1]
             local _, danger = nearest(place, viewers)
             if place.y > water and danger >= FEWEST_METERS and is_free(place, alive) then
                 second = second or place
                 if not is_seen(place, viewers) then return place end
+                looks = looks - 1
+                if looks == 0 then return nil end
             end
         end
     end
