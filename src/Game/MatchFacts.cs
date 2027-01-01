@@ -53,7 +53,11 @@ public static class MatchFacts
             facts.AddRange(m_Always.Where(Matters).Select(id => FactOf(common.First(rule => rule.Id == id), changed)));
         }
 
-        facts.Add(new(Loca.Text("rules.time_of_day"), Loca.Text(info.Night ? "rules.time_night" : "rules.time_day"), changed.ContainsKey("time_of_day")));
+        if (map?.Light.HasDaylight != false)
+        {
+            facts.Add(new(Loca.Text("rules.time_of_day"), Loca.Text(info.Night ? "rules.time_night" : "rules.time_day"), changed.ContainsKey("time_of_day")));
+        }
+
         if (info.Weather != Weather.Dry || (changed.ContainsKey("weather") && map?.Light.HasWeather != false))
         {
             facts.Add(new(Loca.Text("rules.weather"), Loca.Text(info.Weather switch { Weather.Rain => "rules.weather_rain", Weather.Storm => "rules.weather_storm", _ => "rules.weather_dry" }), changed.ContainsKey("weather")));

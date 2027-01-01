@@ -84,6 +84,7 @@ public static class CommonRules
         "water" or "water_speed" or "air_time" => map.Water is not null,
         "permanent_alarm" => map.Light.RedAlert,
         "weather" => map.Light.HasWeather,
+        "time_of_day" => map.Light.HasDaylight,
         // Where the script for the animals finds room for them.
         "animals" => map.Zones.Any(zone => zone.Name == "chickens"),
         "breakable_walls" => map.Breaches.Count > 0,

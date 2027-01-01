@@ -121,6 +121,10 @@ public sealed record MapLight
     /// <summary>False for places without a sky, where the host cannot order rain either.</summary>
     public bool HasWeather { get; init; } = true;
 
+    /// <summary>False where no sun shines, for example below the sea. Day and night are the same there.</summary>
+    [JsonIgnore]
+    public bool HasDaylight => SunEnergy > 0;
+
     /// <summary>True for a map that takes place at night unless the host wants something else.</summary>
     public bool IsNight { get; init; }
 

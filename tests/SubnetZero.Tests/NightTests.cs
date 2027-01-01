@@ -11,6 +11,13 @@ namespace SubnetZero.Tests;
 internal static class NightTests
 {
     [Test]
+    public static void BelowTheSeaThereIsNoNight()
+    {
+        using var match = new TestMatch(TestMatch.Defaults with { MapId = "base:uboot", TimeOfDay = TimeOfDay.Night });
+        Check.That(!match.Server.IsNight, "the host cannot order a night there");
+    }
+
+    [Test]
     public static void EverybodySeesTheSameTimeOfDay()
     {
         using var match = new TestMatch(TestMatch.Defaults with { TimeOfDay = TimeOfDay.Night });
