@@ -314,6 +314,20 @@ public sealed partial class ShaderWarmUp : Node
         }
     }
 
+    /// <summary>With "--marks": how long something took that one picture had to wait for.</summary>
+    /// <param name="start">From <see cref="Time.GetTicksUsec"/>, and the start of the next step afterwards.</param>
+    public static void MarkWork(ref ulong start, string what)
+    {
+        const ulong shortest = 3000;
+        ulong now = Time.GetTicksUsec();
+        if (now - start > shortest && AutoTest.Switch("--marks"))
+        {
+            GD.Print(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"WORK {now / 1e6:0.00} {(now - start) / 1000.0:0} ms for {what}"));
+        }
+
+        start = now;
+    }
+
     private static ulong m_LastPicture;
     private static ulong m_LastWaits;
     private static double m_LastPause;

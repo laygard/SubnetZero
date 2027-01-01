@@ -119,12 +119,14 @@ public sealed partial class ViewModel : Node3D
     /// <param name="sharp">With the large pictures, as soon as they are loaded.</param>
     public void Equip(ModAssets assets, Weapon weapon, SkinInfo? skin, Node3D? arms, string? armsModel, bool sharp)
     {
+        ulong start = Time.GetTicksUsec();
         m_Model?.QueueFree();
         (m_Bent, m_Moves, m_Dot) = (null, null, null);
         m_Shown = weapon;
         Heat = 0;
         m_Model = new WeaponModel(assets, weapon, skin) { KicksItself = false };
         m_Weapon.AddChild(m_Model);
+        ShaderWarmUp.MarkWork(ref start, "the model of a weapon");
         m_CloseUp = sharp ? assets.CloseUpOf(weapon.Model) : null;
         m_ArmsCloseUp = sharp && arms is not null ? assets.CloseUpOf(armsModel) : null;
         m_Arms = arms;
@@ -141,7 +143,9 @@ public sealed partial class ViewModel : Node3D
             m_Model.AddChild(m_Dot);
         }
 
+        ShaderWarmUp.MarkWork(ref start, "the large pictures of a weapon");
         WeaponHands? hands = WeaponHands.Load(assets, weapon, m_Model);
+        ShaderWarmUp.MarkWork(ref start, "the grips of a weapon");
         if (hands is not null)
         {
             m_Moves = new HandMoves(m_Model, weapon, hands) { Layers = WorldView.ViewLayer };
@@ -151,6 +155,7 @@ public sealed partial class ViewModel : Node3D
         }
 
         m_Bent = arms is null ? null : new OwnArms(m_Model, weapon, hands, arms);
+        ShaderWarmUp.MarkWork(ref start, "the arms at a weapon");
         // Arms of older mods only know the grip of a pistol. For them everything stays as it was.
         m_InFist = weapon.Slot == 3 && m_Bent?.KnowsBlades == true;
         // The stock of a long weapon lies at the shoulder, so the hand in front is never further away than an arm is long.
@@ -174,6 +179,7 @@ public sealed partial class ViewModel : Node3D
 
     private void ShowCloseUp()
     {
+        ulong start = Time.GetTicksUsec();
         if (m_CloseUp is not null && m_Model?.Body is Node3D body && m_CloseUp.Advance())
         {
             m_CloseUp.Dress(body);
@@ -185,6 +191,8 @@ public sealed partial class ViewModel : Node3D
             m_ArmsCloseUp.Dress(m_Arms);
             m_ArmsCloseUp = null;
         }
+
+        ShaderWarmUp.MarkWork(ref start, "handing over large pictures");
     }
 
     /// <summary>Everything that starts with an own shot, blow or throw.</summary>

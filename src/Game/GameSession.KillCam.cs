@@ -81,7 +81,9 @@ public sealed partial class GameSession
             bool late = !next.Final && (m_Client.Alive || m_DeadFor > KillCamPatience);
             if (m_Settings.KillCam != 0 && !late)
             {
+                ulong start = Time.GetTicksUsec();
                 StartKillCam(next);
+                ShaderWarmUp.MarkWork(ref start, "the start of a replay");
             }
         }
 
@@ -163,10 +165,14 @@ public sealed partial class GameSession
 
         m_World.FadeShotLine(clip.IsAfterKill ? 1 : ShotLineBefore * Mathf.SmoothStep(-ShotLineAhead, 0, clip.SecondsAfterKill));
         IReadOnlyList<PlayerSnapshot> players = clip.Players;
+        ulong start = Time.GetTicksUsec();
         m_World.ShowPlayers(players, m_Client, delta, disguiseOf: clip.DisguiseOf);
+        ShaderWarmUp.MarkWork(ref start, "the players of a replay");
         // The own body of somebody who has survived would stand in the picture.
         ShowOwnBody(delta, 1, hidden: true);
+        start = Time.GetTicksUsec();
         ShowKillerHands(clip, state, weapon, delta);
+        ShaderWarmUp.MarkWork(ref start, "the hands of a replay");
         while (clip.TryGetBlast(out KillClipBlast blast))
         {
             ShowExplosion(blast.Position, blast.Radius);
@@ -177,9 +183,11 @@ public sealed partial class GameSession
             ShowReplayed(clip, item, players);
         }
 
+        ShaderWarmUp.MarkWork(ref start, "the events of a replay");
         // Things on the ground stay, as long as they were there at that time.
         List<RemoteEntity> entities = [.. m_Client.Entities.Where(entity => entity.BornTick < clip.Clip.FirstTick && !IsFlying(entity)), .. clip.Things];
         m_World.ShowEntities(entities, m_Client, delta);
+        ShaderWarmUp.MarkWork(ref start, "the things of a replay");
         m_World.ShowMarkers([], delta);
         m_Hud.ShowSmoke(m_World.SmokeAt(m_Camera.Position), m_World.SmokeColor);
     }

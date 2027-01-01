@@ -466,6 +466,7 @@ public sealed partial class AutoTest : Node
         await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         string path = $"{m_ScreenshotFolder}/{m_Role}-{name}.png";
+        ulong start = Time.GetTicksUsec();
         Image image = GetViewport().GetTexture().GetImage();
         Error error = image.SavePng(path);
         double draws = Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
@@ -473,6 +474,7 @@ public sealed partial class AutoTest : Node
         double memory = Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024 * 1024);
         GD.Print($"screenshot {path}: {error}, {CountColors(image)} colors, {draws:0} draw calls, {triangles / 1000:0}k triangles, {memory:0} MB of video memory");
         CheckLayout(name);
+        ShaderWarmUp.MarkWork(ref start, "saving a screenshot");
     }
 
     /// <summary>A crashed renderer or missing world shows up as an almost empty picture.</summary>

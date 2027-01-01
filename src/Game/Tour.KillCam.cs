@@ -118,10 +118,12 @@ internal sealed partial class Tour
     private KillClip Aimed(string weaponId)
     {
         const int Frames = 1200, Step = 2;
+        ulong start = Godot.Time.GetTicksUsec();
         GameClient client = main.Session!.Client;
         List<PlayerSnapshot> others = [.. client.GetRemotePlayers()];
         byte weapon = client.Weapons.NumberOf(weaponId), rifle = client.Weapons.NumberOf("base:rifle_allround");
         Vector3 place = OpenPlace(client.State.Position);
+        ShaderWarmUp.MarkWork(ref start, "finding an open place");
         Vector3 way = PlayerState.DirectionFromAngles(0.6f, 0);
         var origin = new Vector3(place.X, place.Y + PlayerState.StandingHeight - PlayerState.EyeBelowTop, place.Z);
         WornMessage[] flag = [new WornMessage(others[1].PlayerId, "flag", "base:assets/props/flag_carried.glb", "team_2", "chest", default)];
