@@ -3,5 +3,13 @@
   "weapon.rubber_chicken": "Rubber chicken",
   "weapon.confetti_cannon": "Confetti cannon",
   "weapon.paint_gun": "Paint blaster",
-  "weapon.potato_launcher": "Potato cannon"
+  "weapon.potato_launcher": "Potato cannon",
+  "weapon.banana_peel": "Banana peel",
+  "weapon.leaf_blower": "Leaf blower",
+  "weapon.cable_whip": "Network cable whip",
+  "weapon.shrink_ray": "Shrink ray",
+  "fun.slipped": "Slipped",
+  "fun.did_slip": "{0} slipped on your banana peel",
+  "fun.shrunk": "Shrunk",
+  "fun.did_shrink": "{0} is tiny now"
 }

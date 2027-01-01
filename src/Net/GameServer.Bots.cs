@@ -93,7 +93,7 @@ public sealed partial class GameServer
 
     private byte RandomWeapon(int slot)
     {
-        List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !weapon.IsThrown && !(weapon.Party && !m_Mode.PartyWeapons) && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
+        List<Weapon> choice = m_Weapons.All.Where(weapon => weapon.Slot == slot && !weapon.IsThrown && !weapon.Harmless && !(weapon.Party && !m_Mode.PartyWeapons) && !m_Banned.Contains(m_Weapons.NumberOf(weapon.Id))).ToList();
         List<Weapon> shields = choice.Where(weapon => weapon.Shield is not null).ToList();
         // Always there, but never a whole team with shields.
         choice = shields.Count == choice.Count || (shields.Count > 0 && m_Random.NextDouble() < BotShieldShare) ? shields : choice.Except(shields).ToList();

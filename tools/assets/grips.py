@@ -153,6 +153,7 @@ WEAPONS["grenade_sticky"] = {"grip": grab((0, 0, -0.032), (-0.10, 0.99, 0.02), (
 FUNNY = {
     "paint_gun": {"grip": pistol_grip(), "support": front_grip(0.105, -0.03)}, "confetti_cannon": {"grip": pistol_grip(), "support": front_grip(0.19, -0.03)},
     "potato_launcher": {"grip": pistol_grip(), "support": front_grip(0.26, -0.03)}, "rubber_chicken": {"grip": handle_fist(-0.03, 68, thumb=None)},
+    "cable_whip": {"grip": handle_fist(-0.01, 62)}, "leaf_blower": {"grip": pistol_grip(), "support": front_grip(0.17, -0.03)}, "shrink_ray": TWO, "banana_peel": {"grip": handle_fist(-0.018, 66, thumb=None)},
 }
 WEAPONS.update(FUNNY)
 

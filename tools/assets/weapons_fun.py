@@ -1,9 +1,11 @@
 """Weapons that nobody has to take seriously, for the mod "fun". Built by weapons.py."""
 import math
 
-from mathutils import Matrix
+import bmesh
+from mathutils import Matrix, Vector
 
 from modeling import *  # noqa: F403
+from modeling import _finish
 from weapons_more import dot_sight, grip, move, upright
 
 
@@ -92,6 +94,214 @@ def potato(m):
     return _potato(m, 0), (0, 0.04, 0), None
 
 
-WEAPONS = [rubber_chicken, confetti_cannon, paint_gun, potato_launcher]
-WITHOUT_LEFT_HAND = [rubber_chicken]
-OBJECTS = [potato]
+def _sweep(points, radius, material, sides=14):
+    """A cable along a smooth way through these points."""
+    way = [Vector(p) for p in points]
+    smooth = []
+    for i in range(len(way) - 1):
+        a, b, c, d = way[max(i - 1, 0)], way[i], way[i + 1], way[min(i + 2, len(way) - 1)]
+        for step in range(6):
+            t = step / 6
+            smooth.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    smooth.append(way[-1])
+    bm = bmesh.new()
+    rings, side = [], None
+    for i, here in enumerate(smooth):
+        along = (smooth[min(i + 1, len(smooth) - 1)] - smooth[max(i - 1, 0)]).normalized()
+        side = (side - along * side.dot(along)).normalized() if side else along.orthogonal().normalized()
+        other = along.cross(side)
+        rings.append([bm.verts.new(here + (side * math.cos(a) + other * math.sin(a)) * radius) for a in (2 * math.pi * k / sides for k in range(sides))])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            j = (k + 1) % sides
+            bm.faces.new((a[k], a[j], b[j], b[k]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    return _finish(bm, "cable", material, 0, 0)
+
+
+def _network_plug(m):
+    """Clear plug with eight contacts at the end of a network cable, pointing to +Y."""
+    clear = surface("glass", (0.42, 0.5, 0.55), 0.12, 0.0)
+    parts = [
+        box((0, 0.012, 0), (0.0125, 0.023, 0.009), clear, 0.0008), box((0, 0.008, 0.0068), (0.0062, 0.02, 0.0016), clear, 0.0005, 9),
+        lathe([(-0.022, 0.0036), (-0.018, 0.0046), (-0.004, 0.0066), (0.002, 0.0066)], 0, m["blue"], sides=20),
+    ]
+    for i in range(8):
+        parts.append(box((-0.0042 + i * 0.0012, 0.0192, -0.0044), (0.0007, 0.0085, 0.0012), m["brass"], 0.0001, segments=1))
+    return parts
+
+
+def cable_whip(m):
+    """A network cable on a handle. The coil hangs in front of the hand and the plug swings ahead."""
+    cable = surface("stripe", (0.02, 0.17, 0.62), 0.42, 0.0, 0.3, (0.1, 0.3, 0.7), bump=0.00005, bump_scale=900)
+    parts = [
+        lathe([(-0.085, 0.006), (-0.082, 0.0155), (-0.074, 0.0175), (-0.066, 0.0155), (-0.02, 0.0138), (0.03, 0.0146), (0.062, 0.0165), (0.07, 0.0185), (0.078, 0.0165), (0.082, 0.009)], 0, m["rubber"], sides=40),
+        lathe([(0.08, 0.0125), (0.098, 0.0125), (0.104, 0.0085), (0.108, 0.0045)], 0, m["steel"], sides=32, bevel=0.0008), ring((0, -0.094, 0), 0.0125, 0.0095, 0.004, m["steel"], 28),
+    ]
+    for i in range(9):
+        parts.append(lathe([(-0.056 + i * 0.013, 0.0135), (-0.055 + i * 0.013, 0.0158), (-0.05 + i * 0.013, 0.0158), (-0.049 + i * 0.013, 0.0135)], 0, m["rubber"], sides=32))
+    # Four turns next to each other, held by a strap, and from there the free end
+    way = [(0, 0.1, 0), (0, 0.125, 0.002)]
+    turns, steps = 4, 12
+    for k in range(turns * steps + 1):
+        a = k / steps * 2 * math.pi
+        loose = 1 + 0.05 * math.sin(k * 1.7)
+        way.append((-0.016 + 0.0105 * k / steps + 0.002 * math.sin(k * 2.3), 0.185 - 0.055 * math.cos(a) * loose, -0.052 + 0.058 * math.sin(a + 0.9) * loose))
+    way += [(0.022, 0.16, 0.012), (0.018, 0.23, 0.026), (0.008, 0.31, 0.018), (-0.006, 0.39, -0.006), (-0.01, 0.46, -0.012), (-0.004, 0.515, 0.004)]
+    parts.append(_sweep(way, 0.0036, cable))
+    parts.append(box((0.002, 0.185, 0.009), (0.05, 0.013, 0.013), m["polymer"], 0.003))
+    for part in _network_plug(m):
+        parts.append(move(part, Matrix.Translation((-0.001, 0.548, 0.019)) @ Matrix.Rotation(0.35, 4, "X") @ Matrix.Scale(1.5, 4)))
+    return parts, (0, 0.56, 0.02), None
+
+
+def leaf_blower(m):
+    """Petrol blower: the engine above the hand, a fan on its left and a long pipe."""
+    shell = surface("body", (0.72, 0.2, 0.012), 0.42, 0.0, 0.5, (0.8, 0.45, 0.2), bump=0.00008, bump_scale=1100, rounding=0.0007, touch=0.4)
+    body = [(-0.17, 0.05), (-0.18, 0.09), (-0.165, 0.15), (-0.12, 0.172), (0.03, 0.172), (0.075, 0.15), (0.09, 0.11), (0.09, 0.045), (0.06, 0.018), (-0.1, 0.018)]
+    parts = [
+        plate(body, 0.1, shell, 0.018, 4), grip(m, m["rubber"], 0.022), trigger(0.02, 0.014, m["polymer"], m["polymer"], 0.008),
+        # Fan housing with its grille on the left, starter on the right
+        peg((-0.062, -0.035, 0.095), 0.072, 0.045, m["polymer"], sides=56, bevel=0.006), peg((-0.088, -0.035, 0.095), 0.02, 0.008, shell, sides=32, bevel=0.002),
+        peg((0.058, -0.045, 0.1), 0.05, 0.03, m["polymer"], sides=48, bevel=0.005), box((0.066, 0.02, 0.125), (0.016, 0.034, 0.014), m["red"], 0.004),
+        # Fuel tank behind the grip with a cap
+        plate([(-0.17, 0.02), (-0.178, -0.05), (-0.16, -0.068), (-0.095, -0.068), (-0.082, -0.05), (-0.086, 0.02)], 0.082, surface("glass", (0.5, 0.5, 0.42), 0.35, 0.0), 0.012, 3),
+        peg((0.048, -0.13, -0.015), 0.016, 0.018, m["red"], sides=24, bevel=0.002),
+        # Carrying handle
+        plate([(-0.13, 0.165), (-0.125, 0.205), (-0.105, 0.217), (0.03, 0.217), (0.05, 0.205), (0.06, 0.16), (0.045, 0.16), (0.036, 0.194), (0.022, 0.2), (-0.1, 0.2), (-0.112, 0.19), (-0.115, 0.165)], 0.026, m["rubber"], 0.006, 3),
+        # Pipe in two pieces with a clamp and a flat end
+        lathe([(0.07, 0.05), (0.1, 0.05), (0.125, 0.042), (0.3, 0.04), (0.302, 0.044), (0.326, 0.044), (0.328, 0.0385), (0.56, 0.036)], 0.085, m["polymer"], sides=52),
+        lathe([(0.085, 0.053), (0.097, 0.053)], 0.085, m["steel"], sides=52, bevel=0.001), lathe([(0.545, 0.0385), (0.56, 0.0385)], 0.085, shell, hole=0.03, sides=52, bevel=0.0015),
+        plate([(0.155, 0.05), (0.19, 0.05), (0.184, -0.046), (0.174, -0.058), (0.156, -0.058), (0.15, -0.046)], 0.028, m["rubber"], 0.009, 3),
+        peg((0, -0.14, 0.168), 0.009, 0.03, m["steel"], axis="Z", sides=24), peg((0, -0.14, 0.184), 0.013, 0.014, m["rubber"], axis="Z", sides=24, bevel=0.003),
+    ]
+    mouth = lathe([(0.56, 0.0365), (0.585, 0.0375), (0.66, 0.041), (0.7, 0.043)], 0, m["polymer"], hole=0.036, sides=52)
+    parts.append(move(mouth, Matrix.Translation((0, 0, 0.085)) @ Matrix.Diagonal((1.35, 1, 0.68, 1))))
+    for i in range(10):
+        a = i * math.pi / 5
+        parts.append(move(box((0, 0, 0.043), (0.005, 0.005, 0.046), m["metal"], 0.0015), Matrix.Translation((-0.0865, -0.035, 0.095)) @ Matrix.Rotation(a, 4, "X")))
+    for radius in (0.034, 0.05, 0.065):
+        hoop = ring((0, 0, 0), radius + 0.002, radius - 0.002, 0.005, m["metal"], 48)
+        parts.append(move(hoop, Matrix.Translation((-0.0865, -0.035, 0.095)) @ Matrix.Rotation(math.radians(90), 4, "Z")))
+    for i in range(6):
+        parts.append(box((0.051, -0.15 + i * 0.011, 0.135 - i * 0.002), (0.003, 0.005, 0.034), m["dark"], 0.001))
+        parts.append(box((0, -0.174 + i * 0.001, 0.07 + i * 0.011), (0.06, 0.008, 0.005), m["metal"], 0.0012))
+    return parts, (0, 0.705, 0.085), (0, 0.17, -0.03)
+
+
+def shrink_ray(m):
+    """A ray gun as in old films."""
+    shell = surface("body", (0.11, 0.42, 0.4), 0.3, 0.55, 0.5, (0.6, 0.65, 0.62), bump=0.00004, bump_scale=900, rounding=0.0006, touch=0.5)
+    glow = surface("glass", (0.85, 0.08, 0.75), 0.15, 0.0)
+    parts = [
+        grip(m, m["wood"], 0.02), trigger(0.02, 0.014, m["brass"], m["brass"], 0.007),
+        lathe([(-0.085, 0.004), (-0.082, 0.014), (-0.07, 0.027), (-0.04, 0.037), (0.0, 0.0395), (0.035, 0.036), (0.06, 0.026), (0.07, 0.02)], 0.055, shell, sides=56),
+        lathe([(-0.104, 0.002), (-0.1, 0.008), (-0.09, 0.0095), (-0.08, 0.006)], 0.055, m["brass"], sides=28),
+        # Glass tube with what makes people small
+        lathe([(0.066, 0.0175), (0.15, 0.0155)], 0.055, glow, sides=40), lathe([(0.145, 0.021), (0.15, 0.0235), (0.158, 0.0235), (0.163, 0.018)], 0.055, m["brass"], sides=44),
+        lathe([(0.06, 0.025), (0.064, 0.027), (0.07, 0.027), (0.074, 0.021)], 0.055, m["brass"], sides=44),
+        lathe([(0.16, 0.0085), (0.222, 0.0065)], 0.055, m["steel"], sides=28), lathe([(0.222, 0.006), (0.226, 0.0105), (0.233, 0.0125), (0.24, 0.0105), (0.244, 0.004)], 0.055, glow, sides=32),
+    ]
+    for i, radius in enumerate((0.034, 0.028, 0.022)):
+        y = 0.17 + i * 0.017
+        parts.append(lathe([(y, 0.006), (y + 0.0012, radius), (y + 0.004, radius), (y + 0.0052, 0.006)], 0.055, m["steel"] if i % 2 else m["brass"], sides=52))
+    coil = [(0.0205 * math.cos(k * math.pi / 4), 0.076 + k * 0.0017, 0.055 + 0.0205 * math.sin(k * math.pi / 4)) for k in range(41)]
+    parts.append(_sweep(coil, 0.0016, m["brass"], 10))
+    for angle in (0, 120, 240):
+        fin = plate([(-0.075, 0.022), (-0.1, 0.062), (-0.078, 0.06), (-0.02, 0.036), (-0.02, 0.03)], 0.004, m["red"], 0.0015, 2)
+        parts.append(move(fin, Matrix.Translation((0, 0, 0.055)) @ Matrix.Rotation(math.radians(angle), 4, "Y")))
+    # Dial on the left and a small antenna
+    parts += [
+        peg((-0.039, 0.0, 0.058), 0.0165, 0.008, m["brass"], sides=36, bevel=0.0015), peg((-0.0435, 0.0, 0.058), 0.0135, 0.0015, m["white"], sides=32), box((-0.0447, 0.002, 0.062), (0.001, 0.0018, 0.012), m["red"], 0.0002, 30),
+        peg((0, 0.03, 0.105), 0.0018, 0.03, m["steel"], axis="Z", sides=12), move(lathe([(-0.006, 0.001), (-0.0045, 0.0042), (0, 0.006), (0.0045, 0.0042), (0.006, 0.001)], 0, m["red"], sides=24), Matrix.Translation((0, 0.03, 0.124))),
+    ]
+    for i in range(3):
+        parts.append(peg((0.0385 - i * 0.0006, -0.022 + i * 0.02, 0.06), 0.005, 0.005, m[("red", "yellow", "green")[i]], sides=18, bevel=0.0012))
+    return parts, (0, 0.248, 0.055), (0, -0.02, -0.045)
+
+
+def _peel(way, turn, widths, outside, inside, tip):
+    """One flap of a banana peel. way is its middle line as (distance from the stem, height)."""
+    parts = []
+    across = 8
+    for material, lift, thick in ((outside, 0.0, 0.0022), (inside, 0.0022, 0.0018)):
+        bm = bmesh.new()
+        layers = []
+        for top in (0, 1):
+            grid = []
+            for i, (out, up) in enumerate(way):
+                a, b = Vector(way[max(i - 1, 0)]), Vector(way[min(i + 1, len(way) - 1)])
+                along = (b - a).normalized()
+                normal = Vector((-along.y, along.x))
+                row = []
+                for k in range(across + 1):
+                    u = k / across * 2 - 1
+                    # The edges still remember that they were once around something.
+                    away = (lift + top * thick) + 0.3 * widths[i] * u * u
+                    row.append(bm.verts.new((widths[i] * u * 0.94, out + normal.x * away, up + normal.y * away)))
+                grid.append(row)
+            layers.append(grid)
+        low, high = layers
+        rows = len(way)
+        for i in range(rows - 1):
+            for k in range(across):
+                bm.faces.new((low[i][k], low[i + 1][k], low[i + 1][k + 1], low[i][k + 1]))
+                bm.faces.new((high[i][k], high[i][k + 1], high[i + 1][k + 1], high[i + 1][k]))
+            bm.faces.new((low[i][0], high[i][0], high[i + 1][0], low[i + 1][0]))
+            bm.faces.new((low[i][across], low[i + 1][across], high[i + 1][across], high[i][across]))
+        for k in range(across):
+            bm.faces.new((low[0][k], low[0][k + 1], high[0][k + 1], high[0][k]))
+            bm.faces.new((low[-1][k], high[-1][k], high[-1][k + 1], low[-1][k + 1]))
+        parts.append(move(_finish(bm, "peel", material, 0, 0), Matrix.Rotation(turn, 4, "Z")))
+    end = Vector(way[-1])
+    parts.append(move(box((0, end.x, end.y), (widths[-1] * 1.7, 0.006, 0.006), tip, 0.002), Matrix.Rotation(turn, 4, "Z")))
+    return parts
+
+
+def _peel_surfaces():
+    spots = (0.16, 0.07, 0.015)
+    return (
+        surface("body", (0.72, 0.47, 0.03), 0.5, 0.0, 0.25, spots, (spots, 55.0, 0.5), bump=0.0001, bump_scale=300), surface("cloth", (0.75, 0.64, 0.4), 0.8, 0.0, bump=0.0002, bump_scale=500),
+        surface("wood", (0.09, 0.045, 0.014), 0.8, 0.0),
+    )
+
+
+def banana_peel(m):
+    """In the hand: held by the stem, the flaps hang down in front."""
+    outside, inside, tip = _peel_surfaces()
+    parts = [lathe([(-0.045, 0.0085), (-0.04, 0.0095), (-0.01, 0.0075), (0.02, 0.0115), (0.045, 0.019), (0.06, 0.021)], 0, outside, sides=20), lathe([(-0.05, 0.0088), (-0.0445, 0.0094)], 0, tip, sides=20, bevel=0.001)]
+    for i, (droop, length) in enumerate(((0.55, 1.0), (0.85, 0.92), (1.0, 1.05), (0.7, 0.95))):
+        way = []
+        for step in range(13):
+            t = step / 12
+            # Out of the stem and then over
+            a = droop * 1.9 * t
+            way.append((0.014 + 0.145 * length * t * math.sin(min(a + 0.25, 1.9)), 0.05 + 0.16 * length * t * math.cos(a) * (1 - 0.35 * t)))
+        widths = [0.0145 + 0.013 * math.sin(math.pi * min(step / 12 * 1.15, 1)) - 0.008 * (step / 12) ** 3 for step in range(13)]
+        for part in _peel(way, math.pi / 4 + i * math.pi / 2, widths, outside, inside, tip):
+            # Built upwards, the weapon points ahead.
+            parts.append(move(part, Matrix.Rotation(math.radians(-90), 4, "X")))
+    return parts, (0, 0.2, 0), None
+
+
+def banana_trap(m):
+    """On the ground: the flaps lie in all directions and the stem points up. The origin is the middle of its height."""
+    outside, inside, tip = _peel_surfaces()
+    parts = [
+        upright(lathe([(0.03, 0.021), (0.042, 0.0165), (0.062, 0.0095), (0.085, 0.0075), (0.1, 0.0088)], 0, outside, sides=20)), upright(lathe([(0.099, 0.0088), (0.105, 0.0088)], 0, tip, sides=20, bevel=0.001)),
+    ]
+    for i, length in enumerate((1.0, 0.9, 1.08, 0.95)):
+        way = [(0.012, 0.038), (0.022, 0.034), (0.034, 0.024), (0.048, 0.0125), (0.064, 0.005), (0.082, 0.002), (0.1, 0.0015), (0.118, 0.002), (0.136, 0.004), (0.152, 0.009), (0.165, 0.0165)]
+        way = [(out * length, up) for out, up in way]
+        widths = [0.0145, 0.018, 0.0215, 0.0245, 0.0265, 0.027, 0.026, 0.0235, 0.0195, 0.0145, 0.009]
+        # The inner side looks up, so the flap is turned over.
+        parts += _peel(way, i * math.pi / 2 + (0.2, -0.15, 0.1, -0.25)[i], widths, outside, inside, tip)
+    for part in parts:
+        move(part, Matrix.Translation((0, 0, -0.05)))
+    return parts, (0, 0, 0.05), None
+
+
+WEAPONS = [rubber_chicken, confetti_cannon, paint_gun, potato_launcher, cable_whip, leaf_blower, shrink_ray, banana_peel]
+WITHOUT_LEFT_HAND = [rubber_chicken, cable_whip, banana_peel]
+OBJECTS = [potato, banana_trap]

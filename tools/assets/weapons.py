@@ -203,7 +203,7 @@ def main():
         if not shapes:
             # The surfaces take several samples of their own, so few are enough here.
             bpy.context.scene.cycles.samples = 2 if close else 6
-            bake(item, name, 4096 if close else 2048 if builder is charge or builder not in WITHOUT_LEFT_HAND else 512)
+            bake(item, name, 4096 if close else 2048 if builder is charge or builder not in WITHOUT_LEFT_HAND else 1024 if builder in fun.WEAPONS else 512)
         anchor("muzzle", muzzle, item)
         if builder not in WITHOUT_LEFT_HAND:
             anchor("support_hand", support, item)

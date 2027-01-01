@@ -3,5 +3,13 @@
   "weapon.rubber_chicken": "Gummihuhn",
   "weapon.confetti_cannon": "Konfettikanone",
   "weapon.paint_gun": "Farbspritzer",
-  "weapon.potato_launcher": "Kartoffelkanone"
+  "weapon.potato_launcher": "Kartoffelkanone",
+  "weapon.banana_peel": "Bananenschale",
+  "weapon.leaf_blower": "Laubbläser",
+  "weapon.cable_whip": "Netzwerkkabel-Peitsche",
+  "weapon.shrink_ray": "Schrumpfstrahler",
+  "fun.slipped": "Ausgerutscht",
+  "fun.did_slip": "{0} ist auf deiner Bananenschale ausgerutscht",
+  "fun.shrunk": "Geschrumpft",
+  "fun.did_shrink": "{0} ist jetzt winzig"
 }

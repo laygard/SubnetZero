@@ -36,7 +36,9 @@ local function all_ids()
         if class == "melee" then
             -- What a mod brings for fun comes shortly before the end.
             for _, other in ipairs(game.weapons()) do
-                if game.weapon(other).party then table.insert(ids, other) end
+                local weapon = game.weapon(other)
+                -- Nobody would ever get on with something that hardly hurts.
+                if weapon.party and not weapon.harmless then table.insert(ids, other) end
             end
         end
         if all and class == "melee" then
