@@ -8,6 +8,10 @@ namespace SubnetZero.Game;
 
 public sealed partial class ModAssets
 {
+    /// <summary>One of each kind of look that the parts of a broken thing keep, such as leaves.</summary>
+    public IEnumerable<Material> ClearLooks() => m_Parts.Values.SelectMany(parts => parts).Select(part => part.Look).OfType<StandardMaterial3D>()
+        .Where(look => !DamagedSurface.Knows(look)).DistinctBy(ShaderPrograms.KindOf);
+
     /// <summary>
     /// Everything that only appears in the middle of a match, dressed as it will be then: figures, arms and weapons, the latter two also
     /// with what <see cref="CloseUp"/> changes. Only what was loaded already, so this reads no file.
@@ -43,6 +47,11 @@ public sealed partial class ModAssets
                 yield return model;
                 yield return Near(model);
             }
+        }
+
+        foreach (Weapon shield in content.Weapons.All.Where(weapon => weapon.Shield is not null && IsLoaded(weapon.Model)))
+        {
+            yield return ShieldModel.CreateSample(this, shield);
         }
 
         // Damage has one program each for things and for vehicles, but it takes one more for every way in which a shape sends its corners.

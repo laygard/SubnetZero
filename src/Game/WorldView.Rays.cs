@@ -134,7 +134,7 @@ public sealed partial class WorldView
     /// </summary>
     private IEnumerable<LoadStep> HangLaterThings(Node3D hidden)
     {
-        foreach (Node3D thing in (m_Assets?.Samples() ?? []).Concat(LooseParts.Samples()).Concat(ShardPile.Samples()).Concat(SmallSamples()))
+        foreach (Node3D thing in (m_Assets?.Samples() ?? []).Concat(LooseParts.Samples()).Concat(ShardPile.Samples(m_Assets?.ClearLooks() ?? [])).Concat(SmallSamples()))
         {
             foreach (MeshInstance3D node in ModAssets.FindAll<MeshInstance3D>(thing).Concat(thing is MeshInstance3D self ? [self] : []))
             {
@@ -151,11 +151,12 @@ public sealed partial class WorldView
         (m_KnowsLaterThings, m_KnowsLaterThingsWithRays) = (true, PlainSurface.IsWanted);
     }
 
-    private static IEnumerable<Node3D> SmallSamples()
+    private IEnumerable<Node3D> SmallSamples()
     {
         Label3D name = PlayerFigure.CreateName();
         name.Text = "0";
-        return [name, Effects.Jet(Vector3.Zero, Vector3.Forward), DecorView.CreateDebrisSample()];
+        return [name, Effects.Jet(Vector3.Zero, Vector3.Forward), DecorView.CreateDebrisSample(), .. new[] { m_TracerMaterial, m_SparkMaterial, LineMaterial(Colors.White), new StandardMaterial3D() }
+            .Select(material => new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * 0.004f }, MaterialOverride = material })];
     }
 
     /// <summary>Whether <see cref="HangLaterThings"/> still has something to do.</summary>

@@ -18,6 +18,9 @@ public sealed partial class WorldView : Node3D
 
     /// <summary>Seconds. Only a computer without a graphics card needs so long.</summary>
     public const double SlowPicture = 0.4;
+
+    /// <summary>How much of what the graphics card has to learn is left after the first pictures of a map. About right for a new card, a known one has next to nothing left.</summary>
+    private const double ShareOfFinish = 0.2;
     private const double WeightOfModel = 1_500_000;
 
     /// <summary>What everybody sees.</summary>
@@ -433,7 +436,7 @@ public sealed partial class WorldView : Node3D
         }
 
         // Until here nothing of it was drawn.
-        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky, known))
+        foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky, share => known(share * (1 - ShareOfFinish))))
         {
             yield return step;
         }
@@ -468,7 +471,7 @@ public sealed partial class WorldView : Node3D
         }
 
         PrepareSight(turn: null);
-        foreach (LoadStep step in WarmUp.Finish())
+        foreach (LoadStep step in WarmUp.Finish(share => known(share * ShareOfFinish)))
         {
             yield return step;
         }
@@ -857,7 +860,7 @@ public sealed partial class WorldView : Node3D
         {
             if (!m_Entities.TryGetValue(entity, out (Node3D Node, double Born) shown))
             {
-                m_Entities[entity] = shown = (CreateEntity(entity.Description), m_Time);
+                m_Entities[entity] = shown = (CreateEntity(entity.Description, client.Weapons), m_Time);
                 AddChild(shown.Node);
                 shown.Node.Position = ToGodot(entity.Position);
                 if (CreatureMotion.Find(shown.Node) is CreatureMotion motion)
@@ -1118,14 +1121,19 @@ public sealed partial class WorldView : Node3D
         beam.LookAtFromPosition((from + to) / 2f, to, up);
     }
 
-    private Node3D CreateEntity(EntityMessage description)
+    private Node3D CreateEntity(EntityMessage description, WeaponCatalog weapons)
     {
         Vector3 size = ToGodot(description.Size);
         if (m_Assets!.CreateModel(description.Model) is Node3D model)
         {
             // Scripts give the size for touching, the model has its natural size.
             model.RotationDegrees = ToGodot(description.Rotation);
-            FlagCloth.Dress(model, description.Color);
+            // What was thrown or shot keeps its own colors. The rag of a fire bottle is no flag.
+            if (weapons.All.All(weapon => weapon.Model != description.Model && weapon.Projectile?.Model != description.Model))
+            {
+                FlagCloth.Dress(model, description.Color);
+            }
+
             return model;
         }
 

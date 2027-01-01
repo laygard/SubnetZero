@@ -192,13 +192,17 @@ public sealed partial class ShaderWarmUp : Node
     /// <summary>Goes on until the engine has translated everything that exists now.</summary>
     /// <param name="sky">Every map may have another one.</param>
     /// <param name="finish">Hears of every share of the work that is finished. All of them together are 1.</param>
-    public IEnumerable<LoadStep> Run(Viewport like, Sky? sky, System.Action<double> finish)
+    public IEnumerable<LoadStep> Run(Viewport like, Sky? sky, System.Action<double> finish) =>
+        // The engine does not say how far it is, but this takes about as long in relation to the shaders on every computer.
+        Tell(Translate(like, sky), Mathf.Max(ShortestGuess, m_ShaderSeconds * PipelinesPerShaders), finish);
+
+    /// <param name="guess">Seconds that it will probably take. The bar gets slower after that, but never stands still.</param>
+    private IEnumerable<LoadStep> Tell(IEnumerable<LoadStep> steps, double guess, System.Action<double> finish)
     {
         double told = 0;
-        foreach (LoadStep step in Translate(like, sky))
+        foreach (LoadStep step in steps)
         {
-            // The engine does not say how far it is, but this takes about as long in relation to the shaders on every computer.
-            double time = Seconds / Mathf.Max(ShortestGuess, m_ShaderSeconds * PipelinesPerShaders);
+            double time = Seconds / guess;
             double share = time < 1 ? time * ShareInTime : 1 - ((1 - ShareInTime) / time);
             finish(Mathf.Max(0, share - told));
             told = Mathf.Max(told, share);
@@ -252,7 +256,10 @@ public sealed partial class ShaderWarmUp : Node
     /// The first pictures of a map ask for faster forms of many programs, which the engine makes one after the other. Nobody has to wait
     /// for them, but until they are finished they keep the processor and the driver busy, so the match would begin with a stutter.
     /// </summary>
-    public IEnumerable<LoadStep> Finish()
+    /// <param name="finish">As for <see cref="Run"/>.</param>
+    public IEnumerable<LoadStep> Finish(System.Action<double> finish) => Tell(WaitForMore(), ShortestGuess, finish);
+
+    private IEnumerable<LoadStep> WaitForMore()
     {
         ulong start = Time.GetTicksMsec();
         foreach (LoadStep step in WorldView.HasEverything ? WaitForThreads(start, patience: PatienceForMore, all: true) : [])
