@@ -24,7 +24,7 @@
 
 **If you still play 0.21.0, better leave ray tracing off there.** It does not look right, and the game can crash with it when the map changes.
 
-Das erste Laden nach dem Update dauert länger, etwa eine Minute. / The first loading after the update takes longer, about a minute.
+Das erste Laden nach dem Update dauert länger, etwa ein bis anderthalb Minuten. Danach geht es wieder schnell. / The first loading after the update takes longer, about one to one and a half minutes. After that it is fast again.
 
 ## Download
 
