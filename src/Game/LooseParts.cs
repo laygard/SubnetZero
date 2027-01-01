@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -106,6 +107,9 @@ public sealed partial class LooseParts : Node3D
 
         return node;
     }
+
+    /// <summary>One of everything that falls out of weapons, to get the graphics card ready.</summary>
+    public static IEnumerable<Node3D> Samples() => m_Meshes.Keys.Select(kind => (Node3D)CreateCartridge(kind)).Append(CreateGrenade());
 
     /// <summary>One case leaves the weapon at its right side, as soon as the weapon opens.</summary>
     /// <param name="carried">Speed of the one who shoots.</param>

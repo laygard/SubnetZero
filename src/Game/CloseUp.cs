@@ -99,15 +99,13 @@ public sealed class CloseUp : IDisposable
 
             if (!copies.TryGetValue(shown.GetInstanceId(), out StandardMaterial3D? copy))
             {
-                copies[shown.GetInstanceId()] = copy = (StandardMaterial3D)shown.Duplicate();
                 if (original.AlbedoTexture?.GetWidth() >= m_Textures[0]?.GetWidth())
                 {
                     // A sleeve with a large picture of its own.
                     return;
                 }
 
-                // Mostly seen from behind at a flat angle, where letters would blur otherwise.
-                copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+                copies[shown.GetInstanceId()] = copy = Sharpen(shown);
                 copy.AlbedoTexture = Larger(shown.AlbedoTexture, original.AlbedoTexture, 0);
                 copy.NormalTexture = Larger(shown.NormalTexture, original.NormalTexture, 1);
                 copy.AOTexture = Larger(shown.AOTexture, original.AOTexture, 2);
@@ -117,6 +115,15 @@ public sealed class CloseUp : IDisposable
 
             mesh.SetSurfaceOverrideMaterial(index, copy);
         });
+    }
+
+    /// <summary>A copy for something right in front of the eyes. It is mostly seen from behind at a flat angle, where letters would blur otherwise.</summary>
+    public static StandardMaterial3D Sharpen(StandardMaterial3D material)
+    {
+        var copy = (StandardMaterial3D)material.Duplicate();
+        copy.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
+        PlainSurface.Follow(copy);
+        return copy;
     }
 
     /// <summary>Gives the memory back at once. A model that still wears the pictures keeps them.</summary>

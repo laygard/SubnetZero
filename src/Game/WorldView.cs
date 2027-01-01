@@ -425,12 +425,20 @@ public sealed partial class WorldView : Node3D
         }
 
         ShowEffectSamples(eye * new Vector3(0, 0, -1));
+        var later = new Node3D { Visible = false };
+        m_Map.AddChild(later);
+        foreach (LoadStep step in HasLaterThings ? HangLaterThings(later) : [])
+        {
+            yield return step;
+        }
+
         // Until here nothing of it was drawn.
         foreach (LoadStep step in WarmUp.Run(GetViewport(), m_Environment?.Sky, known))
         {
             yield return step;
         }
 
+        later.QueueFree();
         // Some of them were over before they could be seen.
         HideEffectSamples();
         GetViewport().Disable3D = false;

@@ -260,6 +260,11 @@ public sealed partial class GameSession
             job.Finish(left);
         }
 
+        foreach (LoadStep step in m_World.LearnRays())
+        {
+            yield return step;
+        }
+
         m_Files = new BackgroundWork(files);
         while (!m_Files.IsDone)
         {

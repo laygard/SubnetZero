@@ -248,7 +248,8 @@ public static class ShaderPrograms
         }
     }
 
-    private static string KindOf(StandardMaterial3D material)
+    /// <summary>The switches that differ from a new material.</summary>
+    public static string KindOf(StandardMaterial3D material)
     {
         using var plain = new StandardMaterial3D();
         var changes = new List<string>();

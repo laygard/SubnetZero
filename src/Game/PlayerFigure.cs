@@ -52,7 +52,10 @@ public sealed partial class PlayerFigure : Node3D
     private static readonly string[] m_UpperBones = ["chest", "shoulder", "upper_arm", "lower_arm", "hand", "weapon"];
 
     private readonly ModAssets m_Assets;
-    private readonly Label3D m_Name = new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
+    private readonly Label3D m_Name = CreateName();
+
+    /// <summary>An empty sign for a name, also to get the graphics card ready.</summary>
+    public static Label3D CreateName() => new() { Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 40, PixelSize = 0.0028f };
     private readonly StepCounter m_Steps = new();
     private readonly FigureRole m_Role;
     private readonly Node3D m_Hand = new();

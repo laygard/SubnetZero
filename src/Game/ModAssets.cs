@@ -594,6 +594,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
             if (!copies.TryGetValue(name, out StandardMaterial3D? copy))
             {
                 copies[name] = copy = (StandardMaterial3D)original.Duplicate();
+                PlainSurface.Follow(copy);
             }
 
             mesh.SetSurfaceOverrideMaterial(index, copy);
@@ -1044,6 +1045,11 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
 
         SharePictures(state);
         AddMipmaps(state);
+        foreach (StandardMaterial3D material in state.GetMaterials().OfType<StandardMaterial3D>())
+        {
+            PlainSurface.Follow(material);
+        }
+
         List<ModelPart> parts = [];
         foreach (GltfNode node in keepsShapes ? nodes.Where(node => node.Mesh >= 0) : [])
         {

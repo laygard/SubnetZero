@@ -227,6 +227,14 @@ public sealed partial class DecorView : Node3D
         return new MeshInstance3D { Mesh = shape, Layers = WorldView.MovingLayer };
     }
 
+    /// <summary>A single chip, for the same reason.</summary>
+    public static CpuParticles3D CreateDebrisSample() => new()
+    {
+        Amount = 1,
+        Mesh = new BoxMesh { Size = Vector3.One * 0.004f, Material = new StandardMaterial3D { CullMode = BaseMaterial3D.CullModeEnum.Disabled } },
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    };
+
     /// <summary>
     /// Whatever moves in the light of a lamp makes the engine draw the shadows of that lamp again in every picture. So things
     /// throw no shadow there as long as they float, only in the sun.

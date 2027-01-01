@@ -238,9 +238,20 @@ public sealed partial class ShardPile : Node3D
     {
         if (!m_Ends.TryGetValue(kind, out StandardMaterial3D? material))
         {
-            m_Ends[kind] = material = new StandardMaterial3D { AlbedoColor = DamagedSurface.RawOf(kind), Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+            m_Ends[kind] = material = CreateEnd(kind);
         }
 
         return material;
+    }
+
+    private static StandardMaterial3D CreateEnd(DecorMaterial kind) => new() { AlbedoColor = DamagedSurface.RawOf(kind), Roughness = 0.9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+
+    /// <summary>A part of a broken thing from its outside and from its inside, to get the graphics card ready.</summary>
+    public static IEnumerable<Node3D> Samples()
+    {
+        ArrayMesh shape = ShardCutter.CreateSample();
+        using var plain = new StandardMaterial3D();
+        yield return new MeshInstance3D { Mesh = shape, MaterialOverride = DamagedSurface.Create(plain, DecorMaterial.Wood, new Godot.Aabb(-Vector3.One, Vector3.One * 2), 0, part: true) };
+        yield return new MeshInstance3D { Mesh = shape, MaterialOverride = CreateEnd(DecorMaterial.Wood) };
     }
 }

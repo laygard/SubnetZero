@@ -166,6 +166,26 @@ public sealed partial class ShaderWarmUp : Node
         Seconds = 0;
     }
 
+    /// <summary>Waits for more programs, which somebody names in the background.</summary>
+    public IEnumerable<LoadStep> Learn(System.Threading.Tasks.Task naming)
+    {
+        ulong start = Time.GetTicksMsec();
+        while (!naming.IsCompleted)
+        {
+            Seconds = SecondsSince(start);
+            yield return LoadStep.Wait;
+        }
+
+        foreach (LoadStep step in WaitForThreads(start))
+        {
+            yield return step;
+        }
+
+        m_ShaderSeconds += SecondsSince(start);
+        Seconds = 0;
+        Mark("knows programs for rays");
+    }
+
     /// <summary>Goes on until the engine has translated everything that exists now.</summary>
     /// <param name="sky">Every map may have another one.</param>
     /// <param name="finish">Hears of every share of the work that is finished. All of them together are 1.</param>
@@ -245,6 +265,11 @@ public sealed partial class ShaderWarmUp : Node
     /// <summary>Nothing may be left behind if the loading was cancelled.</summary>
     public override void _ExitTree()
     {
+        if (AutoTest.Switch("--marks"))
+        {
+            GetTree().NodeAdded -= Meet;
+        }
+
         m_Shaders?.Dispose();
         Forget();
     }
@@ -264,7 +289,63 @@ public sealed partial class ShaderWarmUp : Node
     }
 
     private static ulong m_LastPicture;
+    private static ulong m_LastWaits;
     private static double m_LastPause;
+
+    /// <summary>Everything that the graphics card needs a program of its own for, only with "--marks", and what of it was new since the last report.</summary>
+    private static readonly HashSet<string> m_Looks = [];
+    private static readonly List<string> m_NewLooks = [];
+    private readonly Queue<(ulong Since, GeometryInstance3D Node)> m_NewNodes = [];
+
+    /// <summary>With "--marks" the tests also learn what appeared right before somebody had to wait.</summary>
+    public override void _Ready()
+    {
+        if (AutoTest.Switch("--marks"))
+        {
+            GetTree().NodeAdded += Meet;
+        }
+    }
+
+    private void Meet(Node node)
+    {
+        if (node is GeometryInstance3D shown)
+        {
+            NoteLooks(shown);
+            m_NewNodes.Enqueue((Engine.GetProcessFrames(), shown));
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        // Many get their materials only after they were hung up.
+        while (m_NewNodes.TryPeek(out (ulong Since, GeometryInstance3D Node) first) && first.Since + 4 < Engine.GetProcessFrames())
+        {
+            if (IsInstanceValid(m_NewNodes.Dequeue().Node))
+            {
+                NoteLooks(first.Node);
+            }
+        }
+    }
+
+    private static void NoteLooks(GeometryInstance3D node)
+    {
+        Mesh? mesh = (node as MeshInstance3D)?.Mesh ?? (node as MultiMeshInstance3D)?.Multimesh?.Mesh ?? (node as CpuParticles3D)?.Mesh;
+        for (int i = 0; i < (mesh?.GetSurfaceCount() ?? 0); i++)
+        {
+            Material? material = (node as MeshInstance3D)?.GetActiveMaterial(i) ?? node.MaterialOverride ?? mesh!.SurfaceGetMaterial(i);
+            string look = material switch
+            {
+                ShaderMaterial { Shader: Shader shader } => "shader " + shader.GetInstanceId(),
+                StandardMaterial3D usual => (PlainSurface.Has(usual) ? "for rays " : "of the engine ") + ShaderPrograms.KindOf(usual),
+                _ => "nothing",
+            };
+            look += $" format {(mesh is ArrayMesh shape ? (long)shape.SurfaceGetFormat(i) : 0):x} {(node is MeshInstance3D { Skin: not null } ? "skin" : node.GetClass())}";
+            if (m_Looks.Add(look))
+            {
+                m_NewLooks.Add($"[{node.Name}/{material?.ResourceName}: {look}]");
+            }
+        }
+    }
 
     /// <summary>With "--marks", for every picture of a match: writes down the long ones with everything that could be the reason.</summary>
     public static void MarkLongPicture(string what)
@@ -272,6 +353,15 @@ public sealed partial class ShaderWarmUp : Node
         if (!AutoTest.Switch("--marks"))
         {
             return;
+        }
+
+        // What is seen at once has to wait for these, too. The engine only counts somebody under "draw" who was not announced before.
+        ulong waits = Asked() + RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsDraw);
+        if (waits != m_LastWaits)
+        {
+            (ulong more, m_LastWaits) = (waits - m_LastWaits, waits);
+            Mark($"{more} late programs for {string.Join(", ", m_NewLooks)}");
+            m_NewLooks.Clear();
         }
 
         const ulong longest = 40000;

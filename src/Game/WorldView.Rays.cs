@@ -69,6 +69,10 @@ public sealed partial class WorldView
     /// would never hear of its walls and floors.
     /// </summary>
     private bool m_IsWhole;
+    private bool m_KnowsLaterThings;
+    private bool m_KnowsLaterThingsWithRays;
+    private Node3D? m_LaterThings;
+    private ulong m_LaterSince;
 
     /// <summary>Whether the loose things around are still those of the map before. Rays would take them along.</summary>
     public bool HasOldThings { get; set; }
@@ -99,12 +103,80 @@ public sealed partial class WorldView
                 known.Take([node], _ => true);
             }
 
-            for (int i = 0; GodotObject.IsInstanceValid(node) && i < (node.Mesh?.GetSurfaceCount() ?? 0); i++)
+            if (GodotObject.IsInstanceValid(node))
             {
-                if (node.GetActiveMaterial(i) is BaseMaterial3D material)
+                Adopt(node);
+                for (int i = 0; i < (node.Mesh?.GetSurfaceCount() ?? 0); i++)
                 {
-                    PlainSurface.Adopt(material);
+                    if (node.GetActiveMaterial(i) is BaseMaterial3D material)
+                    {
+                        PlainSurface.Check(material);
+                    }
                 }
+            }
+        }
+    }
+
+    private static void Adopt(MeshInstance3D node)
+    {
+        for (int i = 0; i < (node.Mesh?.GetSurfaceCount() ?? 0); i++)
+        {
+            if (node.GetActiveMaterial(i) is BaseMaterial3D material)
+            {
+                PlainSurface.Adopt(material);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The graphics card needs long for its programs at the first start, with rays seconds for some weapons. So it gets to know everything
+    /// that only appears later while it is hidden, and nobody has to wait in the middle of a fight. Hang it up for a few pictures.
+    /// </summary>
+    private IEnumerable<LoadStep> HangLaterThings(Node3D hidden)
+    {
+        foreach (Node3D thing in (m_Assets?.Samples() ?? []).Concat(LooseParts.Samples()).Concat(ShardPile.Samples()).Concat(SmallSamples()))
+        {
+            foreach (MeshInstance3D node in ModAssets.FindAll<MeshInstance3D>(thing).Concat(thing is MeshInstance3D self ? [self] : []))
+            {
+                if (PlainSurface.IsWanted)
+                {
+                    Adopt(node);
+                }
+            }
+
+            hidden.AddChild(thing);
+            yield return LoadStep.Next;
+        }
+
+        (m_KnowsLaterThings, m_KnowsLaterThingsWithRays) = (true, PlainSurface.IsWanted);
+    }
+
+    private static IEnumerable<Node3D> SmallSamples()
+    {
+        Label3D name = PlayerFigure.CreateName();
+        name.Text = "0";
+        return [name, Effects.Jet(Vector3.Zero, Vector3.Forward), DecorView.CreateDebrisSample()];
+    }
+
+    /// <summary>Whether <see cref="HangLaterThings"/> still has something to do.</summary>
+    private bool HasLaterThings => HasEverything && (!m_KnowsLaterThings || (WantsRays && !m_KnowsLaterThingsWithRays));
+
+    /// <summary>Somebody has switched the rays on in the middle of a match. Then the picture stops now, while the menu is open, and not in the next fight.</summary>
+    private void LearnLaterThings()
+    {
+        if (m_LaterThings is not null && Engine.GetProcessFrames() > m_LaterSince + 3)
+        {
+            m_LaterThings.QueueFree();
+            m_LaterThings = null;
+        }
+
+        if (HasLaterThings && m_IsWhole && !HasOldThings && !GetViewport().Disable3D)
+        {
+            m_LaterSince = Engine.GetProcessFrames();
+            AddChild(m_LaterThings = new Node3D { Visible = false });
+            foreach (LoadStep _ in HangLaterThings(m_LaterThings))
+            {
+                // All at once
             }
         }
     }
@@ -113,15 +185,25 @@ public sealed partial class WorldView
     {
         if (node is MeshInstance3D shown)
         {
+            // Before its first picture, which would need the program of the engine otherwise.
+            Adopt(shown);
             m_NewNodes.Enqueue((shown, Engine.GetProcessFrames()));
         }
     }
 
+    /// <summary>Before any file is read: the programs of the usual materials, or the main thread waits for them as soon as a model is there.</summary>
+    public IEnumerable<LoadStep> LearnRays() => HasRays && PlainSurface.IsNew ? WarmUp.Learn(PlainSurface.Prepare()) : [];
+
     private void PrepareRays()
     {
-        if (m_Graphics[GraphicsParts.Rays] > 0 && m_Rays.Prepare())
+        if (HasRays)
         {
-            PlainSurface.Prepare();
+            PlainSurface.IsWanted = true;
+            // While a map is loading somebody waits for it, see LearnRays.
+            if (m_IsWhole)
+            {
+                PlainSurface.Prepare();
+            }
         }
     }
 
@@ -160,6 +242,7 @@ public sealed partial class WorldView
         }
 
         WatchNodes();
+        LearnLaterThings();
         FollowMap(delta);
         m_Rays.IsHeld = !m_IsWhole || HasOldThings || GetViewport().Disable3D || m_Rays.Scene is not { IsReady: true };
         if (m_Rays.IsHeld)
