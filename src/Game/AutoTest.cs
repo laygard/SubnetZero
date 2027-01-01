@@ -322,8 +322,9 @@ public sealed partial class AutoTest : Node
             }
             else if (m_Time > 3)
             {
-                // The same match as last time, and then its start.
-                m_Main.Menu.Select(m_Main.Menu.ShownText.Contains(Loca.Text("create.settings_title")) ? 1 : 3);
+                // The same match as last time, past its settings, and then its start.
+                string shown = m_Main.Menu.ShownText;
+                m_Main.Menu.Select(shown.Contains(Loca.Text("create.settings_title")) || shown.Contains(Loca.Text("create.modifiers_title")) ? 1 : 3);
             }
 
             return;

@@ -14,6 +14,10 @@ namespace SubnetZero.Game;
 /// <summary>Hosting: mode, map, bots and rules. The same pages are used before the start and by the host during the game.</summary>
 public sealed partial class Main
 {
+    /// <summary>Id of the mod with the weapons that nobody takes seriously.</summary>
+    private const string FunMod = "fun";
+
+    private const string WeaponModifiers = "modifiers.weapons";
     private const string FriendlyFire = "friendly_fire";
     private const string BalanceTeams = "balance_teams";
 
@@ -33,7 +37,9 @@ public sealed partial class Main
     private MenuPreview PreviewOf(GameMap map)
     {
         MapPicture picture = MapPicture.Of(map);
-        string text = Loca.Text("maps.facts", Math.Round(picture.Plan.Width / picture.Plan.PixelsPerMeter), Math.Round(picture.Plan.Height / picture.Plan.PixelsPerMeter), map.Spawns.Count);
+        // All storeys together. Nobody can picture a number of square meters.
+        float area = picture.Plan.Width * picture.Plan.Height / (picture.Plan.PixelsPerMeter * picture.Plan.PixelsPerMeter) * Math.Max(1, map.Floors.Count);
+        string text = Loca.Text(area < 2200 ? "maps.small" : area < 4500 ? "maps.medium" : "maps.large");
         return new MenuPreview(map.Id, Loca.Text(map.NameKey))
         {
             Map = map,
@@ -103,10 +109,22 @@ public sealed partial class Main
         }
     }
 
-    /// <summary>What belongs to the player, and what is only for fun. All other common rules are technical.</summary>
-    private static readonly string[] m_PlayerRules = ["max_health", "headshot_only", "reload_time", "tactical_reload", "respawn_time", "grenades", "explosion_radius", "kill_cam", "kill_cam_time", "spawn_protection", "fall_damage", "air_time", "speed", "jump"];
+    /// <summary>What belongs to the player. Common rules that are in none of these lists are technical.</summary>
+    private static readonly string[] m_PlayerRules = ["max_health", "reload_time", "tactical_reload", "respawn_time", "grenades", "kill_cam", "kill_cam_time", "spawn_protection", "fall_damage"];
 
-    private static readonly string[] m_FunRules = ["time_of_day", "permanent_alarm", "breakable_walls", "gravity", "gravity_change", "traps", "power_ups", "power_up_time", "funny_hits", "funny_hits_damage", "funny_hits_time", "water", "water_speed", "animals"];
+    /// <summary>What belongs to the place. Many of them only work on some maps.</summary>
+    private static readonly string[] m_MapRules = ["time_of_day", "weather", "permanent_alarm", "water", "water_speed", "air_time", "breakable_walls", "animals"];
+
+    /// <summary>What turns a normal match into a strange one, in groups.</summary>
+    private static readonly (string Title, string[] Rules)[] m_Modifiers =
+    [
+        ("modifiers.surprises", ["power_ups", "power_up_time", "traps"]),
+        (WeaponModifiers, ["funny_hits", "funny_hits_damage", "funny_hits_time", "headshot_only", "explosion_radius"]),
+        ("modifiers.movement", ["gravity", "gravity_change", "speed", "jump"]),
+    ];
+
+    /// <summary>These do not exist at all with the value 0.</summary>
+    private static readonly string[] m_OffAtZero = ["power_ups", "traps", "gravity_change"];
 
     /// <summary>The rules of the mode itself, and complete sets of rules.</summary>
     private void ShowRules() => OpenRules("rules.tab_mode", () =>
@@ -133,23 +151,85 @@ public sealed partial class Main
         return items;
     });
 
-    private void ShowPlayerRules() => OpenRules("rules.tab_players", () => CommonRuleItems(m_PlayerRules.Contains));
+    private void ShowPlayerRules() => OpenRules("rules.tab_players", () => RuleItems(m_PlayerRules));
 
-    public void ShowFunRules() => OpenRules("rules.tab_fun", () => CommonRuleItems(m_FunRules.Contains));
+    private void ShowMapRules() => OpenRules("rules.tab_map", () => RuleItems(m_MapRules));
+
+    public void ShowModifierRules() => OpenRules("rules.tab_modifiers", ModifierItems);
 
     private void ShowMoreRules() => OpenRules("rules.tab_more", () =>
     [
         new MenuItem(Loca.Text("rules.banned", m_Content!.Weapons.All.Count(weapon => !weapon.Reserved && IsBanned(weapon))), ShowBannedClasses) { Control = new MenuControl(ControlKind.Link, $"{m_Content.Weapons.All.Count(weapon => !weapon.Reserved && IsBanned(weapon))}"), Help = HelpOf("rules.banned") },
         TextItem("rules.maps", m_Settings.HostMaps.Count == 0 ? Loca.Text("common.empty") : $"{m_Settings.HostMaps.Count}", ShowRotation),
-        .. CommonRuleItems(id => !m_PlayerRules.Contains(id) && !m_FunRules.Contains(id)),
+        .. RuleItems(CommonRules.All.Select(rule => rule.Id).Where(id => id is not (FriendlyFire or BalanceTeams) && !m_PlayerRules.Concat(m_MapRules).Concat(m_Modifiers.SelectMany(group => group.Rules)).Contains(id))),
     ]);
 
-    private List<MenuItem> CommonRuleItems(Func<string, bool> wanted) =>
-        m_Content!.Modes[m_Settings.HostMode].CommonSettings.Where(rule => rule.Id is not (FriendlyFire or BalanceTeams) && (rule.Id != "grenades" || m_Content.Modes[m_Settings.HostMode].HasGrenades) && wanted(rule.Id)).Select(rule => RuleItem(rule, ChangedRules().Values)).ToList();
+    /// <summary>How many of them are not as the mode wants them.</summary>
+    private int ChangedModifiers() => m_Modifiers.SelectMany(group => group.Rules).Count(ChangedRules().Values.ContainsKey) + (HasFunWeapons && HostedMode.PartyWeapons ? 1 : 0);
+
+    private bool HasFunWeapons => m_Settings.Mods.Contains(FunMod);
+
+    /// <summary>The weapons are a mod of their own. During a match mods are changed on their page, because that loads the map again.</summary>
+    private IEnumerable<MenuItem> FunWeaponItems()
+    {
+        if (m_Session is not null || !ModContent.FindFolders(m_ModRoots).Any(folder => Path.GetFileName(folder) == FunMod))
+        {
+            return [];
+        }
+
+        bool possible = HostedMode.PartyWeapons;
+        bool on = possible && HasFunWeapons;
+        string shown = possible ? OnOff(on) : Loca.Text("modifiers.not_in_mode");
+        return [new MenuItem(Loca.Text("rules.entry", Loca.Text("modifiers.fun_weapons"), shown), possible ? () => SwitchMod(FunMod, !on) : null)
+        {
+            Control = new MenuControl(ControlKind.Toggle, shown) { On = on, Changed = on }, Help = HelpOf("modifiers.fun_weapons"), Reset = on ? () => SwitchMod(FunMod, false) : null,
+        }];
+    }
+
+    private List<MenuItem> ModifierItems()
+    {
+        Dictionary<string, double> changed = ChangedRules().Values;
+        void Reset()
+        {
+            foreach (string id in m_Modifiers.SelectMany(group => group.Rules))
+            {
+                changed.Remove(id);
+            }
+
+            if (m_Session is null && HasFunWeapons)
+            {
+                SwitchMod(FunMod, false);
+            }
+        }
+
+        return
+        [
+            .. m_Modifiers.SelectMany(group => (IEnumerable<MenuItem>)[Heading(Loca.Text(group.Title)), .. group.Title == WeaponModifiers ? FunWeaponItems() : [], .. RuleItems(group.Rules)]),
+            Heading(Loca.Text("modifiers.all")),
+            new MenuItem(Loca.Text("modifiers.reset"), ChangedModifiers() == 0 ? null : Reset) { Help = HelpOf("modifiers.reset") },
+        ];
+    }
+
+    /// <summary>The maps this match can be on: the one in the menu or the one that is played, and those that follow it.</summary>
+    private IEnumerable<GameMap> HostedMaps => m_Settings.HostMaps.Select(id => m_Content!.Maps.GetValueOrDefault(id)).OfType<GameMap>().Append(m_Session?.Client.Map ?? HostedMap);
+
+    /// <summary>Common rules in this order, without those that change nothing in this mode, on these maps or with the other rules.</summary>
+    private List<MenuItem> RuleItems(IEnumerable<string> ids)
+    {
+        GameModeInfo mode = HostedMode;
+        Dictionary<string, double> changed = ChangedRules().Values;
+        Dictionary<string, SettingInfo> rules = mode.CommonSettings.ToDictionary(rule => rule.Id);
+        List<GameMap> maps = [.. HostedMaps];
+        return [.. ids.Where(Matters).Select(id => RuleItem(rules[id], changed))];
+
+        bool Matters(string id) => (id != "grenades" || mode.HasGrenades) && (id != "respawn_time" || mode.Respawn) && (id != "breakable_walls" || !mode.StillDecor)
+            && maps.Any(map => CommonRules.MattersOn(id, map))
+            && (MatchFacts.NeededBy(id) is not string other || changed.GetValueOrDefault(other, rules[other].Default) > 0);
+    }
 
     private void OpenRules(string tab, Func<IReadOnlyList<MenuItem>> build)
     {
-        (string Key, Action Open)[] tabs = [("rules.tab_mode", ShowRules), ("rules.tab_players", ShowPlayerRules), ("rules.tab_fun", ShowFunRules), ("rules.tab_more", ShowMoreRules)];
+        (string Key, Action Open)[] tabs = [("rules.tab_mode", ShowRules), ("rules.tab_players", ShowPlayerRules), ("rules.tab_map", ShowMapRules), ("rules.tab_modifiers", ShowModifierRules), ("rules.tab_more", ShowMoreRules)];
         OpenMenu(new MenuPage(
             () => Loca.Text("rules.title", Loca.Text(m_Content!.Modes[m_Settings.HostMode].NameKey)),
             build,
@@ -327,6 +407,7 @@ public sealed partial class Main
             }
         }
 
+        Action? reset = isChanged ? () => changed.Remove(setting.Id) : null;
         string help = HelpOf(setting.NameKey);
         if (setting.Choices.Count > 0)
         {
@@ -337,21 +418,22 @@ public sealed partial class Main
             return new MenuItem(Loca.Text("rules.entry", Loca.Text(setting.NameKey), name), () => Turn(1))
             {
                 Control = new MenuControl(ControlKind.Choice, name) { Index = now, Count = choices.Count, Turn = Turn, Changed = isChanged },
-                Help = $"{help}\n\n{Loca.Text("rules.standard", Loca.Text(choices[(int)setting.Default]))}",
+                Help = $"{help}\n\n{Loca.Text("rules.standard", Loca.Text(choices[(int)setting.Default]))}", Reset = reset,
             };
         }
 
-        string standard = Loca.Text("rules.standard", setting is { Min: 0, Max: 1 } ? OnOff(setting.Default >= 0.5) : setting.Default.ToString("0.##"));
+        string standard = Loca.Text("rules.standard", setting is { Min: 0, Max: 1 } ? OnOff(setting.Default >= 0.5) : Shown(setting.Default));
         help = help.Length == 0 ? standard : $"{help}\n\n{standard}";
         if (setting is { Min: 0, Max: 1 })
         {
             bool on = value >= 0.5;
-            return new MenuItem(Loca.Text("rules.entry", Loca.Text(setting.NameKey), OnOff(on)), () => Set(on ? 0 : 1)) { Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = isChanged }, Help = help };
+            return new MenuItem(Loca.Text("rules.entry", Loca.Text(setting.NameKey), OnOff(on)), () => Set(on ? 0 : 1)) { Control = new MenuControl(ControlKind.Toggle, OnOff(on)) { On = on, Changed = isChanged }, Help = help, Reset = reset };
         }
 
-        string text = Loca.Text("rules.entry", Loca.Text(setting.NameKey), value.ToString("0.##"));
+        string Shown(double number) => number == 0 && m_OffAtZero.Contains(setting.Id) ? OnOff(false) : number.ToString("0.##");
+        string text = Loca.Text("rules.entry", Loca.Text(setting.NameKey), Shown(value));
         double step = StepOf(value, setting);
-        return new MenuItem(isChanged ? Loca.Text("rules.changed", text, setting.Default.ToString("0.##")) : text, () =>
+        return new MenuItem(isChanged ? Loca.Text("rules.changed", text, Shown(setting.Default)) : text, () =>
             m_Menu.Edit(value.ToString("0.##"), 8, input =>
             {
                 if (double.TryParse(input.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double number) && double.IsFinite(number))
@@ -361,8 +443,8 @@ public sealed partial class Main
             }))
         {
             // Back from a round number it goes to the next smaller step, not below it.
-            Control = new MenuControl(ControlKind.Number, value.ToString("0.##")) { Turn = way => Set(way > 0 ? (Math.Floor(value / step) + 1) * step : (Math.Ceiling(value / step) - 1) * step), Changed = isChanged },
-            Help = help,
+            Control = new MenuControl(ControlKind.Number, Shown(value)) { Turn = way => Set(way > 0 ? (Math.Floor(value / step) + 1) * step : (Math.Ceiling(value / step) - 1) * step), Changed = isChanged },
+            Help = help, Reset = reset,
         };
     }
 

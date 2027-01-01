@@ -125,7 +125,9 @@ Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
-| Ablauf | Drei Schritte: Modus, Map, Einstellungen. Modus und Map in beliebiger Reihenfolge | Manche wollen einen Modus spielen, andere eine Map. Eine Frage je Seite ist auch für Neue klar. |
+| Ablauf | Vier Schritte: Modus, Map, Einstellungen, Modifikatoren. Modus und Map in beliebiger Reihenfolge | Manche wollen einen Modus spielen, andere eine Map. Eine Frage je Seite ist auch für Neue klar. Der Spaß-Teil hat seine eigene Seite, wer ihn nicht will, startet gleich aus den Einstellungen. |
+| Einstellungen je Map | Nur was auf der Map etwas bewirkt: Wasser, Alarm, Tageszeit, Wetter, Tiere und sprengbare Wände fehlen, wo es sie nicht gibt | Ein Schalter ohne Wirkung verwirrt. Bei mehreren Maps nacheinander reicht es, wenn eine davon passt. |
+| Ziffern | In Menüs mit Maus nicht mehr zu sehen, die Tasten gehen weiter. Kaufmenü und kleine Liste zeigen sie | Sie lenken von den Bildern ab, und die meisten klicken. |
 | Wie zuletzt | Eigene Karte, die gleich zu den Einstellungen führt | Wer jeden Abend dasselbe spielt, soll nicht jedes Mal alles durchklicken. |
 | Passt nicht zusammen | Grau mit Grund, am Ende der Liste | Verschwundene Maps sucht man. Taktik ohne Ziele hat noch nie funktioniert. |
 | Einstellungen | Drei bis vier wichtige je Modus (`"main"` in seiner Datei), der Rest unter „Alle Regeln“ | Taktik hat zwanzig Zahlen, die meisten ändert niemand. |
