@@ -4,13 +4,13 @@
 
 - **Explosionen räumen mehr weg**: Bauzäune am Rand der Map und die unterste Kiste eines Stapels bleiben nicht mehr stehen, und was darauf lag, fällt herunter
 - **Behoben**: Im allerersten Match nach dem Update bleibt das Bild nicht mehr für mehr als eine Sekunde stehen, zum Beispiel beim ersten Schuss mit der Konfettikanone oder in der Kill-Cam
-- **Noch offen**: In der allerersten Kill-Cam nach dem Update kann das Bild einmal etwa 0,7 bis 0,8 Sekunden stehen
+- **Noch offen**: Wenn die Kill-Cam nach dem Start des Spiels zum ersten Mal läuft, kann das Bild kurz stehen bleiben, auf dem Testlaptop etwa 0,7 Sekunden
 
 **English**
 
 - **Explosions clear away more**: fences at the edge of the map and the lowest crate of a stack no longer stay where they are, and what was on top falls down
 - **Fixed**: in the very first match after the update the picture no longer stops for more than a second, for example at the first shot of the confetti cannon or in the kill cam
-- **Still open**: in the very first kill cam after the update the picture can stop once for about 0.7 to 0.8 seconds
+- **Still open**: when the kill cam runs for the first time after the game was started, the picture can stop for a moment, about 0.7 seconds on the test laptop
 
 Alle brauchen 0.24.0, wer noch 0.23.0 hat, kann nicht beitreten. / Everybody needs 0.24.0, nobody can join with 0.23.0.
 
