@@ -2,6 +2,13 @@
 
 Kurze Notizen, warum etwas so gebaut ist. Neueste Phase zuerst.
 
+## Phase 26: Version 0.24.0
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Ruckler im ersten Match | Flaggen, Markierungen, Konfetti und der Punkt im Visier werden schon beim Laden einmal gezeichnet, und was die Grafikkarte daraus macht, bleibt da | Sonst baut sie es mitten im Match, und das Bild steht so lange. |
+| Mitspieler mit 0.23.0 | Sie können nicht beitreten und bekommen gesagt, warum | Explosionen bewegen jetzt mehr als vorher. Mit demselben Stand bei allen gibt es keine halben Fehler. |
+
 ## Phase 25: Version 0.23.0
 
 | Thema | Entscheidung | Grund |
