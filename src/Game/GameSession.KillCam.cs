@@ -156,7 +156,7 @@ public sealed partial class GameSession
         m_KillCamEye = Mathf.Lerp(m_KillCamEye, state.Height - PlayerState.EyeBelowTop, Approach(18, delta));
         m_Camera.Position = WorldView.ToGodot(state.Position) + new Vector3(0, m_KillCamEye, 0);
         m_Camera.Rotation = new Vector3(Mathf.Clamp(state.Pitch, -1.56f, 1.56f), state.Yaw, 0);
-        float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
+        float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * ViewModel.ScopeApproach;
         float fov = state.Zoomed && !ShowsKillerGlass(weapon) ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
         m_KillCamFov = Mathf.Lerp(m_KillCamFov, fov, Approach(28, delta));
         m_Camera.Fov = m_KillCamFov;

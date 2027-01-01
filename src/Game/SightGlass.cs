@@ -190,7 +190,8 @@ public sealed partial class SightGlass : CanvasLayer
         // Real pixels, because the menus can have a scale of their own
         float pixels = camera.GetViewport() is SubViewport view ? view.Size.Y : camera.GetWindow().Size.Y;
         int size = Mathf.Clamp(Mathf.CeilToInt(pixels * reach / half * Mathf.Max(scale, 0.7f) / SizeStep) * SizeStep, Smallest, Largest);
-        if (m_View.Size.X != size)
+        // It may be larger than needed. Every other size means new buffers in the middle of a fight, and the view narrows on the way to the eye.
+        if (size > m_View.Size.X || size * 2 <= m_View.Size.X)
         {
             m_View.Size = new Vector2I(size, size);
         }

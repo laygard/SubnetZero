@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using SubnetZero.Core;
 
@@ -62,7 +63,11 @@ public sealed partial class WorldView
     {
         if (GetViewport().GetCamera3D() is Camera3D camera && HasEverything && m_Graphics[GraphicsParts.Scopes] > 0)
         {
-            const float away = 0.08f, radius = 0.0142f;
+            const float away = 0.08f;
+            // As large as the largest scope at the eye, so that its buffers are there as well
+            float approach = Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2) / Mathf.Tan(Mathf.DegToRad(camera.Fov * ViewModel.ScopeApproach) / 2);
+            float radius = (m_Assets?.Content.Weapons.All ?? []).Where(weapon => weapon.HasLens)
+                .Select(weapon => weapon.Aim!.Lens!.Value / ViewModel.EyeDistance(weapon)).DefaultIfEmpty(0.16f).Max() * away * approach;
             // 100 degrees instead of a few
             float larger = Mathf.Tan(Mathf.DegToRad(50)) / SightGlass.ReachOf(radius / away);
             float fov = Mathf.RadToDeg(2 * Mathf.Atan(Mathf.Tan(Mathf.DegToRad(camera.Fov) / 2) * larger));

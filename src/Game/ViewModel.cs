@@ -328,7 +328,10 @@ public sealed partial class ViewModel : Node3D
         return (new Vector3(0, 0, -distance) - (new Basis(Vector3.Right, up) * front), up);
     }
 
-    private static float EyeDistance(Weapon weapon) => weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
+    /// <summary>How much narrower the view gets when a scope comes to the eye.</summary>
+    public const float ScopeApproach = 0.88f;
+
+    public static float EyeDistance(Weapon weapon) => weapon.Aim?.Eye ?? (weapon.HasZoom ? 0.09f : weapon.Slot == 2 ? 0.34f : 0.16f);
 
     /// <summary>0 to 1, how far the sights are at the eye. Without a weapon in the picture nothing is.</summary>
     public float Aimed => Visible && (m_Shown is { CanAim: true } || ShowsGlass) ? m_Aim : 0;

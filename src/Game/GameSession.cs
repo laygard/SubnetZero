@@ -221,6 +221,8 @@ public sealed partial class GameSession : Node3D
         m_World.VehicleSettled += (fixture, change) => m_Decor.Settle(m_Client.Decor.PanesOf(m_Client.Map, fixture), change);
         m_Decor.Landed += (piece, impact) => m_World.LandThing(piece.Type, WorldView.ToGodot(impact.Place), impact.Speed);
         AddChild(m_Loose);
+        // Loading already prepares pictures for this view.
+        m_Camera.Fov = NormalFov;
         AddChild(m_Camera);
         AddChild(m_WaterSounds);
         m_Camera.AddChild(m_ViewModel);
@@ -805,7 +807,7 @@ public sealed partial class GameSession : Node3D
         m_Camera.Position = WorldView.ToGodot(m_Client.GetRenderPosition(alpha)) + new Vector3(0, m_EyeHeight + m_StepOffset, 0);
         m_Camera.Rotation = new Vector3(Mathf.Clamp(m_Pitch + recoil.Y, -1.56f, 1.56f), m_Yaw + recoil.X, m_RollShown);
         // A scope begins with a slight approach while it comes to the eye.
-        float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * 0.88f;
+        float aimFov = weapon.CanAim ? weapon.AimFov : NormalFov * ViewModel.ScopeApproach;
         float fov = state.Zoomed && !m_ViewModel.ShowsGlass ? weapon.ZoomFov : Mathf.Lerp(NormalFov, aimFov, Mathf.SmoothStep(0, 1, state.AimShare));
         // Everything turns around the crosshair, so aiming stays honest.
         m_Drunk = Mathf.MoveToward(m_Drunk, m_Client.Effects.Any(running => running.Effect.View == "drunk") ? 1 : 0, delta * 1.5f);
