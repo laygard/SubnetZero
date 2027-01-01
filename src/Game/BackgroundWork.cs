@@ -86,9 +86,13 @@ public sealed class BackgroundWork : IDisposable
         return true;
     });
 
+    /// <summary>The game closes, so nobody waits for a result any more.</summary>
+    public static bool IsStopping { get; private set; }
+
     /// <summary>Before the game closes: the engine must not disappear while a thread still uses it.</summary>
     public static void StopAll()
     {
+        IsStopping = true;
         foreach (BackgroundWork work in m_Running.Values)
         {
             work.Dispose();

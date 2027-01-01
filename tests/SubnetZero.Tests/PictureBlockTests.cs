@@ -24,6 +24,26 @@ internal static class PictureBlockTests
         return rgb;
     }
 
+    /// <summary>The game packs a picture on several threads, each of them some lines of it.</summary>
+    [Test]
+    public static void PartsGiveTheSameAsTheWholePicture()
+    {
+        const int width = 64, height = 90, band = 16;
+        byte[] rgb = Picture(width, height), whole = new byte[PictureBlocks.SizeOf(width, height)], parts = new byte[whole.Length];
+        foreach (bool twoChannels in new[] { false, true })
+        {
+            PictureBlocks.Pack(rgb, width, height, whole, twoChannels);
+            for (int y = 0, at = 0; y < height; y += band)
+            {
+                int high = Math.Min(band, height - y);
+                PictureBlocks.Pack(rgb.AsSpan(y * width * 3, high * width * 3), width, high, parts.AsSpan(at), twoChannels);
+                at += PictureBlocks.SizeOf(width, high);
+            }
+
+            Check.That(whole.AsSpan().SequenceEqual(parts), twoChannels ? "normals" : "colors");
+        }
+    }
+
     [Test]
     public static void ColorsStayTheSame()
     {

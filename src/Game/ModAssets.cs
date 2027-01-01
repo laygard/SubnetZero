@@ -66,6 +66,7 @@ public sealed partial class ModAssets(ModContent content) : IDisposable
         m_CloseUps.Add((model, pictures));
         if (m_CloseUps.Count > most)
         {
+            m_CloseUps[0].Pictures.Dispose();
             m_CloseUps.RemoveAt(0);
         }
 

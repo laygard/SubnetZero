@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Godot;
+using Godot.NativeInterop;
 using SubnetZero.Core;
 
 namespace SubnetZero.Game;
@@ -11,12 +13,25 @@ namespace SubnetZero.Game;
 /// The large pictures of one model: color, structure and shine. Only the weapon in the own hands and the arms that hold it are close enough to need them.
 /// Reading takes too long for one frame, so it happens in the background, and the model keeps its small pictures until then.
 /// </summary>
-public sealed class CloseUp
+public sealed class CloseUp : IDisposable
 {
     private const int LargestPlain = 2048;
+    private const int MostThreads = 8;
+
+    /// <summary>Lines of points that one thread packs in one go. Blocks are four points high.</summary>
+    private const int BandHeight = 64;
+
+    /// <summary>The game itself and often a server need the other half of the processor.</summary>
+    private static readonly ParallelOptions m_Threads = new() { MaxDegreeOfParallelism = Math.Clamp(System.Environment.ProcessorCount / 2, 1, MostThreads) };
+
+    /// <summary>One model after the other: together they would need the memory and the processor several times.</summary>
+    private static readonly object m_OneByOne = new();
 
     private readonly Task<Image?[]> m_Reading;
     private readonly List<Texture2D?> m_Textures = [];
+    private volatile bool m_Unwanted;
+
+    private bool IsNeeded => !m_Unwanted && !BackgroundWork.IsStopping;
 
     /// <param name="files">Albedo, normal, orm.</param>
     public CloseUp(IReadOnlyList<string> files)
@@ -26,8 +41,18 @@ public sealed class CloseUp
         m_Reading = BackgroundWork.Start(() =>
         {
             var images = new Image?[files.Count];
-            // Packing takes about half a second for each of them.
-            Parallel.For(0, files.Count, index => images[index] = Read(files[index], index == 1, packs));
+            lock (m_OneByOne)
+            {
+                if (IsNeeded)
+                {
+                    Parallel.For(0, files.Count, m_Threads, index => images[index] = Read(files[index], index == 1, packs));
+                    if (packs)
+                    {
+                        Pack(images);
+                    }
+                }
+            }
+
             return images;
         });
     }
@@ -35,6 +60,11 @@ public sealed class CloseUp
     /// <summary>One step per frame, because each picture also has to travel to the graphics card. True as soon as all are there.</summary>
     public bool Advance()
     {
+        if (m_Unwanted)
+        {
+            return true;
+        }
+
         if (!m_Reading.IsCompletedSuccessfully)
         {
             return false;
@@ -54,6 +84,11 @@ public sealed class CloseUp
     /// <summary>Replaces the small pictures of this one copy. Whatever a skin has changed stays as it is.</summary>
     public void Dress(Node3D model)
     {
+        if (m_Unwanted)
+        {
+            return;
+        }
+
         var copies = new Dictionary<ulong, StandardMaterial3D>();
         ModAssets.ForEachSurface(model, (mesh, index, _, original) =>
         {
@@ -84,35 +119,91 @@ public sealed class CloseUp
         });
     }
 
+    /// <summary>Gives the memory back at once. A model that still wears the pictures keeps them.</summary>
+    public void Dispose()
+    {
+        m_Unwanted = true;
+        m_Textures.ForEach(texture => texture?.Dispose());
+        // Also what was read and never got to the graphics card.
+        m_Reading.ContinueWith(done => Array.ForEach(done.Result, image => image?.Dispose()), TaskContinuationOptions.OnlyOnRanToCompletion);
+    }
+
     private Texture2D? Larger(Texture2D? shown, Texture2D? original, int kind) => shown is not null && shown == original ? m_Textures[kind] ?? shown : shown;
 
-    /// <summary>The same picture in a quarter of the memory of the graphics card.</summary>
-    private static Image Packed(Image image, bool isNormal)
+    /// <summary>
+    /// The same pictures in a quarter of the memory of the graphics card. Reads them where the engine keeps them and writes into memory that is given back at
+    /// once: with arrays every weapon left 250 MB behind until the next garbage collection.
+    /// </summary>
+    private unsafe void Pack(Image?[] images)
     {
-        if (image.GetFormat() != Image.Format.Rgb8)
+        var plain = new Variant[images.Length];
+        nint[] packed = new nint[images.Length];
+        int[] sizes = new int[images.Length];
+        var bands = new List<(nint From, int Width, int Height, nint To, bool IsNormal)>();
+        try
         {
-            image.Convert(Image.Format.Rgb8);
-        }
+            for (int i = 0; i < images.Length; i++)
+            {
+                if (images[i] is not Image image)
+                {
+                    continue;
+                }
 
-        byte[] plain = image.GetData();
-        int width = image.GetWidth(), height = image.GetHeight(), levels = image.GetMipmapCount() + 1;
-        int total = 0;
-        for (int level = 0; level < levels; level++)
+                int width = image.GetWidth(), height = image.GetHeight(), levels = image.GetMipmapCount() + 1;
+                for (int level = 0; level < levels; level++)
+                {
+                    sizes[i] += PictureBlocks.SizeOf(Math.Max(1, width >> level), Math.Max(1, height >> level));
+                }
+
+                // As a variant it stays with the engine, Image.GetData() would copy it.
+                plain[i] = image.Call(Image.MethodName.GetData);
+                using godot_variant shared = plain[i].CopyNativeVariant();
+                using godot_packed_byte_array points = NativeFuncs.godotsharp_variant_as_packed_byte_array(shared);
+                packed[i] = (nint)NativeMemory.Alloc((nuint)sizes[i]);
+                nint to = packed[i];
+                for (int level = 0; level < levels; level++)
+                {
+                    int w = Math.Max(1, width >> level), h = Math.Max(1, height >> level);
+                    nint from = (nint)points.Buffer + (nint)image.GetMipmapOffset(level);
+                    for (int y = 0; y < h; y += BandHeight)
+                    {
+                        int high = Math.Min(BandHeight, h - y);
+                        bands.Add((from + ((nint)y * w * 3), w, high, to, i == 1));
+                        to += PictureBlocks.SizeOf(w, high);
+                    }
+                }
+            }
+
+            Parallel.ForEach(bands, m_Threads, (band, loop) =>
+            {
+                if (!IsNeeded)
+                {
+                    // Nobody will see these pictures, so it does not matter that they are not complete.
+                    loop.Stop();
+                    return;
+                }
+
+                PictureBlocks.Pack(
+                    new ReadOnlySpan<byte>((void*)band.From, band.Width * band.Height * 3), band.Width, band.Height,
+                    new Span<byte>((void*)band.To, PictureBlocks.SizeOf(band.Width, band.Height)), band.IsNormal);
+            });
+            for (int i = 0; i < images.Length; i++)
+            {
+                if (images[i] is Image image)
+                {
+                    images[i] = Image.CreateFromData(image.GetWidth(), image.GetHeight(), true, i == 1 ? Image.Format.RgtcRg : Image.Format.BptcRgba, new ReadOnlySpan<byte>((void*)packed[i], sizes[i]));
+                    image.Dispose();
+                }
+            }
+        }
+        finally
         {
-            total += PictureBlocks.SizeOf(Math.Max(1, width >> level), Math.Max(1, height >> level));
+            for (int i = 0; i < images.Length; i++)
+            {
+                plain[i].Dispose();
+                NativeMemory.Free((void*)packed[i]);
+            }
         }
-
-        byte[] result = new byte[total];
-        int at = 0;
-        for (int level = 0; level < levels; level++)
-        {
-            int w = Math.Max(1, width >> level), h = Math.Max(1, height >> level);
-            PictureBlocks.Pack(plain.AsSpan((int)image.GetMipmapOffset(level), w * h * 3), w, h, result.AsSpan(at), isNormal);
-            at += PictureBlocks.SizeOf(w, h);
-        }
-
-        image.Dispose();
-        return Image.CreateFromData(width, height, true, isNormal ? Image.Format.RgtcRg : Image.Format.BptcRgba, result);
     }
 
     private static Image? Read(string file, bool isNormal, bool packs)
@@ -131,8 +222,13 @@ public sealed class CloseUp
                 image.Resize(LargestPlain, LargestPlain, Image.Interpolation.Trilinear);
             }
 
+            if (packs && image.GetFormat() != Image.Format.Rgb8)
+            {
+                image.Convert(Image.Format.Rgb8);
+            }
+
             image.GenerateMipmaps(isNormal);
-            return packs ? Packed(image, isNormal) : image;
+            return image;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
