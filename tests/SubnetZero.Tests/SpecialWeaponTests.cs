@@ -172,6 +172,8 @@ internal static class SpecialWeaponTests
             using var match = new TestMatch(TestMatch.Defaults with { MapId = map, Bots = 8, SpawnProtectionSeconds = 0, Rules = new Dictionary<string, double> { ["explosion_radius"] = 500 } });
             TestPlayer player = match.Join("A");
             match.Run(1);
+            // The first one also compiles the code.
+            match.Server.Explode(player.Client.State.Position, 42.5f, 1, null);
             double longest = 0;
             foreach (SpawnPoint spawn in player.Client.Map.Spawns.Where((_, index) => index % 4 == 0).Take(6))
             {
@@ -184,7 +186,7 @@ internal static class SpecialWeaponTests
 
             match.Run(2);
             Console.WriteLine($"        {map}: at most {longest:F1} ms");
-            Check.That(longest < 6000, $"{map}: one explosion took {longest:F1} ms");
+            Check.That(longest < 300, $"{map}: one explosion took {longest:F1} ms");
             Check.That(player.Client.State.Position != default && Enumerable.Range(0, player.Client.Decor.Count).All(i => player.Client.Decor[i].Gone == match.Server.DecorPieces[i].Gone), $"{map}: everybody still sees the same");
         }
     }
