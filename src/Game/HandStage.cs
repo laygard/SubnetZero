@@ -12,7 +12,7 @@ namespace SubnetZero.Game;
 
 /// <summary>
 /// Shows every weapon in the own hands and in the hands of a figure: at rest, aimed and while reloading. Writes pictures and the
-/// places of all hands and parts for tools/assets/check_hands.py. Start with: godot -- --hands folder [--weapons id,id] [--character n] [--person n] [--mods id] [--close]
+/// places of all hands and parts for tools/assets/check_hands.py. Start with: godot -- --hands folder [--weapons id,id] [--character n] [--person n] [--mods id] [--close] [--empty]
 /// </summary>
 public sealed partial class HandStage(ModContent content, string folder, IReadOnlyCollection<string> wanted, byte character, bool pictures, IReadOnlyList<float> shares) : Node
 {
@@ -148,7 +148,7 @@ public sealed partial class HandStage(ModContent content, string folder, IReadOn
             int total = Mathf.CeilToInt(weapon.ReloadSeconds * TickRate);
             var state = new PlayerState
             {
-                OnGround = true, ActiveSlot = 1, AimShare = share == Aimed ? 1 : 0, Primary = new WeaponSlot(number, reloads ? (short)0 : (short)weapon.Magazine, 100),
+                OnGround = true, ActiveSlot = 1, AimShare = share == Aimed ? 1 : 0, Primary = new WeaponSlot(number, reloads || OS.GetCmdlineUserArgs().Contains("--empty") ? (short)0 : (short)weapon.Magazine, 100),
                 ReloadTicks = 0,
             };
             // All steps up to this moment, so that whatever falls or swings has its time.
